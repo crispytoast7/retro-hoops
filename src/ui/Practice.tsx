@@ -1,4 +1,4 @@
-// Hands-on tutorial for the on-court controls: nine short drills against a passive defense.
+// Hands-on tutorial for the on-court controls: ten short drills against a passive defense.
 // A new coach must finish it before his first game; after that it is optional practice.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { VIEW_H } from '../game/render';
@@ -62,6 +62,13 @@ export const DRILLS: Drill[] = [
   { title: 'FREE THROWS', brief: 'Fouled? Two shots. Hold SHOOT, let go on the rim.', hint: 'A quick tap does nothing here.', pc: { brief: 'Fouled? Two shots. Hold SPACE, let go on the rim.', say: { live: 'HOLD SPACE, let go on the rim', charge: 'LET GO when the crosshair is on the rim' } },
     say: { live: 'HOLD SHOOT, let go on the rim', charge: 'LET GO when the crosshair is on the rim' }, guide: { demo: 'hold' }, scenario: 'freethrows',
     done: r => ftMade(r) >= 1, retry: 'Make at least one of the two. Hold, watch the crosshair, let go on the rim.' },
+  { title: 'REBOUND', brief: 'Shoot. It will miss. Tap as the ring closes, then tap PUT BACK.', hint: 'Tap just as the ring reaches the ball, not before.',
+    pc: { brief: 'Shoot. It will miss. Press SPACE as the ring closes, then SPACE again.', hint: 'Press just as the ring reaches the ball, not before.',
+      say: { live: 'HOLD SPACE, then let go', charge: 'LET GO: this one misses on purpose', rebound: 'PRESS SPACE as the ring closes' },
+      retry: r => (r.highlights.includes('oreb') ? 'You got the board. Now press SPACE straight away to put it back.' : 'Press SPACE just as the ring closes on the ball.') },
+    say: { live: 'HOLD SHOOT, then let go', charge: 'LET GO: this one misses on purpose', rebound: 'TAP as the ring closes' }, guide: { rebound: true, demo: 'hold' },
+    done: r => r.highlights.includes('oreb') && r.points > 0,
+    retry: r => (r.highlights.includes('oreb') ? 'You got the board. Now tap PUT BACK straight away.' : 'Tap anywhere just as the ring closes on the ball.') },
 ];
 /** The drill as this device should read it. */
 function forDevice(d: Drill): Drill { return DESKTOP && d.pc ? { ...d, ...d.pc } : d; }
@@ -151,7 +158,7 @@ export function PracticeScreen(_p: { params: Record<string, any> }) {
                 <div class="bigcall">READY TO PLAY</div>
                 <div class="panel tutcard">
                   <div class="tutline"><b class="gold">Real games</b> have a shot clock, and defenders steal.</div>
-                  <div class="tutline"><b class="gold">Rebound at the rim?</b> The button says PUT BACK. {DESKTOP ? 'Press SPACE.' : 'Press it.'}</div>
+                  <div class="tutline"><b class="gold">Defense plays itself.</b> Your coordinator and film sessions shape it.</div>
                   <div class="tutline dim">Come back any time: Practice, on your team page.</div>
                 </div>
                 <Btn kind="primary big" onClick={leave}>{required ? 'Meet my team' : 'Done'}</Btn>

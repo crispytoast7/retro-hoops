@@ -84,6 +84,8 @@ export interface Guide {
   clock?: number;
   /** Practice only: his defender stands right on him (for the pump-fake drill). */
   tight?: boolean;
+  /** Practice only (the rebound drill): the first shot misses, and a well-timed jump wins the board. */
+  rebound?: boolean;
 }
 export interface ArcadeResult {
   outcome: UserPossessionOutcome;
@@ -287,6 +289,8 @@ export class Arcade {
   /** Seconds left to inbound the ball from the sideline (0: not inbounding). */
   private inbound = 0;
   private inboundCount = 0;
+  /** Rebound drill: shots still to be missed on purpose. */
+  private missLeft = 0;
   /** Who took it out: he may stand out of bounds until the ball has left his hands. */
   private inbounder = -1;
   /** A defender sent to trap the man with the ball, until the ball moves (-1: none). */
@@ -377,6 +381,7 @@ export class Arcade {
     this.contest = setup.contest ?? null;
     if (setup.keys) this.usedKeys = true;
     this.guide = setup.guide ?? null;
+    this.missLeft = this.guide?.rebound ? 1 : 0;
     this.hot = setup.hot ?? {};
     this.chal = this.practice ? 1 : clamp(setup.challenge ?? 1, 0.5, 2.6);
     this.doubled = false; this.inbound = 0; this.inbounder = -1; this.trap = -1; this.needThree = false;
@@ -719,6 +724,13 @@ export class Arcade {
   private settleRebound(): Ent {
     const rb = this.reb, all = [...this.off, ...this.def];
     const err = rb.jump < 0 ? 9 : Math.abs(rb.jump - rb.dur);
+    if (this.guide?.rebound) {
+      // the drill: a good jump always wins it, anything else loses it to the nearest defender
+      if (rb.jump >= 0) this.popup(err <= 0.1 ? 'PERFECT JUMP!' : err <= 0.22 ? 'GOOD JUMP' : rb.jump < rb.dur ? 'TOO EARLY' : 'TOO LATE', err <= 0.22 ? PAL.green : '#ffa04d', 1, rb.y1 - 24);
+      else this.popup('NO JUMP', '#ffa04d', 1, rb.y1 - 24);
+      if (err <= 0.22) return this.off[rb.crasher];
+      return this.def.reduce((a, b) => (Math.hypot(b.x - rb.x1, b.y - rb.y1) < Math.hypot(a.x - rb.x1, a.y - rb.y1) ? b : a));
+    }
     const timing = err <= 0.1 ? 6 : err <= 0.22 ? 3 : rb.jump < 0 ? 1 : 0.7; // a jump far too early is worse than none
     if (rb.jump >= 0) this.popup(err <= 0.1 ? 'PERFECT JUMP!' : err <= 0.22 ? 'GOOD JUMP' : rb.jump < rb.dur ? 'TOO EARLY' : 'TOO LATE', err <= 0.1 ? PAL.green : err <= 0.22 ? PAL.white : '#ffa04d', 1, rb.y1 - 24);
     const ws = all.map(e => {
@@ -863,6 +875,7 @@ export class Arcade {
     const q = d <= R_SWISH ? 3 : d <= R_RIM ? 2 : d <= R_IRON ? 1 : 0;
     this.lastQuality = q;
     let made = q === 3 || (q === 2 && Math.random() < 1 - 0.8 * ((d - R_SWISH) / (R_RIM - R_SWISH)));
+    if (this.missLeft > 0) { made = false; this.missLeft--; } // the rebound drill needs a miss
     if (q === 3) { sfx.perfect(); this.highlights.push('perfect'); }
     this.popup(['WAY OFF', 'OFF THE MARK', 'ON THE RIM', 'DEAD CENTRE!'][q], [PAL.red, '#ffa04d', PAL.white, PAL.green][q], 1, h.y - 46);
     if (this.ftMode) { this.launch(h, made, 'mid', 1, q, -1, false, a.wx, a.wy); return; }
@@ -957,7 +970,8 @@ export class Arcade {
       : 0.6 + 0.38 * fin - 0.3 * c1 - 0.12 * c2;
     p = clamp(p + this.diff.make + 0.04 * this.pk.rim + (oop && !alley ? 0.08 : 0) + (poster ? 0.1 : 0), 0.08, 0.97);
     // practice is for learning the motion: a finish at the rim always goes down, and nobody fouls
-    const made = this.practice || Math.random() < p;
+    let made = this.practice || Math.random() < p;
+    if (this.missLeft > 0) { made = false; this.missLeft--; } // the rebound drill needs a miss
     const foul = !this.practice && !open && Math.random() < 0.09 + 0.1 * c1;
     let blockBy = -1;
     if (!made && !foul && near[0] && c1 > 0.5 && Math.random() < 0.15 + 0.3 * (near[0].d.p.ratings.def / 100)) blockBy = near[0].d.p.id;
@@ -1407,7 +1421,7 @@ export class Arcade {
         if (w.off && this.clock > 0.5) {
           this.events.push({ t: 'oreb', by: w.p.id });
           // close to the rim, the board can go straight back up: a short window, in slow motion
-          const close = !this.practice && Math.hypot(w.x - HOOP.x, w.y - HOOP.y) < PUTBACK_RANGE;
+          const close = !!this.guide?.rebound || (!this.practice && Math.hypot(w.x - HOOP.x, w.y - HOOP.y) < PUTBACK_RANGE);
           this.putback = close ? PUTBACK_TIME : 0;
           this.popup(close ? 'PUT IT BACK!' : pick(CALLS.board), close ? PAL.yellow : PAL.green, 2); sfx.good();
           this.highlights.push('oreb');
