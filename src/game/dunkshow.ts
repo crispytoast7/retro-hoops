@@ -38,7 +38,7 @@ const JUDGE_Y = 248;
 // ---- timing ------------------------------------------------------------------------------
 const WIN = { perfect: 0.085, good: 0.18, late: 0.31 };      // seconds either side of a beat in the air
 const ZONE = { perfect: 5, good: 11, late: 18 };              // pixels either side of the middle of the take-off strip
-const RING_LEAD = 0.95;                                        // seconds a ring takes to close
+const RING_LEAD = 0.95;                                        // seconds a ring takes to close on the easiest dunks
 
 type Phase = 'ready' | 'run' | 'air' | 'slam' | 'fail' | 'cards' | 'done';
 interface Popup { text: string; color: string; t: number; x: number; y: number; scale: number }
@@ -122,6 +122,12 @@ export class DunkShow {
   // ---- the dunk being tried ------------------------------------------------------------------
   private get style(): DunkChoice['style'] { return this.s.dunk.style; }
   private get ease(): number { return this.s.dunk.ease; }
+  /** The take-off strip shrinks less than the beats in the air: the run-up is quick already. */
+  private get zoneEase(): number { return Math.sqrt(this.ease); }
+  /** Rings close faster on the harder dunks, so there is less time to read them. */
+  private get ringLead(): number { return RING_LEAD * Math.min(1, 0.4 + 0.6 * this.ease); }
+  /** Only the plain dunks get a ring that lights up green at the moment to tap; on the rest you read it yourself. */
+  private get ringCue(): boolean { return this.ease >= 1.1; }
   /** Middle of the take-off strip. */
   get jumpY(): number { return this.style === 'line' ? 108 : this.style === 'over' ? 98 : 86; }
   get airT(): number { return this.s.dunk.trick ? 2.1 : this.style === 'line' ? 1.95 : 1.6; }
@@ -133,14 +139,14 @@ export class DunkShow {
   private onDown = (e: PointerEvent): void => { e.preventDefault(); this.tap(); };
   private onKey = (e: KeyboardEvent): void => { if (e.repeat) return; if (e.key === ' ' || e.key === 'Enter') { if (this.phase !== 'done') e.preventDefault(); this.tap(); } };
   private say(text: string, color: string, x: number, y: number, scale = 1): void { this.popups.push({ text, color, t: 0, x, y, scale }); }
-  private rate(err: number, w: { perfect: number; good: number; late: number }): Beat {
-    const e = Math.abs(err) / this.ease;
+  private rate(err: number, w: { perfect: number; good: number; late: number }, ease = this.ease): Beat {
+    const e = Math.abs(err) / ease;
     return e <= w.perfect ? 3 : e <= w.good ? 2 : e <= w.late ? 1 : 0;
   }
   tap(): void {
     if (this.phase === 'ready') { if (this.t > 0.25) { this.phase = 'run'; this.t = 0; this.v = 52; sfx.move(); } return; }
     if (this.phase === 'run') {
-      const b = this.rate(this.y - this.jumpY, ZONE);
+      const b = this.rate(this.y - this.jumpY, ZONE, this.zoneEase);
       this.jump = b;
       if (b === 0) { this.say(this.y > this.jumpY ? 'TOO EARLY' : 'TOO LATE', PAL.red, 120, this.y - 34); sfx.bad(); this.fail('short'); return; }
       this.say(b === 3 ? 'PERFECT TAKE-OFF!' : b === 2 ? 'GOOD LIFT' : 'OFF BALANCE', RATE_COLOR[b], 120, this.y - 40);
@@ -154,7 +160,7 @@ export class DunkShow {
       const next = this.pending[0];
       if (!next || this.t < 0.22) return;
       const at = next === 'trick' ? this.trickT : this.airT;
-      if (this.t < at - RING_LEAD * 0.9) return; // nothing to hit yet: a nervous tap is let go
+      if (this.t < at - this.ringLead * 0.9) return; // nothing to hit yet: a nervous tap is let go
       const b = this.rate(this.t - at, WIN);
       this.pending.shift();
       const d = this.dunker();
@@ -282,7 +288,7 @@ export class DunkShow {
     } else if (this.phase === 'run') {
       this.v = Math.min(96, this.v + 70 * dt);
       this.y -= this.v * dt;
-      if (this.y < this.jumpY - ZONE.late * this.ease - 3) { this.jump = 0; this.say('TOO LATE', PAL.red, 120, this.y - 34); sfx.bad(); this.fail('under'); }
+      if (this.y < this.jumpY - ZONE.late * this.zoneEase - 3) { this.jump = 0; this.say('TOO LATE', PAL.red, 120, this.y - 34); sfx.bad(); this.fail('under'); }
     } else if (this.phase === 'air') {
       const next = this.pending[0];
       if (next) {
@@ -387,7 +393,7 @@ export class DunkShow {
   /** The lit lane and the strip to jump from. */
   private drawFloor(g: CanvasRenderingContext2D): void {
     if (this.phase !== 'ready' && this.phase !== 'run') return;
-    const e = this.ease, y = this.jumpY;
+    const e = this.zoneEase, y = this.jumpY;
     g.fillStyle = 'rgba(255,210,60,0.10)'; g.fillRect(108, y - 8, 24, START_Y - y + 12);
     g.globalAlpha = 0.55; g.fillStyle = '#ffa04d'; g.fillRect(102, Math.round(y - ZONE.late * e), 36, Math.round(ZONE.late * e * 2));
     g.globalAlpha = 0.8; g.fillStyle = PAL.white; g.fillRect(102, Math.round(y - ZONE.good * e), 36, Math.round(ZONE.good * e * 2));
@@ -400,14 +406,15 @@ export class DunkShow {
     const next = this.pending[0];
     if (!next) return;
     const at = next === 'trick' ? this.trickT : this.airT, left = at - this.t;
-    if (left > RING_LEAD) return;
+    const lead = this.ringLead;
+    if (left > lead) return;
     let cx = HOOP.x, cy = RIM_Y + 1, target = 9;
     if (next === 'trick') {
       const u = at / this.airT, y = this.dunkerY(u), lift = this.liftAt(u);
       cx = this.style === 'oop' ? 125 : 120; cy = y - lift - (this.style === 'oop' ? 27 : 12); target = this.style === 'oop' ? 7 : 13;
     }
-    const r = target + Math.max(0, left / RING_LEAD) * 20;
-    const col = Math.abs(left) <= WIN.perfect * this.ease ? PAL.green : Math.abs(left) <= WIN.good * this.ease ? PAL.white : PAL.yellow;
+    const r = target + Math.max(0, left / lead) * 20;
+    const col = !this.ringCue ? PAL.white : Math.abs(left) <= WIN.perfect * this.ease ? PAL.green : Math.abs(left) <= WIN.good * this.ease ? PAL.white : PAL.yellow;
     const ring = (rr: number, cc: string) => { g.fillStyle = cc; const n = Math.max(16, Math.round(rr * 3.2)); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; g.fillRect(Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr), 1, 1); } };
     ring(target, 'rgba(255,255,255,0.55)');
     if (left > -WIN.late * this.ease) ring(r, col);

@@ -171,7 +171,7 @@ export function AllStarScreen(_p: { params: Record<string, any> }) {
                   <div class="dim" style={{ fontSize: '17px' }}>Pick {short(dunker.name)}'s dunk. The hard ones score more and forgive less.</div>
                   {DUNKS.map(d => (
                     <Btn class="opt" onClick={() => void runDunk(d)}>
-                      <span>{d.name}</span><span class="fx">{d.blurb} · <span class="gold">up to {Math.round(d.perfect * JUDGES)}</span></span>
+                      <span>{d.name}</span><span class="fx">{d.blurb} · <span class="gold">up to {Math.round(d.perfect * JUDGES)}</span> · {d.ease >= 1.1 ? 'easy timing' : d.ease >= 0.8 ? 'tight timing' : 'very tight timing'}</span>
                     </Btn>
                   ))}
                 </div>
@@ -210,7 +210,7 @@ export function AllStarScreen(_p: { params: Record<string, any> }) {
       </div>
       <div class="ticker"><div class="lines"><div style={{ whiteSpace: 'normal' }}>
         {stage === 'three' ? 'Dead centre is a bonus point. Make three in a row and every make after it is worth one more.'
-          : stage === 'dunk' ? `${DESKTOP ? 'Press Space' : 'Tap'} on each beat: the green strip to jump, then when each ring closes.`
+          : stage === 'dunk' ? `${DESKTOP ? 'Press Space' : 'Tap'} on each beat: the green strip to jump, then as each ring closes. Only the easy-timing dunks flash green.`
             : 'The league stops for a weekend. The season picks up after it.'}
       </div></div></div>
     </div>

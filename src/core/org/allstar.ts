@@ -24,13 +24,13 @@ export interface DunkChoice {
 export const DUNKS: DunkChoice[] = [
   { style: 'twohand', name: 'Two-hand jam', blurb: 'Straight up, both hands', perfect: 7.4, ease: 1.35, trick: false },
   { style: 'onehand', name: 'Tomahawk', blurb: 'Cocked back behind the head', perfect: 7.9, ease: 1.25, trick: false },
-  { style: 'reverse', name: 'Reverse', blurb: 'Turns his back to the rim', perfect: 8.4, ease: 1.15, trick: true },
-  { style: 'windmill', name: 'Windmill', blurb: 'The ball goes all the way round', perfect: 8.9, ease: 1.05, trick: true },
-  { style: 'oop', name: 'Alley-oop', blurb: 'A teammate lobs it from the wing: catch it at the top', perfect: 9.2, ease: 1, trick: true },
-  { style: 'spin', name: '360', blurb: 'A full turn in the air', perfect: 9.4, ease: 0.95, trick: true },
-  { style: 'over', name: 'Over a teammate', blurb: 'Clears a teammate crouched in the lane', perfect: 9.6, ease: 0.9, trick: true },
-  { style: 'line', name: 'From the free-throw line', blurb: 'Takes off from fifteen feet', perfect: 9.8, ease: 0.85, trick: false },
-  { style: 'legs', name: 'Between the legs', blurb: 'Under the leg and down', perfect: 10, ease: 0.8, trick: true },
+  { style: 'reverse', name: 'Reverse', blurb: 'Turns his back to the rim', perfect: 8.4, ease: 1.1, trick: true },
+  { style: 'windmill', name: 'Windmill', blurb: 'The ball goes all the way round', perfect: 8.9, ease: 0.95, trick: true },
+  { style: 'oop', name: 'Alley-oop', blurb: 'A teammate lobs it from the wing: catch it at the top', perfect: 9.2, ease: 0.85, trick: true },
+  { style: 'spin', name: '360', blurb: 'A full turn in the air', perfect: 9.4, ease: 0.78, trick: true },
+  { style: 'over', name: 'Over a teammate', blurb: 'Clears a teammate crouched in the lane', perfect: 9.6, ease: 0.72, trick: true },
+  { style: 'line', name: 'From the free-throw line', blurb: 'Takes off from fifteen feet', perfect: 9.8, ease: 0.68, trick: false },
+  { style: 'legs', name: 'Between the legs', blurb: 'Under the leg and down', perfect: 10, ease: 0.6, trick: true },
 ];
 /** A missed dunk still gets a (bad) score. */
 export const MISSED_DUNK = 5;
@@ -134,7 +134,8 @@ export function judge(mean: number, rng: Rng): number[] {
 export function dunkMean(style: DunkStyle, beats: { jump: Beat; trick?: Beat; slam: Beat }, retry = false): number {
   const d = DUNKS.find(x => x.style === style) ?? DUNKS[0];
   if (!dunkMade(beats)) return MISSED_DUNK;
-  const off = (b: Beat): number => [0, 0.8, 0.3, 0][b];
+  // the harder the dunk, the more a loose beat costs
+  const off = (b: Beat): number => [0, 0.8, 0.3, 0][b] * clamp(2.2 - d.ease, 0.85, 1.6);
   let mean = d.perfect - off(beats.jump) - off(beats.slam);
   // the trick is what the dunk is worth: fumble it and it is scored as a plain jam
   if (d.trick) mean = beats.trick ? mean - off(beats.trick) : Math.min(mean, DUNKS[0].perfect) - 0.6;
