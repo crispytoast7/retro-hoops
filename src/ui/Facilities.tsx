@@ -50,7 +50,7 @@ export function FacilitiesScreen(_p: { params: Record<string, any> }) {
   };
 
   return (
-    <Screen title="Facilities" right={<div class="head gold">◉ {save.credits}</div>}>
+    <Screen title="Facilities" section="club" right={<div class="head gold">◉ {save.credits}</div>}>
       <div class="clubview-wrap">
         <ClubView save={save} onPick={pick} />
         <div class="dim clubview-hint">Tap a building to see it. Every upgrade shows up here.</div>

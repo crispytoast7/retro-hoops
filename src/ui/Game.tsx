@@ -223,6 +223,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
   }, []);
   // the very first game is just the game: no challenge to pick. The one-line reminder stays for two games.
   const first = careerGames(save) === 0, early = careerGames(save) < 2;
+  const [pickChal, setPickChal] = useState(false);
   const q = score.q > 4 ? `OT${score.q - 4 > 1 ? score.q - 4 : ''}` : `Q${score.q}`;
   const myScore = iAmHome ? score.home : score.away, oppScore = iAmHome ? score.away : score.home;
 
@@ -247,19 +248,17 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
                 {DESKTOP && <div class="dim tuthint">WASD move · hold Space to shoot · 1-4 pass · Shift crossover</div>}
               </div>
             )}
-            {first ? <Btn kind="primary big" onClick={start}>Tip off{DESKTOP ? ' (Space)' : ''}</Btn> : (
-              <>
-                <div class="panel col" style={{ maxWidth: '330px', gap: '6px', textAlign: 'left' }}>
-                  <div class="head gold">PICK A CHALLENGE</div>
-                  {offers.map((o, i) => (
-                    <Btn class="opt" onClick={() => { ctl.current.objective = o; start(); }} silent>
-                      <span>{DESKTOP ? `${i + 1}. ` : ''}{o.text}</span><span class="fx gold">{o.reward}</span>
-                    </Btn>
-                  ))}
-                </div>
-                <div class="row"><Btn onClick={start}>No challenge: tip off{DESKTOP ? ' (Space)' : ''}</Btn></div>
-              </>
-            )}
+            <Btn kind="primary big" onClick={start}>Tip off{DESKTOP ? ' (Space)' : ''}</Btn>
+            {!first && (pickChal ? (
+              <div class="panel col" style={{ maxWidth: '330px', gap: '6px', textAlign: 'left' }}>
+                <div class="head gold">PICK A CHALLENGE</div>
+                {offers.map((o, i) => (
+                  <Btn class="opt" onClick={() => { ctl.current.objective = o; start(); }} silent>
+                    <span>{DESKTOP ? `${i + 1}. ` : ''}{o.text}</span><span class="fx gold">{o.reward}</span>
+                  </Btn>
+                ))}
+              </div>
+            ) : <Btn kind="small" onClick={() => setPickChal(true)}>Add a challenge for credits</Btn>)}
           </div>
         )}
         {overlay?.kind === 'ball' && (

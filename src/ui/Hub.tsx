@@ -22,22 +22,18 @@ import { teamRatings } from '../core/sim/engine';
 import type { Effect, Save } from '../core/types';
 import { sfx } from '../audio/sfx';
 import { act, touch, useSave } from '../state/store';
-import { BadgeTag, Btn, Meter, Modal, Panel, Stars, fullName, money, recordStr, short, teamStarCount, toast } from './kit';
+import { BadgeTag, Btn, Meter, Modal, Panel, Stars, fullName, money, recordStr, short, teamStarCount, toast, sectionStart } from './kit';
 import { nav, replace, reset } from './router';
 import { holdTips } from './Tips';
 
 const TILES: [string, string, string][] = [
-  ['roster', 'Roster', '☻'], ['lineup', 'Lineup', '≡'], ['staff', 'Staff', '♟'], ['facilities', 'Facilities', '⌂'],
-  ['finances', 'Finances', '$'], ['trades', 'Trades', '⇄'], ['scouting', 'Scouting', '◎'], ['standings', 'Standings', '▤'],
-  ['schedule', 'Schedule', '▦'], ['stats', 'Stats', '%'], ['history', 'History', '♛'], ['news', 'News', '✉'],
-  ['coach', 'Coach', '★'], ['practice', 'Practice', '◉'],
+  ['roster', 'Roster', '☻'], ['lineup', 'Lineup', '≡'], ['practice', 'Practice', '◉'],
+  ['club', 'Club', '⌂'], ['trades', 'Trades', '⇄'], ['scouting', 'Scouting', '◎'], ['league', 'League', '▤'],
 ];
-/** The hub's four areas. */
+/** The hub's two areas. Club holds facilities, staff and the coach; League holds standings, schedule, stats, news and history. */
 const GROUPS: [string, string[]][] = [
-  ['TEAM', ['roster', 'lineup', 'coach']],
-  ['FRONT OFFICE', ['staff', 'facilities', 'finances']],
-  ['PLAYER MARKET', ['trades', 'scouting', 'practice']],
-  ['LEAGUE', ['standings', 'schedule', 'stats', 'news', 'history']],
+  ['YOUR TEAM', ['roster', 'lineup', 'practice', 'club']],
+  ['AROUND THE LEAGUE', ['trades', 'scouting', 'league']],
 ];
 const EFFECT_LABEL: Record<Effect['k'], string> = {
   morale: 'Player morale', teamMorale: 'Team morale', fans: 'Fans', owner: 'Owner', credits: 'Credits', rep: 'Reputation',
@@ -317,8 +313,7 @@ export function HubScreen(_p: { params: Record<string, any> }) {
             <div class="dim" style={{ fontSize: '17px' }}>+1 credit, fans +1, and he is delighted.</div>
           </div>
         )}
-        <WeekPlan save={save} />
-        <SponsorOffer save={save} />
+        {sponsorOpen(save) ? <SponsorOffer save={save} /> : <WeekPlan save={save} />}
 
         {todo.length > 0 && save.phase !== 'offseason' && (
           <Panel title={`GETTING STARTED · ${steps.filter(x => x.done).length}/${steps.length}`}>
@@ -346,29 +341,31 @@ export function HubScreen(_p: { params: Record<string, any> }) {
               ))}
             </div>
             {chores.length > 1 && <><div style={{ height: '6px' }} /><Btn kind="primary block" onClick={() => { const done = act(s => doChores(s)); sfx.coin(); toast(done.length ? `${done.length} jobs done` : 'Done.', true); }}>Do all {choreCost ? `(◉ up to ${choreCost})` : ''}</Btn></>}
-            <div class="row tap" style={{ marginTop: '8px', gap: '8px' }} onClick={() => touch(s => { s.settings.assistant = !s.settings.assistant; })}>
-              <span class={`tag ${save.settings.assistant ? 'good' : ''}`}>{save.settings.assistant ? 'ON' : 'OFF'}</span>
+            <div class="row tap" style={{ marginTop: '8px', gap: '8px' }} onClick={() => touch(s => { s.settings.assistant = s.settings.assistant === false; })}>
+              <span class={`tag ${save.settings.assistant !== false ? 'good' : ''}`}>{save.settings.assistant !== false ? 'ON' : 'OFF'}</span>
               <span class="dim grow" style={{ fontSize: '17px' }}>Assistant GM: do these for me every week</span>
             </div>
           </Panel>
         )}
-        {chores.length === 0 && people.length === 0 && save.settings.assistant && save.phase !== 'offseason' && <div class="dim center" style={{ fontSize: '17px' }}>Your assistant is handling the chores. <span class="tap gold" onClick={() => touch(s => { s.settings.assistant = false; })}>Turn off</span></div>}
+        {chores.length === 0 && people.length === 0 && save.settings.assistant !== false && save.phase !== 'offseason' && <div class="dim center" style={{ fontSize: '17px' }}>Your assistant is handling the chores. <span class="tap gold" onClick={() => touch(s => { s.settings.assistant = false; })}>Turn off</span></div>}
 
         {GROUPS.map(([title, names]) => (
           <div class="col" style={{ gap: '5px' }}>
             <h3>{title}</h3>
             <div class="grid3">
           {TILES.filter(t => names.includes(t[0])).map(([name, label, ico]) => {
-              const open = name === 'practice' || isUnlocked(save, name as Feature);
-              const left = open ? 0 : gamesToUnlock(save, name as Feature);
+              const sec = name === 'club' || name === 'league' ? name : null;
+              const first = sec ? sectionStart(save, sec) : null;
+              const open = name === 'practice' || (sec ? !!first : isUnlocked(save, name as Feature));
+              const left = open ? 0 : gamesToUnlock(save, (sec === 'club' ? 'coach' : sec === 'league' ? 'standings' : name) as Feature);
               if (!open) return (
                 <Btn class="tile locked" onClick={() => toast(`${label} unlocks after ${left} more game${left === 1 ? '' : 's'}.`)} silent>
                   <span class="ico">▣</span><span>{label}</span><span class="dim" style={{ fontSize: '7px' }}>{left} GAME{left === 1 ? '' : 'S'}</span>
                 </Btn>
               );
               return (
-                <Btn class="tile" onClick={() => nav(name)}>
-                  <span class="ico">{ico}</span><span>{label}{name === 'trades' && save.tradeOffer ? <span class="badge">1</span> : null}{name === 'coach' && perkPoints(save) > 0 ? <span class="badge">{perkPoints(save)}</span> : null}</span>
+                <Btn class="tile" onClick={() => nav(first ?? name)}>
+                  <span class="ico">{ico}</span><span>{label}{name === 'trades' && save.tradeOffer ? <span class="badge">1</span> : null}{name === 'club' && perkPoints(save) > 0 ? <span class="badge">{perkPoints(save)}</span> : null}</span>
                 </Btn>
               );
             })}

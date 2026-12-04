@@ -40,7 +40,7 @@ export function StandingsScreen(_p: { params: Record<string, any> }) {
   );
 
   return (
-    <Screen title="Standings">
+    <Screen title="Standings" section="league">
       <Panel title={po ? 'PLAYOFF BRACKET' : 'PLAYOFF PICTURE · IF THE SEASON ENDED TODAY'}>
         <Bracket save={save} />
       </Panel>

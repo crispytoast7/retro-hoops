@@ -8,6 +8,7 @@ import { useSave } from '../state/store';
 import { Btn, Panel, PlayerRow, Screen, Tabs, money, moraleTag } from './kit';
 import { CapTag } from './OffseasonParts';
 import { nav } from './router';
+import { isUnlocked } from '../core/org/progress';
 
 export function RosterScreen(_p: { params: Record<string, any> }) {
   const save = useSave();
@@ -23,7 +24,7 @@ export function RosterScreen(_p: { params: Record<string, any> }) {
     <Screen title="Roster" right={<Btn kind="small" onClick={() => nav('lineup')}>Lineup</Btn>}>
       <div class="row between dim" style={{ fontSize: '18px' }}>
         <span>{me.roster.length}/{ROSTER_MAX} players</span>
-        <span class="row" style={{ gap: '6px' }}>Payroll {money(payroll(save, me))} / cap {money(SALARY_CAP)} <CapTag status={capStatus(save, me)} /></span>
+        <span class={`row ${isUnlocked(save, 'finances') ? 'tap' : ''}`} style={{ gap: '6px' }} onClick={() => { if (isUnlocked(save, 'finances')) nav('finances'); }}>Payroll {money(payroll(save, me))} / cap {money(SALARY_CAP)} <CapTag status={capStatus(save, me)} />{isUnlocked(save, 'finances') && <span class="gold">›</span>}</span>
       </div>
       <Tabs tabs={['Position', 'Overall', 'Salary', 'Age'] as const} value={sort} onChange={setSort} />
       <Panel>

@@ -38,7 +38,7 @@ export function StatsScreen(_p: { params: Record<string, any> }) {
   const col = COLS.find(c => c.key === sort) ?? COLS[2];
 
   return (
-    <Screen title="Stats" team={me}>
+    <Screen title="Stats" section="league" team={me}>
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
       {tab === 'Team' && (
         <Panel>

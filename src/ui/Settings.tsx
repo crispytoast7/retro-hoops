@@ -30,7 +30,7 @@ function SaveSettings() {
         </Panel>
       )}
       <Panel title="ASSISTANT GM">
-        <Tabs tabs={['On', 'Off'] as const} value={save.settings.assistant ? 'On' : 'Off'} onChange={v => touch(s => { s.settings.assistant = v === 'On'; })} />
+        <Tabs tabs={['On', 'Off'] as const} value={save.settings.assistant !== false ? 'On' : 'Off'} onChange={v => touch(s => { s.settings.assistant = v === 'On'; })} />
         <div class="dim" style={{ fontSize: '17px', marginTop: '6px' }}>Every week your assistant maintains run-down facilities, spends level-up points, replaces injured starters and uses scouting reports. Trades, signings, the draft and every big decision stay yours.</div>
       </Panel>
     </>

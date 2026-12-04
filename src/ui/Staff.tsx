@@ -26,7 +26,7 @@ export function StaffScreen(_p: { params: Record<string, any> }) {
   };
 
   return (
-    <Screen title="Staff" right={<div class="head gold">◉ {save.credits}</div>}>
+    <Screen title="Staff" section="club" right={<div class="head gold">◉ {save.credits}</div>}>
       <Panel title="COACH REPUTATION">
         <Meter label="REPUTATION" value={save.coach.rep} text={`${Math.round(save.coach.rep)}/100`} />
         <div class="dim" style={{ marginTop: '6px' }}>

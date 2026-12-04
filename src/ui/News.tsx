@@ -15,7 +15,7 @@ export function NewsScreen(_p: { params: Record<string, any> }) {
     g.items.push(n);
   }
   return (
-    <Screen title="News">
+    <Screen title="News" section="league">
       <div class="row">
         <Btn class={`grow ${!mine ? 'primary' : ''}`} onClick={() => setMine(false)}>All</Btn>
         <Btn class={`grow ${mine ? 'primary' : ''}`} onClick={() => setMine(true)}>My team</Btn>

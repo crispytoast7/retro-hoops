@@ -14,7 +14,7 @@ export function CoachScreen(_p: { params: Record<string, any> }) {
   const buy = (id: string) => { let err: string | null = null; touch(s => { err = buyPerk(s, id); }); if (err) toast(err); else sfx.coin(); };
   const current = courtStyle(save);
   return (
-    <Screen title="Coach">
+    <Screen title="Coach" section="club">
       <Panel team>
         <div class="row between"><div><div class="head gold">LEVEL {level}</div><div>{save.coach.name} · {rankName(level)}</div></div>
           <div class="right"><div class="head dim">PERK POINTS</div><div class={points > 0 ? 'gold head' : 'head'}>{points}</div></div></div>

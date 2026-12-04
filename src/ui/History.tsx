@@ -48,7 +48,7 @@ export function HistoryScreen(_p: { params: Record<string, any> }) {
   const c = save.coach;
 
   return (
-    <Screen title="History" team={me}>
+    <Screen title="History" section="league" team={me}>
       <Tabs tabs={TABS} value={tab} onChange={setTab} labels={{ 'Hall of Fame': 'HoF' }} />
 
       {tab === 'Seasons' && (save.history.length === 0

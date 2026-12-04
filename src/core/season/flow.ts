@@ -317,7 +317,7 @@ function closeWeek(save: Save, rng: Rng): void {
   }
   if (wasRegular) {
     // the assistant GM does the chores, if you let him
-    if (save.settings.assistant) {
+    if (save.settings.assistant !== false) {
       const done = doChores(save);
       if (done.length) pushNews(save, 'team', `Your assistant: ${done.join('; ')}.`, true);
     }

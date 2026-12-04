@@ -424,3 +424,5 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 /* a draft grade, like a report card */
 .dr-grade { font-family: var(--head); font-size: 22px; padding: 8px 12px; background: var(--edge); border: 3px solid var(--line); min-width: 52px; text-align: center; }
 .dr-grade.gA { color: var(--good); border-color: var(--good); } .dr-grade.gB { color: #9fe59f; } .dr-grade.gC { color: var(--gold); } .dr-grade.gD { color: #ffa04d; } .dr-grade.gF { color: var(--bad); border-color: var(--bad); }
+
+.section-tabs { padding: 6px 10px 0; flex-wrap: wrap; } .section-tabs .btn.locked { opacity: .45; }

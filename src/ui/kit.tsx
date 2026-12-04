@@ -9,7 +9,10 @@ import { FORM_NAME, formOf } from '../core/org/week';
 import { ovr, stars } from '../core/ratings';
 import type { Player, Save, Team } from '../core/types';
 import { drawPlayer } from '../game/render';
-import { back } from './router';
+import { back, replace, route } from './router';
+import { getSave, hasSave } from '../state/store';
+import { gamesToUnlock, isUnlocked } from '../core/org/progress';
+import type { Feature } from '../core/org/progress';
 
 export const money = (v: number): string => `$${v.toFixed(1)}M`;
 export const pct = (m: number, a: number): string => (a ? `${Math.round((m / a) * 100)}%` : '-');
@@ -25,15 +28,42 @@ export function Btn(p: { onClick?: () => void; kind?: string; disabled?: boolean
   );
 }
 
-export function Screen(p: { title: string; children: ComponentChildren; onBack?: (() => void) | null; right?: ComponentChildren; footer?: ComponentChildren; team?: Team }) {
+/** Screens that share one place on the team page, shown as tabs of it. */
+export const SECTIONS = {
+  club: { title: 'Club', tabs: [['facilities', 'Facilities'], ['staff', 'Staff'], ['coach', 'Coach']] },
+  league: { title: 'League', tabs: [['standings', 'Standings'], ['schedule', 'Schedule'], ['stats', 'Stats'], ['news', 'News'], ['history', 'History']] },
+} as const;
+export type Section = keyof typeof SECTIONS;
+/** The first tab of a section that is open yet. */
+export const sectionStart = (save: Save, s: Section): string | null => SECTIONS[s].tabs.map(t => t[0]).find(n => isUnlocked(save, n as Feature)) ?? null;
+function SectionTabs({ section }: { section: Section }) {
+  const cur = route().name, save = hasSave() ? getSave() : null;
+  return (
+    <div class="tabs section-tabs">
+      {SECTIONS[section].tabs.map(([name, label]) => {
+        const open = !save || isUnlocked(save, name as Feature);
+        return (
+          <Btn kind="small" class={`${name === cur ? 'on' : ''} ${open ? '' : 'locked'}`} silent onClick={() => {
+            if (name === cur) return;
+            if (!open && save) { const n = gamesToUnlock(save, name as Feature); toast(`${label} unlocks after ${n} more game${n === 1 ? '' : 's'}.`); return; }
+            sfx.click(); replace(name);
+          }}>{label}</Btn>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Screen(p: { title: string; children: ComponentChildren; onBack?: (() => void) | null; right?: ComponentChildren; footer?: ComponentChildren; team?: Team; section?: Section }) {
   const style = p.team ? { '--team': p.team.colors.primary, '--team2': p.team.colors.secondary } as any : undefined;
   return (
     <div class="screen" style={style}>
       <div class="topbar">
         {p.onBack !== null && <Btn kind="small" onClick={p.onBack ?? back}>&lt;</Btn>}
-        <h1>{p.title}</h1>
+        <h1>{p.section ? SECTIONS[p.section].title : p.title}</h1>
         {p.right}
       </div>
+      {p.section && <SectionTabs section={p.section} />}
       <div class="body">{p.children}</div>
       {p.footer && <div class="footer">{p.footer}</div>}
     </div>

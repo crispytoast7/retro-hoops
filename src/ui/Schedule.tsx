@@ -36,7 +36,7 @@ export function ScheduleScreen(_p: { params: Record<string, any> }) {
   );
 
   return (
-    <Screen title="Schedule">
+    <Screen title="Schedule" section="league">
       <Panel title={`SEASON ${save.year}`} team>
         <div class="list">
           {games.length === 0 && <div class="dim">No games scheduled.</div>}
