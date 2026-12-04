@@ -171,7 +171,7 @@ export function AllStarScreen(_p: { params: Record<string, any> }) {
                   <div class="dim" style={{ fontSize: '17px' }}>Pick {short(dunker.name)}'s dunk. The hard ones score more and forgive less.</div>
                   {DUNKS.map(d => (
                     <Btn class="opt" onClick={() => void runDunk(d)}>
-                      <span>{d.name}</span><span class="fx">{d.blurb} · <span class="gold">up to {Math.round(d.perfect * JUDGES)}</span> · {d.ease >= 1.1 ? 'easy timing' : d.ease >= 0.8 ? 'tight timing' : 'very tight timing'}</span>
+                      <span>{d.name}</span><span class="fx">{d.blurb} · <span class="gold">up to {Math.round(d.perfect * JUDGES)}</span> · {d.ease >= 1.1 ? 'easy timing' : d.ease >= 0.7 ? 'tight timing' : 'very tight timing'}</span>
                     </Btn>
                   ))}
                 </div>
