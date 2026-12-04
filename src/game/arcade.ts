@@ -312,8 +312,8 @@ export class Arcade {
   /** Slam cams so far this game (one Arcade per game), and moments to wait before the next. */
   private cams = 0;
   private camCool = 0;
-  private camOk(): boolean { return !this.practice && this.cams < 3 && this.camCool <= 0; }
-  private camUsed(): void { this.cams++; this.camCool = 3; }
+  private camOk(): boolean { return !this.practice && this.cams < 4 && this.camCool <= 0; }
+  private camUsed(): void { this.cams++; this.camCool = 2; }
   /** A slam-cam dunk gets a signature move. */
   private style: '' | DunkStyle = '';
   private contest: Contest | null = null;
@@ -977,10 +977,12 @@ export class Arcade {
     if (!made && !foul && near[0] && c1 > 0.5 && Math.random() < 0.15 + 0.3 * (near[0].d.p.ratings.def / 100)) blockBy = near[0].d.p.id;
     this.shot.text = '';
     this.launch(h, made, dunk ? 'dunk' : 'layup', 2, 2, blockBy, foul);
-    // the great ones get the slam cam: every putback and alley-oop that goes down, plenty of dunks, the odd layup
+    // the great ones get the slam cam: your first dunk of every game always, most putbacks and alley-oops,
+    // a good share of dunks after that, the odd layup
     const putback = this.highlights[this.highlights.length - 1] === 'putback';
     const roll = Math.random();
-    if (made && blockBy < 0 && this.camOk() && (putback ? roll < 0.55 : oop ? roll < 0.6 : dunk ? roll < (poster ? 0.45 : 0.16) : roll < 0.03)) {
+    const firstDunk = dunk && this.cams === 0;
+    if (made && blockBy < 0 && this.camOk() && (firstDunk || (putback ? roll < 0.75 : oop ? roll < 0.8 : dunk ? roll < (poster ? 0.7 : 0.42) : roll < 0.04))) {
       this.camUsed();
       this.cine = { on: true, t: 0, fx: (h.x + HOOP.x) / 2, fy: TOP + (h.y + HOOP.y - RIM_Z) / 2, label: putback ? 'PUTBACK SLAM' : oop ? 'ALLEY-OOP' : dunk ? (poster && !open ? 'POSTERIZED' : 'SLAM CAM') : 'SMOOTH', ball: false };
       if (dunk) {

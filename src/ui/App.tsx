@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { kickMusic, setTrack } from '../audio/music';
 import { unlockAudio } from '../audio/sfx';
 import { markTip, prog } from '../core/org/progress';
-import { applyUpdate, onUpdate, setCanAuto, updateWaiting } from '../state/pwa';
+import { applyUpdate, checkForUpdate, onUpdate, setCanAuto, updateWaiting } from '../state/pwa';
 import { onAndroidBack } from '../state/native';
 import { flush, hasSave, touch, useSave } from '../state/store';
 import { ConfirmHost, ToastHost } from './kit';
@@ -95,6 +95,8 @@ export function App() {
   // Android's back button: out of a menu screen like Escape; ignored on the court and while a pop-up
   // waits for an answer; off to the home screen from a screen with nowhere to go back to
   useEffect(() => onAndroidBack(() => (document.querySelector('.modal, .moment') || onCourt() ? 'stay' : pressBack())), []);
+  // every change of screen is a chance to notice a new version of the website
+  useEffect(() => { checkForUpdate(); }, [r.name]);
   useEffect(() => { setTrack(r.name === 'game' || r.name === 'practice' || r.name === 'allstar' ? 'game' : 'menu'); }, [r.name]);
   const C = SCREENS[r.name] ?? TitleScreen;
   const needsSave = r.name !== 'title' && r.name !== 'newgame' && r.name !== 'settings';
