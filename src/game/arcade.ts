@@ -129,6 +129,8 @@ const MATE_CONE = 0.92;   // cos 23deg: a pull lined up with a teammate is the s
 const LEAD_REACH = 26;    // a pass to a spot needs a teammate who will be this close to it
 const AIM_QUICK = 0.18;   // a flick off your player this fast is a move, not a shot
 const PUTBACK_RANGE = 48;  // an offensive board this close to the rim can go straight back up
+/** Dunks in a row (across games) that went by without the slam cam. */
+let dunksWithoutCam = 0;
 const PUTBACK_TIME = 0.9;   // seconds (real time) the chance stays open
 const AIM_HOLD = 0.22;     // the SHOOT button has to be held this long: a tap is not a shot
 const AMP_FLOOR = 9.5;     // the crosshair never swings less than this, so letting go blind is a bad bet for anyone
@@ -977,12 +979,14 @@ export class Arcade {
     if (!made && !foul && near[0] && c1 > 0.5 && Math.random() < 0.15 + 0.3 * (near[0].d.p.ratings.def / 100)) blockBy = near[0].d.p.id;
     this.shot.text = '';
     this.launch(h, made, dunk ? 'dunk' : 'layup', 2, 2, blockBy, foul);
-    // the great ones get the slam cam: your first dunk of every game always, most putbacks and alley-oops,
-    // a good share of dunks after that, the odd layup
+    // the great ones get the slam cam: most putbacks and alley-oops, about a third of dunks, the odd layup.
+    // It is luck, but never a long drought: after six dunks in a row without it, the next one gets it.
     const putback = this.highlights[this.highlights.length - 1] === 'putback';
     const roll = Math.random();
-    const firstDunk = dunk && this.cams === 0;
-    if (made && blockBy < 0 && this.camOk() && (firstDunk || (putback ? roll < 0.75 : oop ? roll < 0.8 : dunk ? roll < (poster ? 0.7 : 0.42) : roll < 0.04))) {
+    const due = dunk && dunksWithoutCam >= 6;
+    const onCam = made && blockBy < 0 && this.camOk() && (due || (putback ? roll < 0.75 : oop ? roll < 0.8 : dunk ? roll < (poster ? 0.65 : 0.34) : roll < 0.04));
+    if (made && dunk && !this.practice) dunksWithoutCam = onCam ? 0 : dunksWithoutCam + 1;
+    if (onCam) {
       this.camUsed();
       this.cine = { on: true, t: 0, fx: (h.x + HOOP.x) / 2, fy: TOP + (h.y + HOOP.y - RIM_Z) / 2, label: putback ? 'PUTBACK SLAM' : oop ? 'ALLEY-OOP' : dunk ? (poster && !open ? 'POSTERIZED' : 'SLAM CAM') : 'SMOOTH', ball: false };
       if (dunk) {
