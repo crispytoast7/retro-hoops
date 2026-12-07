@@ -84,6 +84,8 @@ export interface StaffMember {
   /** $M per season (counts against credits upkeep, not the cap): credits per season. */
   cost: number;
   age: number;
+  /** A former player coming back to coach: who he was, and whether you have seen what he is like on the bench yet. */
+  legend?: { playerId: number; line: string; trait: Trait; ours: boolean; known?: boolean };
 }
 
 export type FacilityKey = 'arena' | 'training' | 'medical' | 'scouting' | 'store' | 'trophy';

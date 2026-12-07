@@ -22,6 +22,7 @@ import { publishGoatList } from '../org/goat';
 import { draftLookback } from '../org/draftlook';
 import { retireJersey } from '../org/jerseys';
 import { rivalrySeasonTurn } from '../org/rivalry';
+import { legendsApply } from '../org/legends';
 
 const STEPS: OffseasonStep[] = ['awards', 'retirements', 'contracts', 'draft', 'freeAgency', 'camp', 'done'];
 const per = (s: StatLine, k: keyof StatLine): number => (s.gp ? s[k] / s.gp : 0);
@@ -471,6 +472,7 @@ export function startNewSeason(save: Save, rng: Rng): void {
   save.week = 1;
   save.phase = 'regular';
   save.playoffs = null;
+  const retiredThisSummer = save.offseason?.retired ?? [];
   save.offseason = null;
   save.seenEvents = [];
   save.tradeOffer = null;
@@ -486,6 +488,8 @@ export function startNewSeason(save: Save, rng: Rng): void {
     const lastPct = last && last.w + last.l > 0 ? last.w / (last.w + last.l) : 0.5;
     if (t.id !== me.id) t.prestige = clamp(Math.round(t.prestige * 0.9 + lastPct * 12.6 + (t.titles.includes(save.year - 1) ? 8 : 0)), 5, 99);
   }
+  // some of this summer's retirees want to coach
+  const legends = legendsApply(save, retiredThisSummer, rng);
   // prune: retired players nobody references, and the dregs of free agency
   const fas = pool();
   for (const p of fas.slice(36)) { save.freeAgents = save.freeAgents.filter(id => id !== p.id); p.retired = true; }
@@ -493,7 +497,7 @@ export function startNewSeason(save: Save, rng: Rng): void {
   for (const id in save.players) { const p = save.players[id]; if (p.retired && !hof.has(p.id)) delete save.players[id]; }
   if (save.freeAgents.length < 22) genFreeAgents(save, rng, 22 - save.freeAgents.length);
   save.draftClass = genProspects(save, rng);
-  save.staffPool = [...save.staffPool.filter(() => rng.chance(0.4)).slice(0, 6), ...genStaffPool(save, rng)].slice(0, 16);
+  save.staffPool = [...legends, ...save.staffPool.filter(() => rng.chance(0.4)).slice(0, 6), ...genStaffPool(save, rng)].slice(0, 16 + legends.length);
   save.schedule = genSchedule(save, rng);
   save.fans = Math.round(save.fans + (50 - save.fans) * 0.2);
   save.owner.approval = clamp(Math.round(save.owner.approval + (55 - save.owner.approval) * 0.15), 0, 100);

@@ -1,4 +1,5 @@
 // Credits, facilities, staff, rating upgrades, scouting.
+import { hireLegend } from './legends';
 import { clamp, overallOf, raiseRating, starLevel } from '../ratings';
 import type { Rng } from '../rng';
 import type { Facility, FacilityKey, GameResult, Player, RatingKey, Save, StaffMember, Team } from '../types';
@@ -78,7 +79,9 @@ export function weeklyFacilities(save: Save, rng: Rng): void {
 /** Coach reputation needed to attract a coordinator of this many stars. */
 export const REP_FOR_STARS = [0, 0, 0, 12, 32, 58];
 export function canHire(save: Save, s: StaffMember): string | null {
-  if (save.coach.rep < REP_FOR_STARS[s.stars]) return `Needs reputation ${REP_FOR_STARS[s.stars]}.`;
+  // a legend's name, not his coaching, decides who can get him: and his coaching is not known yet
+  const need = s.legend && !s.legend.known ? REP_FOR_STARS[3] : REP_FOR_STARS[s.stars];
+  if (save.coach.rep < need) return `Needs reputation ${need}.`;
   if (save.credits < s.cost) return `Needs ${s.cost} credits.`;
   return null;
 }
@@ -96,8 +99,11 @@ export function hireStaff(save: Save, staffId: number): string | null {
   team.staff[slot] = s;
   note(save, 'hire');
   pushNews(save, 'staff', `${teamName(team)} hire ${s.name} as ${s.role === 'OC' ? 'offensive' : 'defensive'} coordinator.`, true);
+  lastLegendVerdict = hireLegend(save, s);
   return null;
 }
+/** What hiring a legend turned out to be (for the screen to show), or null. */
+export let lastLegendVerdict: string | null = null;
 export function fireStaff(save: Save, role: 'OC' | 'DC'): void {
   const team = save.teams[save.userTeamId];
   const slot = role === 'OC' ? 'oc' : 'dc';
