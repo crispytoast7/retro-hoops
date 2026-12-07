@@ -8,7 +8,7 @@ import { dunkMade } from '../core/org/allstar';
 import type { Player } from '../core/types';
 import { sfx } from '../audio/sfx';
 import { drawText } from './font';
-import { HOOP, PAL, RIM_Z, TOP, VIEW_H, W, drawBall, drawCrowd, drawHoop, drawPlayer, makeCourt } from './render';
+import { HOOP, PAL, RIM_Z, TOP, VIEW_H, W, drawBall, drawCrowd, drawHoop, drawPlayer, drawShadow, makeCourt } from './render';
 import type { Pose } from './render';
 
 export interface DunkTheme { paint: string; accent: string; banners: number; wood?: { wood: string; wood2: string; grain: string } }
@@ -34,15 +34,26 @@ const RIM_Y = HOOP.y - RIM_Z;       // the rim, on screen
 const MATE_WING = { x: 198, y: 118 };
 const MATE_LANE = { x: 120, y: 74 };
 const JUDGE_Y = 248;
+const SPR_W = 64, SPR_H = 100, SPR_FOOT = 94, PIVOT = 14; // the scratch sprite: feet at the bottom, turned about the middle of the body
 
 // ---- timing ------------------------------------------------------------------------------
 const WIN = { perfect: 0.085, good: 0.18, late: 0.31 };      // seconds either side of a beat in the air
 const ZONE = { perfect: 5, good: 11, late: 18 };              // pixels either side of the middle of the take-off strip
 const RING_LEAD = 0.95;                                        // seconds a ring takes to close on the easiest dunks
 
-type Phase = 'ready' | 'run' | 'air' | 'slam' | 'fail' | 'cards' | 'done';
+type Phase = 'ready' | 'run' | 'air' | 'slam' | 'replay' | 'fail' | 'cards' | 'done';
+/** The replay runs the flight this many times slower. */
+const REPLAY_SLOW = 1.8;
 interface Popup { text: string; color: string; t: number; x: number; y: number; scale: number }
-interface Actor { x: number; y: number; player: Player; pose: Pose; lift: number; up?: boolean; face?: number; tuck?: number; hands?: { x: number; y: number }[]; offArm?: 'down' | 'out'; armsUp?: boolean; run?: number; jersey: string; trim: string }
+interface Actor {
+  x: number; y: number; player: Player; pose: Pose; lift: number; up?: boolean; face?: number; tuck?: number; hands?: { x: number; y: number }[]; offArm?: 'down' | 'out' | 'up'; armsUp?: boolean; run?: number; jersey: string; trim: string;
+  /** How square-on he is, 1 to 0: a turn in the air squeezes the sprite sideways. */
+  turn?: number;
+  /** Lean in the picture, in radians: positive to the right. */
+  tilt?: number;
+  /** A fading copy left behind by the move. */
+  ghost?: number;
+}
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -82,6 +93,9 @@ export class DunkShow {
   private cam = { x: W / 2, y: VIEW_H / 2, z: 1 };
   private ball = { x: 0, y: 0, z: 0, free: false, vx: 0, vy: 0, vz: 0 };
   private bursts: { x: number; y: number; vx: number; vy: number; t: number; c: string }[] = [];
+  /** Scratch canvas for a dunker who is turned or leaning. */
+  private spr: HTMLCanvasElement;
+  private sprG: CanvasRenderingContext2D;
   private cards: number[] = [];
 
   constructor(private canvas: HTMLCanvasElement, theme: DunkTheme) {
@@ -91,6 +105,8 @@ export class DunkShow {
     this.scene = document.createElement('canvas'); this.scene.width = W; this.scene.height = VIEW_H;
     this.sg = this.scene.getContext('2d')!; this.sg.imageSmoothingEnabled = false;
     this.court = makeCourt(theme.paint, theme.accent, theme.banners, theme.wood);
+    this.spr = document.createElement('canvas'); this.spr.width = SPR_W; this.spr.height = SPR_H;
+    this.sprG = this.spr.getContext('2d')!; this.sprG.imageSmoothingEnabled = false;
     canvas.addEventListener('pointerdown', this.onDown);
     window.addEventListener('keydown', this.onKey);
     this.last = performance.now();
@@ -144,6 +160,7 @@ export class DunkShow {
     return e <= w.perfect ? 3 : e <= w.good ? 2 : e <= w.late ? 1 : 0;
   }
   tap(): void {
+    if (this.phase === 'replay') { if (this.t > 0.3) this.finish(); return; }
     if (this.phase === 'ready') { if (this.t > 0.25) { this.phase = 'run'; this.t = 0; this.v = 52; sfx.move(); } return; }
     if (this.phase === 'run') {
       const b = this.rate(this.y - this.jumpY, ZONE, this.zoneEase);
@@ -196,7 +213,11 @@ export class DunkShow {
 
   // ---- where everyone is ---------------------------------------------------------------------
   /** Progress through the air, 0 at take-off, 1 with the ball over the rim. */
-  private get u(): number { return this.phase === 'air' ? clamp(this.t / this.airT, 0, 1) : this.phase === 'slam' ? 1 : 0; }
+  private get u(): number { return this.phase === 'air' ? clamp(this.t / this.airT, 0, 1) : this.phase === 'replay' ? this.replayU : this.phase === 'slam' ? 1 : 0; }
+  /** Where the replay is in the flight; past 1 it is at the rim. */
+  private get replayU(): number { return clamp(this.t / (this.airT * REPLAY_SLOW), 0, 1); }
+  /** In the air, live or on the replay. */
+  private get flying(): boolean { return this.phase === 'air' || (this.phase === 'replay' && this.t < this.airT * REPLAY_SLOW); }
   private dunkerY(u: number): number { return lerp(this.y0, END_Y, Math.pow(u, 0.9)); }
   private liftAt(u: number): number { return this.peak * (1 - Math.pow(1 - u, 2.3)); }
   /** The dunker this instant: where he stands, how high he is, and what his body is doing. */
@@ -213,43 +234,99 @@ export class DunkShow {
       return { ...base, y: this.failKind === 'short' ? this.y0 - 28 * k : this.y, pose: k < 1 && this.failKind === 'short' ? 'jump' : 'stand', lift: this.failKind === 'short' ? 10 * Math.sin(k * Math.PI) : 0, up: true, face: 0, armsUp: k >= 1 };
     }
     if (this.phase === 'cards' || this.phase === 'done') return { ...base, y: END_Y + 22, pose: 'stand', lift: 0, up: false, face: 0, armsUp: true };
-    if (this.phase === 'slam') {
-      const d = clamp((this.t - 0.45) / 0.35, 0, 1);
-      if (d >= 1) return { ...base, y: END_Y + 4, pose: 'stand', lift: 0, up: false, face: 0, armsUp: Math.sin(this.t * 12) > 0 };
+    if (this.phase === 'replay' && !this.flying) return this.slamPose(this.t - this.airT * REPLAY_SLOW + 0.3);
+    if (this.phase === 'slam') return this.slamPose(this.t);
+    return this.airPose(this.u);
+  }
+  /** Hanging on the rim after the slam, then down and celebrating. */
+  private slamPose(ts: number): Actor {
+    const p = this.s.player, J = this.s.colors.primary, T = this.s.colors.secondary;
+    const base = { player: p, jersey: J, trim: T, x: 120 };
+    {
+      const d = clamp((ts - 0.45) / 0.35, 0, 1);
+      if (d >= 1) return { ...base, y: END_Y + 4, pose: 'stand', lift: 0, up: false, face: 0, armsUp: Math.sin(ts * 12) > 0 };
       const two = [{ x: HOOP.x - 3, y: RIM_Y + 1 + 4 * d }, { x: HOOP.x + 3, y: RIM_Y + 1 + 4 * d }];
       const back = this.style === 'reverse';
       const both = this.style === 'twohand' || back || this.style === 'spin' || this.style === 'oop';
       return { ...base, y: END_Y, pose: 'jump', lift: lerp(this.peak, 0, d * d), tuck: 2, up: !back, face: 0, hands: both ? two : [{ x: HOOP.x, y: RIM_Y + 1 + 4 * d }], offArm: 'down' };
     }
-    // in the air: every dunk has its own shape
-    const u = this.u, y = this.dunkerY(u), lift = this.liftAt(u);
+  }
+  /** In the air at `u` (0 take-off, 1 at the rim): every dunk has its own shape, big enough to read. */
+  private airPose(u: number): Actor {
+    const p = this.s.player, J = this.s.colors.primary, T = this.s.colors.secondary;
+    const base = { player: p, jersey: J, trim: T, x: 120 };
+    const y = this.dunkerY(u), lift = this.liftAt(u);
     const sh = y - lift - 17;                       // shoulder height on screen
     const reach = ramp(u, 0.82, 1);                 // the last stretch to the rim
     const atRim = (h: { x: number; y: number }, i = 0) => ({ x: lerp(h.x, HOOP.x + (i ? 3 : -3), reach), y: lerp(h.y, RIM_Y + 1, reach) });
     const a: Actor = { ...base, y, pose: 'jump', lift, up: true, face: 0, tuck: Math.round(2 * ramp(u, 0, 0.3)), offArm: 'down' };
+    const done = ramp(u, 0.86, 1);                 // squared up again for the slam
     switch (this.style) {
-      case 'twohand': { const g = ramp(u, 0.05, 0.5); a.hands = [atRim({ x: 117, y: sh - 4 - 6 * g }), atRim({ x: 123, y: sh - 4 - 6 * g }, 1)]; break; }
-      case 'onehand': { const cock = hump(u, 0.15, 0.5, 0.78, 0.95); a.hands = [atRim({ x: 122 + 2 * cock, y: sh - 8 - 10 * cock })]; break; }
-      case 'reverse': { a.up = u < 0.55; a.face = u > 0.35 && u < 0.7 ? 1 : 0; const g = ramp(u, 0.1, 0.6); a.hands = [atRim({ x: 118, y: sh - 4 - 6 * g }), atRim({ x: 122, y: sh - 4 - 6 * g }, 1)]; break; }
-      case 'windmill': { const ang = 0.4 - 5.6 * ramp(u, 0.1, 0.86), r = 11; a.hands = [atRim({ x: 121 + Math.sin(ang) * r, y: sh + 2 - Math.cos(ang) * r })]; a.offArm = 'out'; break; }
+      case 'twohand': {
+        // gathers the ball low, then both hands up behind the head and down
+        const g = ramp(u, 0.05, 0.5), load = hump(u, 0.0, 0.12, 0.25, 0.4);
+        a.hands = [atRim({ x: 116, y: sh - 4 - 8 * g + 10 * load }), atRim({ x: 124, y: sh - 4 - 8 * g + 10 * load }, 1)];
+        break;
+      }
+      case 'onehand': {
+        // the tomahawk: the ball goes way up and back over the shoulder, he leans away, then hammers it
+        const cock = hump(u, 0.12, 0.45, 0.78, 0.95);
+        a.hands = [atRim({ x: 124 + 5 * cock, y: sh - 8 - 14 * cock })]; a.offArm = 'up';
+        a.tilt = -0.22 * cock + 0.18 * hump(u, 0.8, 0.9, 0.97, 1);
+        break;
+      }
+      case 'reverse': {
+        // turns his back on the rim in the air and throws it down backwards over his head
+        const ph = Math.PI * ramp(u, 0.25, 0.6), c = Math.cos(ph);
+        a.turn = Math.max(0.22, Math.abs(c)); a.up = c > 0;
+        const g = ramp(u, 0.1, 0.6);
+        a.hands = [atRim({ x: 117, y: sh - 4 - 8 * g }), atRim({ x: 123, y: sh - 4 - 8 * g }, 1)];
+        a.tilt = 0.14 * Math.sin(ph * 2);
+        break;
+      }
+      case 'windmill': {
+        // one big circle with the ball at arm's length, the body rocking with it
+        const ang = 0.4 - 5.6 * ramp(u, 0.1, 0.86), r = 15;
+        a.hands = [atRim({ x: 121 + Math.sin(ang) * r, y: sh + 3 - Math.cos(ang) * r })]; a.offArm = 'out';
+        a.tilt = 0.2 * Math.sin(ang) * (1 - done);
+        break;
+      }
       case 'spin': {
-        // four quarter turns on the way up: back to us, side, facing us, other side
-        const q = Math.floor(ramp(u, 0.08, 0.86) * 3.999);
-        a.up = q === 0 || u > 0.86; a.face = q === 1 ? 1 : q === 3 ? -1 : 0;
-        if (q === 2 && u <= 0.86) a.up = false;
-        a.hands = [atRim({ x: 119, y: sh - 2 }), atRim({ x: 123, y: sh - 2 }, 1)]; a.tuck = 3; break;
+        // a full turn: back to us, edge on, facing us, edge on, back again
+        const ph = Math.PI * 2 * ramp(u, 0.08, 0.86), c = Math.cos(ph);
+        a.turn = Math.max(0.2, Math.abs(c)); a.up = c > 0;
+        // the ball swings round with him, out at the side when he is edge on
+        const sx = Math.sin(ph) * 7;
+        a.hands = [atRim({ x: 119 + sx, y: sh - 2 }), atRim({ x: 123 + sx, y: sh - 2 }, 1)]; a.tuck = 3;
+        break;
       }
       case 'oop': {
         const caught = u >= this.trickT / this.airT && !!this.trick;
-        a.hands = caught ? [atRim({ x: 121, y: sh - 10 }), atRim({ x: 125, y: sh - 10 }, 1)] : [{ x: 125, y: sh - 10 - 4 * ramp(u, 0.2, 0.5) }];
-        a.offArm = 'out'; break;
+        a.hands = caught ? [atRim({ x: 121, y: sh - 10 }), atRim({ x: 125, y: sh - 10 }, 1)] : [{ x: 127, y: sh - 10 - 6 * ramp(u, 0.2, 0.5) }];
+        a.offArm = 'up';
+        // leans out to the wing to take it, then swings back to the rim
+        a.tilt = 0.28 * hump(u, 0.15, 0.45, 0.6, 0.85);
+        break;
       }
-      case 'over': { const split = hump(u, 0.15, 0.35, 0.55, 0.75); a.tuck = Math.round(2 + 3 * split); a.hands = [atRim({ x: 123, y: sh - 8 })]; break; }
-      case 'line': { a.tuck = 0; a.hands = [atRim({ x: 121, y: sh - 12 })]; a.offArm = 'out'; break; }
+      case 'over': {
+        // legs split wide over the teammate, ball held high in one hand
+        const split = hump(u, 0.12, 0.32, 0.55, 0.75);
+        a.tuck = Math.round(2 + 4 * split); a.hands = [atRim({ x: 124, y: sh - 10 - 4 * split })]; a.offArm = 'up';
+        a.tilt = -0.12 * split;
+        break;
+      }
+      case 'line': {
+        // from fifteen feet: stretched out, the ball held out in front all the way
+        a.tuck = 0; a.hands = [atRim({ x: 122, y: sh - 14 })]; a.offArm = 'up';
+        a.tilt = 0.1 * Math.sin(u * Math.PI);
+        break;
+      }
       case 'legs': {
-        const under = hump(u, 0.2, 0.38, 0.58, 0.74), pass = ramp(u, 0.28, 0.62);
-        a.tuck = Math.round(2 + 3 * under);
-        a.hands = u < 0.7 ? [{ x: lerp(114, 127, pass), y: lerp(sh - 6, y - lift - 4, under) }] : [atRim({ x: 122, y: sh - 8 })];
+        // the ball goes from one hand down under his legs to the other side, then up to the rim
+        const under = hump(u, 0.18, 0.36, 0.56, 0.72), pass = ramp(u, 0.26, 0.62);
+        a.tuck = Math.round(2 + 4 * under);
+        a.hands = u < 0.7 ? [{ x: lerp(111, 130, pass), y: lerp(sh - 6, y - lift - 3, under) }] : [atRim({ x: 122, y: sh - 8 })];
+        a.tilt = 0.22 * under * (pass < 0.5 ? -1 : 1);
         break;
       }
     }
@@ -258,9 +335,67 @@ export class DunkShow {
   /** Where the ball is while he has it: in his hands (or between them). */
   private held(a: Actor): { x: number; y: number; z: number } | null {
     if (this.ball.free || !a.hands?.length) return null;
-    if (this.style === 'oop' && this.phase === 'air' && !(this.trick && this.u >= this.trickT / this.airT)) return null;
+    if (this.style === 'oop' && this.flying && !(this.trick && this.u >= this.trickT / this.airT)) return null;
     const hx = a.hands.reduce((s, h) => s + h.x, 0) / a.hands.length, hy = a.hands.reduce((s, h) => s + h.y, 0) / a.hands.length;
-    return { x: hx + (a.hands.length > 1 ? 0 : 1), y: hy - 2, z: 0 };
+    return this.place(a, { x: hx + (a.hands.length > 1 ? 0 : 1), y: hy - 2, z: 0 });
+  }
+
+  /** Where a point on a turned or leaning dunker ends up on screen. */
+  private place(a: Actor, pt: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
+    if (a.turn === undefined && !a.tilt) return pt;
+    const px = a.x, py = a.y - a.lift - PIVOT;
+    const lx = (pt.x - px) * (a.turn ?? 1), ly = pt.y - py, t = a.tilt ?? 0;
+    return { x: px + lx * Math.cos(t) - ly * Math.sin(t), y: py + lx * Math.sin(t) + ly * Math.cos(t), z: pt.z };
+  }
+  /** Draw one person; a dunker who is turned, leaning or a fading copy goes through the scratch canvas. */
+  private drawActor(g: CanvasRenderingContext2D, a: Actor): void {
+    const o = { x: a.x, y: a.y, player: a.player, jersey: a.jersey, trim: a.trim, run: a.run ?? -1, face: a.face ?? 0, up: a.up, pose: a.pose, lift: a.lift, tuck: a.tuck, hands: a.hands, offArm: a.offArm, armsUp: a.armsUp };
+    if (a.turn === undefined && !a.tilt && a.ghost === undefined) { drawPlayer(g, o); return; }
+    const sg = this.sprG, dx = SPR_W / 2 - a.x, dy = SPR_FOOT - a.y;
+    sg.clearRect(0, 0, SPR_W, SPR_H);
+    drawPlayer(sg, { ...o, x: SPR_W / 2, y: SPR_FOOT, hands: a.hands?.map(h => ({ x: h.x + dx, y: h.y + dy })), noShadow: true });
+    if (a.ghost === undefined) drawShadow(g, a.x, a.y, a.lift);
+    g.save();
+    if (a.ghost !== undefined) g.globalAlpha = a.ghost;
+    g.translate(Math.round(a.x), Math.round(a.y - a.lift - PIVOT));
+    g.rotate(a.tilt ?? 0); g.scale(a.turn ?? 1, 1);
+    g.drawImage(this.spr, -SPR_W / 2, -(SPR_FOOT - a.lift - PIVOT));
+    g.restore();
+  }
+  /** What the move leaves behind it: the ball's path, and fading copies of him on the big moves. */
+  private drawTrail(g: CanvasRenderingContext2D, u: number): void {
+    const busy = this.style !== 'twohand' && this.style !== 'line';
+    // the ball's path, newest brightest
+    for (let k = 8; k >= 1; k--) {
+      const uk = u - k * 0.022;
+      if (uk < 0.05) continue;
+      const b = this.held(this.airPose(uk));
+      if (!b) continue;
+      g.fillStyle = k < 3 ? 'rgba(255,236,170,0.75)' : `rgba(255,170,90,${0.55 - k * 0.055})`;
+      const r = k < 3 ? 2 : 1;
+      g.fillRect(Math.round(b.x) - r + 1, Math.round(b.y - 4) - r + 1, r * 2, r * 2);
+    }
+    // copies of him a beat behind, while the trick is on (from the line: all the way, it is a long flight)
+    const on = this.style === 'line' ? hump(u, 0.05, 0.15, 0.8, 0.9) : busy ? hump(u, 0.12, 0.25, 0.72, 0.85) : 0;
+    if (on <= 0) return;
+    for (const [k, alpha] of [[2, 0.14], [1, 0.26]] as const) {
+      const uk = u - k * (this.style === 'line' ? 0.07 : 0.045);
+      if (uk < 0) continue;
+      this.drawActor(g, { ...this.airPose(uk), ghost: alpha * on });
+    }
+  }
+  /** Spin lines round his waist while he turns. */
+  private drawSpinLines(g: CanvasRenderingContext2D, a: Actor, u: number): void {
+    if (this.style !== 'spin' && this.style !== 'reverse') return;
+    const on = this.style === 'spin' ? hump(u, 0.08, 0.15, 0.8, 0.88) : hump(u, 0.25, 0.32, 0.55, 0.62);
+    if (on <= 0) return;
+    const cx = a.x, cy = a.y - a.lift - PIVOT + 4, spin = this.time * 14;
+    g.fillStyle = `rgba(255,255,255,${0.7 * on})`;
+    for (let i = 0; i < 10; i++) {
+      const ang = spin + (i / 10) * Math.PI * 2;
+      if (Math.sin(ang) < -0.2) continue; // the near side of the loop only
+      g.fillRect(Math.round(cx + Math.cos(ang) * 11), Math.round(cy + Math.sin(ang) * 3), 2, 1);
+    }
   }
 
   // ---- the loop ------------------------------------------------------------------------------
@@ -308,7 +443,12 @@ export class DunkShow {
         else if (!this.pending.includes('slam')) this.fail('clank');
       }
     } else if (this.phase === 'slam') {
-      if (this.t > 1.6) this.finish();
+      // a made dunk gets a slow replay, close up, so you see what he did
+      if (this.t > 1.3) { this.phase = 'replay'; this.t = 0; this.popups = []; this.bursts = []; }
+    } else if (this.phase === 'replay') {
+      const hit = this.airT * REPLAY_SLOW;
+      if (this.t >= hit && this.t - dt < hit) { this.kick = 1; this.shake = 0.6; this.glow = 1; }
+      if (this.t > hit + 1.1) this.finish();
     } else if (this.phase === 'fail') {
       const b = this.ball;
       b.vz -= 220 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
@@ -322,8 +462,8 @@ export class DunkShow {
     }
     // the camera: wide for the run-up, swooping in on the rim while he is in the air, out again for the judges
     const d = this.dunker();
-    const air = this.phase === 'air' || (this.phase === 'slam' && this.t < 0.9) || (this.phase === 'fail' && (this.failKind === 'clank' || this.failKind === 'drop') && this.t < 0.8);
-    const tz = air ? 2.1 : this.phase === 'slam' ? 1.5 : 1;
+    const air = this.flying || (this.phase === 'slam' && this.t < 0.9) || (this.phase === 'fail' && (this.failKind === 'clank' || this.failKind === 'drop') && this.t < 0.8);
+    const tz = this.phase === 'replay' ? (this.flying ? 2.7 : 1.8) : air ? 2.1 : this.phase === 'slam' ? 1.5 : 1;
     const fy = (d.y - d.lift - 10 + RIM_Y) / 2 + TOP;
     const tx = air ? clamp((d.x + HOOP.x) / 2, W / 2 / tz, W - W / 2 / tz) : W / 2;
     const ty = air ? clamp(fy, VIEW_H / 2 / tz, VIEW_H - VIEW_H / 2 / tz) : this.phase === 'slam' ? clamp(TOP + HOOP.y, VIEW_H / 2 / tz, VIEW_H - VIEW_H / 2 / tz) : VIEW_H / 2;
@@ -365,9 +505,9 @@ export class DunkShow {
     // everyone on the floor, back to front, the basket in among them
     const d = this.dunker();
     const actors: Actor[] = [d];
-    if (this.style === 'oop') actors.push({ x: MATE_WING.x, y: MATE_WING.y, player: this.s.mate ?? this.s.player, pose: 'shoot', lift: 0, face: -1, armsUp: this.phase === 'air' && this.u < 0.4, jersey: J, trim: T });
+    if (this.style === 'oop') actors.push({ x: MATE_WING.x, y: MATE_WING.y, player: this.s.mate ?? this.s.player, pose: 'shoot', lift: 0, face: -1, armsUp: this.flying && this.u < 0.4, jersey: J, trim: T });
     if (this.style === 'over') {
-      const duck = this.phase === 'air' ? hump(this.u, 0.1, 0.3, 0.55, 0.75) : 0;
+      const duck = this.flying ? hump(this.u, 0.1, 0.3, 0.55, 0.75) : 0;
       actors.push({ x: MATE_LANE.x, y: MATE_LANE.y + duck, player: this.s.mate ?? this.s.player, pose: 'defend', lift: 0, up: false, face: 0, jersey: J, trim: T });
     }
     actors.push(...this.judgeActors());
@@ -375,12 +515,14 @@ export class DunkShow {
     let hoop = false;
     for (const a of actors) {
       if (!hoop && a.y >= HOOP.y - 3) { drawHoop(g, this.kick, this.shake * 0.7, this.time, this.glow); hoop = true; }
-      drawPlayer(g, { x: a.x, y: a.y, player: a.player, jersey: a.jersey, trim: a.trim, run: a.run ?? -1, face: a.face ?? 0, up: a.up, pose: a.pose, lift: a.lift, tuck: a.tuck, hands: a.hands, offArm: a.offArm, armsUp: a.armsUp });
+      if (a === d && this.flying) this.drawTrail(g, this.u);
+      this.drawActor(g, a);
+      if (a === d && this.flying) this.drawSpinLines(g, a, this.u);
       if (a === d) { const b = this.held(a); if (b) drawBall(g, b.x, b.y, b.z); else if (this.phase === 'ready' || this.phase === 'run') drawBall(g, a.x + 6, a.y, 3 + Math.abs(Math.sin(this.time * 9)) * 7); }
     }
     if (!hoop) drawHoop(g, this.kick, this.shake * 0.7, this.time, this.glow);
     // the lob, in the air on its own until he catches it
-    if (this.style === 'oop' && this.phase === 'air' && !(this.trick && this.u >= this.trickT / this.airT)) {
+    if (this.style === 'oop' && this.flying && !(this.trick && this.u >= this.trickT / this.airT)) {
       const u0 = this.trickT / this.airT, k = clamp((this.u - 0.08) / (u0 - 0.08), 0, 1.15);
       const tx = 125, ty = this.dunkerY(u0) - this.liftAt(u0) - 27;
       drawBall(g, lerp(MATE_WING.x, tx, k), lerp(MATE_WING.y - 22, ty, k) - 30 * Math.sin(Math.min(1, k) * Math.PI), 0);
@@ -449,7 +591,7 @@ export class DunkShow {
     // the beats of this dunk, lit as they come and coloured by how they went
     const beats: [string, Beat | undefined, boolean][] = [['JUMP', this.phase === 'ready' || this.phase === 'run' ? undefined : this.jump, this.phase === 'run']];
     if (this.s.dunk.trick) beats.push([this.trickName, this.trick, this.phase === 'air' && this.pending[0] === 'trick']);
-    beats.push(['SLAM', this.phase === 'slam' || this.phase === 'fail' || (this.phase === 'air' && !this.pending.includes('slam')) ? this.slam : undefined, this.phase === 'air' && this.pending[0] === 'slam']);
+    beats.push(['SLAM', this.phase === 'slam' || this.phase === 'replay' || this.phase === 'fail' || (this.phase === 'air' && !this.pending.includes('slam')) ? this.slam : undefined, this.phase === 'air' && this.pending[0] === 'slam']);
     const bw = 64, x0 = W / 2 - (beats.length * bw) / 2, y = VIEW_H - 26;
     beats.forEach(([name, b, live], i) => {
       const x = x0 + i * bw;
@@ -462,6 +604,17 @@ export class DunkShow {
       : this.phase === 'air' && this.pending[0] === 'trick' ? (this.style === 'oop' ? `${how} TO CATCH THE LOB` : `${how} WHEN THE RING CLOSES`)
       : this.phase === 'air' && this.pending[0] === 'slam' ? `${how} WHEN THE RING CLOSES ON THE RIM` : '';
     if (prompt) drawText(c, prompt, W / 2, VIEW_H - 42, PAL.white, { align: 'center', outline: PAL.ink });
+    if (this.phase === 'replay') {
+      // a TV replay: the tag in the corner, the dunk's name along the bottom
+      c.fillStyle = 'rgba(11,10,20,0.85)'; c.fillRect(6, 40, 52, 13);
+      if (Math.floor(this.time * 3) % 2) { c.fillStyle = PAL.red; c.fillRect(10, 44, 5, 5); }
+      drawText(c, 'REPLAY', 19, 44, PAL.white);
+      const yb = VIEW_H - 64;
+      c.fillStyle = 'rgba(11,10,20,0.88)'; c.fillRect(0, yb, W, 22);
+      c.fillStyle = this.s.colors.secondary; c.fillRect(0, yb, W, 2);
+      drawText(c, this.s.dunk.name.toUpperCase(), W / 2, yb + 6, PAL.yellow, { align: 'center', outline: PAL.ink, scale: 2 });
+      drawText(c, `${how} TO SKIP`, W - 6, 44, '#cfcaea', { align: 'right', outline: PAL.ink });
+    }
     for (const p of this.popups) {
       // popups belong to the scene, so they follow the camera
       if (p.t > 0.9 && Math.floor(p.t * 12) % 2) continue;

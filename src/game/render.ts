@@ -52,7 +52,14 @@ export function shade(hex: string, f: number): string {
 }
 
 /** Pre-render the static court (floor, lines, paint) once per game. */
-export function makeCourt(paint: string, accent: string, banners: number, wood?: { wood: string; wood2: string; grain: string }): HTMLCanvasElement {
+/** What hangs from the rafters: a banner per title (with its year) on the left, retired numbers on the right. */
+export interface Rafters { years?: number[]; retired?: number[] }
+export const BANNERS_MAX = 10, JERSEYS_MAX = 6;
+/** How far in from each side the rafters reach, so the crowd keeps clear of them. */
+export function raftersSpan(banners: number, retired = 0): { left: number; right: number } {
+  return { left: banners ? 4 + Math.min(banners, BANNERS_MAX) * 11 : 0, right: retired ? W - 7 - Math.min(retired, JERSEYS_MAX) * 14 : W + 10 };
+}
+export function makeCourt(paint: string, accent: string, banners: number, wood?: { wood: string; wood2: string; grain: string }, rafters: Rafters = {}): HTMLCanvasElement {
   const W1 = wood?.wood ?? PAL.wood, W2 = wood?.wood2 ?? PAL.wood2, WG = wood?.grain ?? PAL.woodDark;
   const c = document.createElement('canvas');
   c.width = W; c.height = VIEW_H;
@@ -120,25 +127,43 @@ export function makeCourt(paint: string, accent: string, banners: number, wood?:
   // darker corners so the eye goes to the basket
   g.fillStyle = 'rgba(10,8,20,0.10)';
   g.fillRect(0, HALF_Y + 12, W, H); g.fillRect(0, BASE_Y, 20, H); g.fillRect(W - 20, BASE_Y, 20, H);
-  // championship banners
-  for (let i = 0; i < Math.min(banners, 12); i++) {
-    const bx = 6 + i * 10, by = -TOP + 1;
-    g.fillStyle = '#0e0c18'; g.fillRect(bx - 1, by, 9, 13);
-    g.fillStyle = paint; g.fillRect(bx, by, 7, 12);
-    g.fillStyle = accent; g.fillRect(bx, by, 7, 2); g.fillRect(bx + 2, by + 5, 3, 3);
-    g.fillStyle = '#0e0c18'; g.fillRect(bx + 2, by + 11, 3, 1); g.fillRect(bx + 3, by + 10, 1, 1);
+  // championship banners, the year along the bottom
+  const years = (rafters.years ?? []).slice(-BANNERS_MAX);
+  for (let i = 0; i < Math.min(banners, BANNERS_MAX); i++) {
+    const bx = 4 + i * 11, by = -TOP + 1, yr = years[i];
+    g.fillStyle = '#0e0c18'; g.fillRect(bx - 1, by, 11, 18);
+    g.fillStyle = paint; g.fillRect(bx, by, 9, 17);
+    g.fillStyle = accent; g.fillRect(bx, by, 9, 2);
+    g.fillRect(bx + 2, by + 4, 5, 1); g.fillRect(bx + 3, by + 5, 3, 2); g.fillRect(bx + 4, by + 7, 1, 1); g.fillRect(bx + 3, by + 8, 3, 1);
+    if (yr !== undefined) drawText(g, String(yr % 100).padStart(2, '0'), bx + 1, by + 10, accent);
+    g.fillStyle = '#0e0c18'; g.fillRect(bx + 4, by + 16, 1, 1);
   }
+  // retired numbers, hung as jerseys from the right
+  const nums = (rafters.retired ?? []).slice(0, JERSEYS_MAX);
+  nums.forEach((n, i) => {
+    const jx = W - 6 - (i + 1) * 14 + 1, jy = -TOP + 2;
+    // a vest on a wire: straps, a scoop neck, armholes, then the body
+    g.fillStyle = '#0e0c18';
+    g.fillRect(jx + 5, -TOP, 2, 2); g.fillRect(jx + 1, jy - 1, 4, 3); g.fillRect(jx + 7, jy - 1, 4, 3);
+    g.fillRect(jx + 1, jy + 1, 10, 5); g.fillRect(jx, jy + 4, 12, 11);
+    g.fillStyle = paint;
+    g.fillRect(jx + 2, jy, 2, 2); g.fillRect(jx + 8, jy, 2, 2); g.fillRect(jx + 2, jy + 2, 8, 3); g.fillRect(jx + 1, jy + 5, 10, 9);
+    g.fillStyle = accent; g.fillRect(jx + 4, jy + 2, 4, 1); g.fillRect(jx + 1, jy + 13, 10, 1);
+    g.fillStyle = '#0e0c18'; g.fillRect(jx + 5, jy + 2, 2, 1);
+    const t = String(n), tw = textWidth(t);
+    drawText(g, t, jx + 6 - Math.ceil(tw / 2), jy + 6, accent);
+  });
   return c;
 }
 
 /** The crowd in the stands; `level` 0-100 controls how many are on their feet waving. */
-export function drawCrowd(ctx: CanvasRenderingContext2D, t: number, level: number, a: string, b: string, skipLeft: number): void {
+export function drawCrowd(ctx: CanvasRenderingContext2D, t: number, level: number, a: string, b: string, skipLeft: number, skipRight = W + 10): void {
   const cols = ['#3a3558', '#4b4470', a, b, '#6b6490', '#55507a'];
   for (let row = 0; row < 5; row++) {
     for (let i = 0; i < 31; i++) {
       const x = 1 + i * 8 + (row % 2) * 4;
       const y = -TOP + 3 + row * 6;
-      if (x < skipLeft && row < 2) continue;
+      if ((x < skipLeft || x + 6 > skipRight) && row < 3) continue;
       const seed = (i * 37 + row * 91) % 100;
       const hyped = seed < level * 0.9;
       const up = hyped && Math.sin(t * (6 + (seed % 5)) + seed) > 0.2 ? 1 : 0;
@@ -236,7 +261,9 @@ export interface SpriteOpts {
   /** Where his hands are (same coordinates as x, y): the arms reach there. One hand or two. */
   hands?: { x: number; y: number }[];
   /** With one hand given, what the other arm does. */
-  offArm?: 'down' | 'out';
+  offArm?: 'down' | 'out' | 'up';
+  /** Leave the floor shadow out (the caller draws it, e.g. when the sprite is turned or tilted). */
+  noShadow?: boolean;
   /** Extra knee tuck in the air, in px. */
   tuck?: number;
   dizzy?: number;
@@ -246,6 +273,12 @@ const OUTLINE = '#1b1726';
 /** Sprite height in px for a height class 0-2 (guards to centers). */
 export const spriteHeight = (p: Player): number => [22, 24, 27][Math.max(0, Math.min(2, p.look.height))];
 
+/** A player's shadow on the floor: smaller as he leaves it. */
+export function drawShadow(ctx: CanvasRenderingContext2D, x: number, yb: number, lift: number): void {
+  ctx.fillStyle = PAL.shadow;
+  const sw = lift > 4 ? 3 : 5;
+  ctx.fillRect(Math.round(x) - sw, Math.round(yb) - 1, sw * 2, 2); ctx.fillRect(Math.round(x) - sw + 1, Math.round(yb) + 1, sw * 2 - 2, 1);
+}
 export function drawPlayer(ctx: CanvasRenderingContext2D, o: SpriteOpts): void {
   const x = Math.round(o.x), yb = Math.round(o.y);
   const pl = o.player;
@@ -256,10 +289,8 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, o: SpriteOpts): void {
   const up = !!o.up;
   const lift = Math.round(o.lift);
   // shadow shrinks as he leaves the floor
-  ctx.fillStyle = PAL.shadow;
-  const sw = lift > 4 ? 3 : 5;
-  ctx.fillRect(x - sw, yb - 1, sw * 2, 2); ctx.fillRect(x - sw + 1, yb + 1, sw * 2 - 2, 1);
-  if (o.ring) {
+  if (!o.noShadow) drawShadow(ctx, x, yb, lift);
+  if (o.ring && !o.noShadow) {
     ctx.fillStyle = o.ring;
     ctx.fillRect(x - 5, yb + 2, 10, 1); ctx.fillRect(x - 7, yb + 1, 2, 1); ctx.fillRect(x + 5, yb + 1, 2, 1);
     ctx.fillRect(x - 8, yb - 1, 1, 2); ctx.fillRect(x + 7, yb - 1, 1, 2);
@@ -312,7 +343,7 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, o: SpriteOpts): void {
     else {
       const right = hs[0].x >= x, other = right ? -5 : 5;
       arm(right ? 5 : -5, hs[0].x, hs[0].y);
-      if (o.offArm === 'out') arm(other, x + other * 3, sh - 1); else arm(other, x + other, sh + 8);
+      if (o.offArm === 'out') arm(other, x + other * 2.4, sh - 1); else if (o.offArm === 'up') arm(other, x + other * 2, sh - 7); else arm(other, x + other, sh + 8);
     }
   } else if (pose === 'shoot' || pose === 'jump') {
     const reach = pose === 'jump' ? 8 : 7;

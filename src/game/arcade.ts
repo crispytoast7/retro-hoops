@@ -9,9 +9,9 @@ import { POSITIONS } from '../core/types';
 import { sfx } from '../audio/sfx';
 import { drawText, textWidth } from './font';
 import {
-  BASE_Y, H, HOOP, PAL, RIM_Z, SIDE_L, SIDE_R, TOP, VIEW_H, W, drawBall, drawCrowd, drawHoop, drawPlayer, isThree, makeCourt, spriteHeight,
+  BASE_Y, H, HOOP, PAL, RIM_Z, SIDE_L, SIDE_R, TOP, VIEW_H, W, drawBall, drawCrowd, drawHoop, drawPlayer, isThree, makeCourt, raftersSpan, spriteHeight,
 } from './render';
-import type { Pose } from './render';
+import type { Pose, Rafters } from './render';
 
 export interface ArcadeSetup {
   poss: UserPossessionSetup;
@@ -109,7 +109,7 @@ export interface ArcadeResult {
   /** A contest attempt: where he ended up, the real seconds it used, and whether the clock ran out on it. */
   at: { x: number; y: number }; elapsed: number; timeUp: boolean;
 }
-export interface ArcadeTheme { paint: string; accent: string; banners: number; crowdA: string; crowdB: string; wood?: { wood: string; wood2: string; grain: string } }
+export interface ArcadeTheme { paint: string; accent: string; banners: number; crowdA: string; crowdB: string; wood?: { wood: string; wood2: string; grain: string }; rafters?: Rafters }
 
 // ---- tuning -------------------------------------------------------------------------
 /** Game-clock seconds per real second. */
@@ -344,7 +344,7 @@ export class Arcade {
     this.buf.width = W; this.buf.height = VIEW_H;
     this.g = this.buf.getContext('2d')!;
     this.theme = theme;
-    this.court = makeCourt(theme.paint, theme.accent, theme.banners, theme.wood);
+    this.court = makeCourt(theme.paint, theme.accent, theme.banners, theme.wood, theme.rafters);
     canvas.style.touchAction = 'none';
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('pointermove', this.onMove);
@@ -1790,7 +1790,7 @@ export class Arcade {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(this.court, 0, 0);
     g.translate(0, TOP);
-    drawCrowd(g, this.time, this.crowd, this.theme.crowdA, this.theme.crowdB, this.theme.banners ? 6 + Math.min(this.theme.banners, 12) * 10 : 0);
+    { const span = raftersSpan(this.theme.banners, this.theme.rafters?.retired?.length); drawCrowd(g, this.time, this.crowd, this.theme.crowdA, this.theme.crowdB, span.left, span.right); }
     if (this.shake > 0) g.translate(Math.round((Math.random() - 0.5) * this.shake * 10), Math.round((Math.random() - 0.5) * this.shake * 10));
     if (this.off.length) {
       const s = this.s;
