@@ -8,7 +8,7 @@ import { ovr } from '../core/ratings';
 import type { OffseasonStep, Player, Save, SeasonHistory } from '../core/types';
 import { sfx } from '../audio/sfx';
 import { act, touch, useSave } from '../state/store';
-import { Btn, Meter, Panel, PlayerRow, Screen, Sprite, Stars, confirmDialog, fullName, money, moraleTag, toast } from './kit';
+import { Btn, Jersey, Meter, Panel, PlayerRow, Screen, Sprite, Stars, confirmDialog, fullName, money, moraleTag, toast } from './kit';
 import { CampStep } from './OffseasonCamp';
 import { DraftStep } from './OffseasonDraft';
 import { FreeAgencyStep } from './OffseasonFA';
@@ -358,8 +358,24 @@ function RetirementsStep({ save }: { save: Save }) {
   const riser = top && (top.d ?? 0) >= 2 ? { p: top.p, d: top.d! } : null;
   const faller = bottom && (bottom.d ?? 0) <= -2 ? { p: bottom.p, d: bottom.d! } : null;
 
+  const hung = (off.jerseys ?? []).map(id => save.players[id]).filter((p): p is Player => !!p);
+
   return (
     <>
+      {hung.map(p => {
+        const r = me.retired?.find(x => x.playerId === p.id);
+        return (
+          <Panel team title="TO THE RAFTERS">
+            <div class="ceremony">
+              <Jersey num={r?.num ?? p.num} team={me} size={64} />
+              <div>
+                <div><NameLink id={p.id} name={p.name} /></div>
+                <div class="dim" style={{ fontSize: '18px' }}>{r?.seasons ?? p.seasons.length} seasons with the {me.name}. His #{r?.num ?? p.num} goes up in the rafters, and nobody here wears it again.</div>
+              </div>
+            </div>
+          </Panel>
+        );
+      })}
       <Panel team title="SUMMER PROGRESS">
         <div class="dim" style={{ fontSize: '18px', marginBottom: '6px' }}>Everyone is a year older. Young players with room to grow got better; veterans past 30 start to slip.</div>
         {(riser || faller) && (

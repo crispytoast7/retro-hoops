@@ -1,0 +1,58 @@
+import { describe, expect, test } from 'vitest';
+import { newLeague } from '../src/core/gen/league';
+import { chooseTeam } from '../src/core/offseason/offseason';
+import { freshNumber, jerseyClub, retireJersey } from '../src/core/org/jerseys';
+import { movePlayer } from '../src/core/org/roster';
+import { Rng } from '../src/core/rng';
+import type { Player } from '../src/core/types';
+
+function mk() {
+  const save = newLeague({ seed: 4, coachName: 'Test Coach', coachLook: { skin: 0, hair: 0, hairColor: 0 }, settings: { sound: false, difficulty: 'normal', haptics: false } });
+  chooseTeam(save, 2, new Rng(save.rng));
+  return save;
+}
+const career = (p: Player, teamId: number, n: number, o: number) => {
+  p.seasons = Array.from({ length: n }, (_, i) => ({ year: i + 1, teamId, age: 24 + i, ovr: o, stats: p.seasons[0]?.stats ?? ({} as Player['seasons'][number]['stats']) }));
+};
+
+describe('retired numbers', () => {
+  test('a long career of real quality at one club earns it; a short or ordinary one does not', () => {
+    const save = mk();
+    const p = save.players[save.teams[0].roster[0]];
+    career(p, 0, 7, 86); p.awards = [];
+    expect(jerseyClub(p, false)).toEqual({ teamId: 0, seasons: 7 });
+    career(p, 0, 3, 90);
+    expect(jerseyClub(p, true)).toBeNull();
+    career(p, 0, 7, 74);
+    expect(jerseyClub(p, false)).toBeNull();
+    // the loyal servant: eight good years
+    career(p, 0, 10, 80);
+    expect(jerseyClub(p, false)?.teamId).toBe(0);
+  });
+
+  test('once retired, nobody who joins the club can wear it', () => {
+    const save = mk();
+    const legend = save.players[save.teams[1].roster[0]];
+    career(legend, 1, 7, 86);
+    legend.num = 23;
+    // he retires: off the roster; a teammate who also wore 23 has to change
+    save.teams[1].roster = save.teams[1].roster.filter(id => id !== legend.id);
+    const mate = save.players[save.teams[1].roster[0]];
+    mate.num = 23;
+    expect(retireJersey(save, legend, false)).toBe(1);
+    expect(save.teams[1].retired?.map(r => r.num)).toEqual([23]);
+    expect(mate.num).not.toBe(23);
+    // a second retirement of the same number is not hung twice
+    expect(retireJersey(save, legend, false)).toBeNull();
+    const newcomer = save.players[save.teams[2].roster[0]];
+    newcomer.num = 23;
+    movePlayer(save, newcomer.id, 1);
+    expect(newcomer.num).not.toBe(23);
+    expect(save.teams[1].roster.filter(id => id !== newcomer.id).map(id => save.players[id].num)).not.toContain(newcomer.num);
+    // and a number nobody there wears is left alone
+    const other = save.players[save.teams[3].roster[0]];
+    other.num = 99 % 56;
+    const taken = new Set(save.teams[1].roster.map(id => save.players[id].num));
+    if (!taken.has(other.num)) { const before = other.num; freshNumber(save, 1, other); expect(other.num).toBe(before); }
+  });
+});

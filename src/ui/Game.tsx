@@ -97,7 +97,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
       paint: home.colors.primary, accent: home.colors.secondary, banners: home.titles.length,
       crowdA: home.colors.primary, crowdB: home.colors.secondary,
       wood: iAmHome ? courtStyle(save) : undefined,
-      rafters: { years: home.titles },
+      rafters: { years: home.titles, retired: (home.retired ?? []).map(r => r.num) },
     });
     arcade.onClock = clock => { if (clockEl.current) clockEl.current.textContent = fmtClock(clock); };
     const live = startLiveGame(save, g, new Rng((save.rng ^ (g.id * 2654435761)) >>> 0));

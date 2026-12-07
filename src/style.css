@@ -426,3 +426,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .dr-grade.gA { color: var(--good); border-color: var(--good); } .dr-grade.gB { color: #9fe59f; } .dr-grade.gC { color: var(--gold); } .dr-grade.gD { color: #ffa04d; } .dr-grade.gF { color: var(--bad); border-color: var(--bad); }
 
 .section-tabs { padding: 6px 10px 0; flex-wrap: wrap; } .section-tabs .btn.locked { opacity: .45; }
+
+/* retired numbers: a vest shape cut from a block of team colour */
+.jersey { position: relative; display: flex; align-items: center; justify-content: center; font-family: var(--head); clip-path: polygon(18% 0, 34% 0, 50% 14%, 66% 0, 82% 0, 84% 24%, 100% 32%, 100% 100%, 0 100%, 0 32%, 16% 24%); padding-top: 18%; box-sizing: border-box; flex: none; }
+.jersey span { text-shadow: 2px 2px 0 rgba(0,0,0,0.45); }
+.rafters { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.rafters .hung { width: 76px; text-align: center; font-size: 15px; line-height: 1.2; }
+.rafters .hung .jersey { margin: 0 auto 6px; }
+.ceremony { display: flex; gap: 14px; align-items: center; }

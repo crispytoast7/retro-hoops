@@ -142,6 +142,8 @@ export interface Team {
   deadCap: number;
   history: TeamSeason[];
   titles: number[];
+  /** Numbers hung in the rafters: nobody on the team wears them again. */
+  retired?: RetiredNumber[];
   /** AI direction, re-evaluated each season. */
   strategy: 'contend' | 'middle' | 'rebuild';
   /** 0-100 market size/prestige; affects attendance and FA interest. */
@@ -268,6 +270,8 @@ export interface RecordEntry { value: number; playerId: number; name: string; ye
 /** Franchise records for the user's current team, keyed e.g. 'game.pts', 'season.pts', 'career.pts'. */
 export type RecordBook = Record<string, RecordEntry>;
 
+export interface RetiredNumber { num: number; playerId: number; name: string; year: number; seasons: number }
+
 export interface HallOfFamer {
   playerId: number; name: string; pos: Pos; yearRetired: number;
   teamId: number; career: StatLine; seasons: number; awards: string[]; peakOvr: number;
@@ -305,6 +309,8 @@ export interface OffseasonState {
   faDay: number;
   userOffers: Record<number, FreeAgentOffer>;
   retired: number[];
+  /** Players whose numbers your club retired this summer: the ceremony. */
+  jerseys?: number[];
   campSpent: number;
   /** Log lines shown on the step screens. */
   log: string[];

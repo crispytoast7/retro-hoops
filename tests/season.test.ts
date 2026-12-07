@@ -31,6 +31,8 @@ function checkLeague(save: Save): void {
     expect(new Set(t.lineup).size).toBe(5);
     for (const id of t.lineup) expect(t.roster).toContain(id);
     for (const id of t.roster) { expect(save.players[id], `player ${id}`).toBeTruthy(); expect(save.players[id].teamId).toBe(t.id); }
+    // nobody wears a number his club has retired
+    for (const id of t.roster) expect((t.retired ?? []).map(r => r.num), `${t.abbr} #${save.players[id].num}`).not.toContain(save.players[id].num);
     // nothing but minimum deals and rookie contracts takes an AI team past the hard limit
     if (t.id !== save.userTeamId) expect(payroll(save, t) - exemptSalary(save, t), `${t.abbr} payroll`).toBeLessThanOrEqual(HARD_LIMIT + 0.01);
     for (const id of t.roster) {
@@ -176,6 +178,7 @@ describe('full seasons', () => {
     const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
     const maxRoom: number[] = [], stars: number[] = [], signings: number[] = [], overCap: number[] = [], pay: number[] = [];
     let quietSummers = 0;
+    const retiredNums: number[] = [];
     const bottomAtAsk: string[] = [], bottomPlus10: string[] = [], topPlus15: string[] = [];
     for (const seed of [33, 7, 58]) {
       const { save, rng } = mk(seed);
@@ -204,6 +207,7 @@ describe('full seasons', () => {
       }
       // the league's talent level does not drift
       expect(Math.max(...avgs) - Math.min(...avgs), `seed ${seed} starter drift`).toBeLessThan(5);
+      retiredNums.push(save.teams.reduce((n, t) => n + (t.retired?.length ?? 0), 0));
     }
     // cap room is scarce: few teams could fit a max contract, and few stars reach the market
     expect(mean(maxRoom)).toBeLessThanOrEqual(4);
@@ -212,6 +216,10 @@ describe('full seasons', () => {
     // but free agents do sign
     expect(mean(signings)).toBeGreaterThanOrEqual(3.5);
     expect(quietSummers, 'summers with no open-market signing').toBeLessThanOrEqual(2);
+    // twelve years in, a few clubs have a number in the rafters, but it is an honour, not a habit
+    console.log('retired numbers after twelve seasons', retiredNums.join(' '));
+    expect(Math.min(...retiredNums)).toBeGreaterThanOrEqual(1);
+    expect(Math.max(...retiredNums)).toBeLessThanOrEqual(16);
     // a star does not jump at a bad team's money: at his asking price a bottom-four team gets a lukewarm hearing, never a keen one
     expect(bottomAtAsk.length).toBeGreaterThan(100);
     for (const lvl of bottomAtAsk) expect(['low', 'medium']).toContain(lvl);

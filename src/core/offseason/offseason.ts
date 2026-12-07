@@ -20,6 +20,7 @@ import { grantXp } from '../org/xp';
 import { startChallenge } from '../org/progress';
 import { publishGoatList } from '../org/goat';
 import { draftLookback } from '../org/draftlook';
+import { retireJersey } from '../org/jerseys';
 
 const STEPS: OffseasonStep[] = ['awards', 'retirements', 'contracts', 'draft', 'freeAgency', 'camp', 'done'];
 const per = (s: StatLine, k: keyof StatLine): number => (s.gp ? s[k] / s.gp : 0);
@@ -254,6 +255,13 @@ function ageAndRetire(save: Save, rng: Rng): void {
       off.log.push(`${p.name} retires and enters the Hall of Fame.`);
     } else if (wasMine || peak >= 80) {
       pushNews(save, 'league', headline(rng, 'retire', { player: p.name, team: save.teams[mainTeam].name, seasons: Math.max(1, p.seasons.length) }), wasMine);
+    }
+    // his club hangs his number
+    const hung = retireJersey(save, p, save.hallOfFame.some(h => h.playerId === p.id));
+    if (hung !== null) {
+      const t = save.teams[hung], mine = hung === save.userTeamId;
+      if (mine) { (off.jerseys ??= []).push(p.id); off.log.push(`The ${t.name} retire #${p.num} for ${p.name}.`); }
+      pushNews(save, 'league', `The ${t.name} retire #${p.num}: ${p.name}'s number goes to the rafters.`, mine, mine);
     }
     off.retired.push(id);
   }

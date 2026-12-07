@@ -2,6 +2,7 @@ import { DEAD_CAP_RATE } from '../constants';
 import { fixLineup } from '../lineup';
 import { round1 } from '../ratings';
 import type { Contract, Save } from '../types';
+import { freshNumber } from './jerseys';
 
 /** Put a free agent (or prospect) on a team with a contract. */
 export function signPlayer(save: Save, playerId: number, teamId: number, contract: Contract): void {
@@ -11,6 +12,7 @@ export function signPlayer(save: Save, playerId: number, teamId: number, contrac
   p.teamId = teamId;
   p.contract = { salary: round1(contract.salary), years: contract.years };
   p.tenure = 0;
+  freshNumber(save, teamId, p);
   if (!team.roster.includes(playerId)) team.roster.push(playerId);
   fixLineup(save, team);
 }
@@ -47,6 +49,7 @@ export function movePlayer(save: Save, playerId: number, toTeamId: number): void
   }
   p.teamId = toTeamId;
   p.tenure = 0;
+  freshNumber(save, toTeamId, p);
   save.teams[toTeamId].roster.push(playerId);
   if (save.captainId === playerId) save.captainId = null;
   save.tradeDemands = save.tradeDemands.filter(id => id !== playerId);

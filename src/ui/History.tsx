@@ -1,7 +1,8 @@
 import { useState } from 'preact/hooks';
 import type { Save, StatLine } from '../core/types';
 import { useSave } from '../state/store';
-import { Meter, Panel, Screen, Tabs, avg, fullName } from './kit';
+import { nav } from './router';
+import { Jersey, Meter, Panel, Screen, Tabs, avg, fullName } from './kit';
 
 const TABS = ['Seasons', 'Banners', 'Records', 'Hall of Fame', 'Coach'] as const;
 type Tab = typeof TABS[number];
@@ -66,6 +67,19 @@ export function HistoryScreen(_p: { params: Record<string, any> }) {
                       <div class="head" style={{ fontSize: '8px' }}>CHAMPS</div>
                       <div class="head" style={{ fontSize: '12px', marginTop: '6px' }}>{y}</div>
                     </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Panel>
+          <Panel title="RETIRED NUMBERS">
+            {!(me.retired?.length) ? <div class="dim">None yet. A great player who spends six seasons or more here has his number retired when he hangs them up.</div> : (
+              <div class="rafters">
+                {me.retired.map(r => (
+                  <div class="hung tap" onClick={() => nav('player', { id: r.playerId })}>
+                    <Jersey num={r.num} team={me} />
+                    <div>{r.name}</div>
+                    <div class="dim">{r.seasons} seasons</div><div class="dim">Season {r.year}</div>
                   </div>
                 ))}
               </div>
