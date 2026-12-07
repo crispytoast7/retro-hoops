@@ -365,6 +365,8 @@ export interface Save {
   coach: CoachCareer;
   credits: number;
   rivalry?: Rivalry;
+  /** Record chases already announced this season ('year:key:playerId'). */
+  recordWatch?: string[];
   owner: { name: string; approval: number; goals: OwnerGoal[] };
   /** 0-100 fan support for the user's team. */
   fans: number;

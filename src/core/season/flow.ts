@@ -1,4 +1,5 @@
 // Playing games, advancing weeks, playoffs.
+import { settleRecords } from '../org/records';
 import { noteMeeting, noteSeries, rivalStakes, simFight } from '../org/rivalry';
 import { allStarPending, allStarWeek, finishAllStar, openAllStar } from '../org/allstar';
 import { announceBadges, withBadge } from '../badges';
@@ -133,15 +134,20 @@ export function finishUserGame(save: Save, g: ScheduledGame, result: GameResult,
   const scale = g.playoff ? (need >= 3 ? 0.3 : need === 2 ? 0.6 : 1) : perGame(save);
   afterUserGame(save, won, Math.abs(my - their), !!g.playoff, scale);
   // franchise single-game records
+  const gameRecords: string[] = [];
   const lines = home ? result.box.home : result.box.away;
   for (const l of lines) {
     const p = save.players[l.playerId];
     if (!p) continue;
     for (const [k, v] of [['game.pts', l.pts], ['game.reb', l.orb + l.drb], ['game.ast', l.ast], ['game.tpm', l.tpm], ['game.stl', l.stl], ['game.blk', l.blk]] as const) {
       const cur = save.records[k];
-      if (v > 0 && (!cur || v > cur.value)) save.records[k] = { value: v, playerId: p.id, name: p.name, year: save.year, teamId: save.userTeamId };
+      if (v > 0 && (!cur || v > cur.value)) {
+        if (cur && cur.value >= 5 && cur.playerId !== p.id) gameRecords.push(`RECORD! ${p.name}'s ${v} ${k === 'game.tpm' ? 'threes' : k === 'game.reb' ? 'rebounds' : k === 'game.ast' ? 'assists' : k === 'game.stl' ? 'steals' : k === 'game.blk' ? 'blocks' : 'points'} are a club record for a game (${cur.name} had ${cur.value}).`);
+        save.records[k] = { value: v, playerId: p.id, name: p.name, year: save.year, teamId: save.userTeamId };
+      }
     }
   }
+  for (const line of gameRecords) pushNews(save, 'team', line, true, true);
   const pay = gameCredits(save, result, highlights, !!g.playoff, scale);
   // sitting a game out is not free: the assistant's games bring in half
   if (simmed) { const cut = Math.round(pay.reduce((s, x) => s + x.amount, 0) * (1 - SIM_PAY) * 100) / 100; if (cut > 0) pay.push({ label: 'Simulated: half pay', amount: -cut }); }
@@ -160,6 +166,8 @@ export function finishUserGame(save: Save, g: ScheduledGame, result: GameResult,
     // an assistant-coached rivalry game can boil over too; you hear about it afterwards
     if (simmed) { const f = simFight(save, g, rng); if (f) notes.push({ text: `It got heated: ${f}`, good: false }); }
   }
+  // club records falling, and the chases worth a headline
+  for (const line of [...gameRecords, ...settleRecords(save)]) notes.push({ text: line, good: true });
   // the record against every club, the heat with the rival, a grudge with anyone else
   const turned = noteMeeting(save, home ? g.awayId : g.homeId, won, Math.abs(my - their), !!g.playoff);
   if (turned) notes.push({ text: turned, good: true });

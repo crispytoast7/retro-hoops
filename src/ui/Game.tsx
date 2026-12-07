@@ -9,6 +9,7 @@ import { Rng } from '../core/rng';
 import { CONTROLLED_POSSESSIONS, finishUserGame, startLiveGame, PostGame } from '../core/season/flow';
 import { HEAT_CLASS, Fight, h2hText, heatLevel, peekRivalry, rollFight, settleFight } from '../core/org/rivalry';
 import { FightScene } from '../game/fight';
+import { boxStat, recordTargets } from '../core/org/records';
 import type { PossessionResult } from '../core/sim/api';
 import type { Team } from '../core/types';
 import { VIEW_H } from '../game/render';
@@ -20,6 +21,7 @@ import { Btn, FormTag, Stars, short } from './kit';
 import { replace } from './router';
 
 const fmtClock = (s: number): string => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+const STAT_WORD: Record<string, string> = { pts: 'points', reb: 'rebounds', ast: 'assists', tpm: 'threes', stl: 'steals', blk: 'blocks' };
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 /** A mouse (and so, most likely, a keyboard) rather than a touch screen. */
 
@@ -106,6 +108,26 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
     const live = startLiveGame(save, g, new Rng((save.rng ^ (g.id * 2654435761)) >>> 0));
     const highlights: string[] = [];
     const userCrowd = () => (iAmHome ? live.crowd : 100 - live.crowd);
+    // records within reach in this game: marked the moment they fall
+    const targets = recordTargets(save), broke = new Set<string>();
+    const recordCheck = (): { call: string; label: string } | null => {
+      if (!targets.length) return null;
+      const box = live.result().box, mine = iAmHome ? box.home : box.away;
+      for (const t of targets) {
+        const k = `${t.playerId}:${t.stat}:${t.label}`;
+        if (broke.has(k)) continue;
+        const l = mine.find(x => x.playerId === t.playerId);
+        if (l && boxStat(l, t.stat) >= t.need) { broke.add(k); return { call: `RECORD! ${save.players[t.playerId]?.name.split(' ').pop()?.toUpperCase()}`, label: `${save.players[t.playerId]?.name}: ${t.label.toLowerCase()} for ${STAT_WORD[t.stat]}` }; }
+      }
+      return null;
+    };
+    const celebrate = async () => {
+      const rec = recordCheck();
+      if (!rec || c.skip) return;
+      sfx.cheer(true);
+      setLines(ls => [...ls.slice(-5), { text: `RECORD! ${rec.label}`, cls: 'mine' }]);
+      setSwing(rec.call); await sleep(1500); setSwing(null);
+    };
     const push = (r: PossessionResult) => {
       const mine = r.offense === me.id;
       setLines(ls => [...ls.slice(-5), { text: r.text, cls: r.points > 0 ? (mine ? 'mine' : 'theirs') : '' }]);
@@ -134,6 +156,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
           push(step.result);
           if (step.result.offense === me.id) myRun += step.result.points; else oppRun += step.result.points;
           if (!c.skip) await sleep(c.fast ? 12 : 55);
+          if (step.result.offense === me.id) await celebrate();
         } else if (step.kind === 'user') {
           if (c.skip) { push(live.simUser()); continue; }
           const s = step.setup;
@@ -178,6 +201,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
           setSwing(fire || (live.momentum > before ? 'MOMENTUM!' : 'MOMENTUM LOST'));
           await sleep(fire ? 1100 : 650);
           setSwing(null);
+          await celebrate();
           if (fight && !fought && moments >= fight.at && !c.skip) {
             fought = true;
             sfx.whistle();

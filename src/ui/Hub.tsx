@@ -1,3 +1,4 @@
+import { chaseText, recordChases } from '../core/org/records';
 import { HEAT_CLASS, h2hText, heatLevel, peekRivalry, rivalStakes } from '../core/org/rivalry';
 import { allStarPending, allStarState, finishAllStar } from '../core/org/allstar';
 import { badgeOf } from '../core/badges';
@@ -272,6 +273,7 @@ export function HubScreen(_p: { params: Record<string, any> }) {
                   <div class="tap" onClick={() => nav('player', { id: pl.id })}><BadgeTag player={pl} /> <span class="dim">{pl.pos}</span> {short(pl.name)}</div>
                 ))}
                 {info.run && <div class={info.run.startsWith('Won') ? 'bad' : 'good'}>{opp.name}: {info.run.toLowerCase()}</div>}
+                {recordChases(save, 3).slice(0, 2).map(c => <div class="tap" onClick={() => nav('player', { id: c.playerId })}><span class="tag gold">RECORD WATCH</span> <span class="dim">{chaseText(c)}</span></div>)}
                 {info.race && <div class="dim">{info.race}</div>}
                 {lean >= 1.5 && <div class="bad">TARGET ON YOUR BACK · everyone brings their best against you (opponents +{lean})</div>}
                 {lean <= -1 && <div class="good">TAKEN LIGHTLY · they are not up for this one (opponents {lean})</div>}
