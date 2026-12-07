@@ -233,7 +233,11 @@ function ageAndRetire(save: Save, rng: Rng): void {
   for (const id of consider) {
     const p = save.players[id];
     const o = ovr(p);
-    const chance = p.age >= 38 ? 1 : p.age >= 33 ? (p.age - 32) * 0.18 + (o < 62 ? 0.3 : 0) - (o >= 78 ? 0.2 : 0) : p.teamId === null && p.age >= 31 && o < 56 ? 0.6 : 0;
+    // the good ones play on: still a starter at 36, a great one now and then at 40; the rest go in their mid-thirties
+    const keen = p.trait === 'Hard Worker' || p.trait === 'Leader' || p.trait === 'Loyal' ? 0.08 : 0;
+    const chance = p.age >= 41 ? 1
+      : p.age >= 34 ? (p.age - 34) * 0.14 + 0.04 + (o < 62 ? 0.3 : 0) - (o >= 78 ? 0.25 : o >= 72 ? 0.12 : 0) - keen
+      : p.teamId === null && p.age >= 31 && o < 56 ? 0.6 : 0;
     if (!rng.chance(chance)) continue;
     const career = careerStats(p);
     const teamId = p.teamId;

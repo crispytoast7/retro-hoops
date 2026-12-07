@@ -243,7 +243,7 @@ const ATHLETIC: RatingKey[] = ['spd', 'fin', 'def'];
 export function progressPlayer(p: Player, rng: Rng, training: number, minShare: number): number {
   const before = overallOf(p.ratings, p.pos);
   const a = p.age;
-  let mean = a <= 21 ? 2.6 : a <= 23 ? 1.8 : a <= 25 ? 0.9 : a <= 28 ? 0 : a <= 30 ? -0.8 : a <= 32 ? -1.7 : a <= 34 ? -2.8 : -4;
+  let mean = a <= 21 ? 2.6 : a <= 23 ? 1.8 : a <= 25 ? 0.9 : a <= 28 ? 0 : a <= 30 ? -0.8 : a <= 32 ? -1.7 : a <= 34 ? -2.5 : -3.3;
   const room = p.potential - before;
   if (mean > 0) mean *= clamp(room / 9, 0.1, 1.4);
   mean += (training - 3) * (a <= 26 ? 0.35 : 0.2);

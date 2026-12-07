@@ -45,8 +45,10 @@ const SHOT_WEIGHT: Record<ShotType, number> = { three: 0.36, mid: 0.17, layup: 0
 const SHOT_POWER: Record<ShotType, number> = { three: 3, mid: 1.5, layup: 2, dunk: 4 };
 
 /** Make chance = base + K * (shooter skill - defense faced) + modifiers. */
-const BASE_MAKE: Record<ShotType, number> = { three: 0.335, mid: 0.36, layup: 0.492, dunk: 0.69 };
-const K_MAKE: Record<ShotType, number> = { three: 0.0033, mid: 0.0037, layup: 0.0042, dunk: 0.0035 };
+const BASE_MAKE: Record<ShotType, number> = { three: 0.341, mid: 0.36, layup: 0.492, dunk: 0.69 };
+/** How hard a three-point shooter's season percentage is pulled back to his true level. */
+const THREE_PULL = 0.9;
+const K_MAKE: Record<ShotType, number> = { three: 0.0019, mid: 0.0037, layup: 0.0042, dunk: 0.0035 };
 const MATCHUP_SHARE = 0.55; // rest is the team's average defense
 const K_CREATION = 0.0009; // per point of (offense playmaking - defense mobility)
 const MAKE_MIN = 0.05;
@@ -473,6 +475,15 @@ class Game implements LiveGame {
       const defender = defFloor[offFloor.indexOf(shooter)];
       const faced = defender ? MATCHUP_SHARE * defender.ratings.def + (1 - MATCHUP_SHARE) * teamDefense : teamDefense;
       let make = BASE_MAKE[type] + K_MAKE[type] * (shotSkill(shooter, type) - faced) + makeBonus;
+      // a short season is a small sample: a shooter running far hotter or colder than he is drifts back
+      if (type === 'three') {
+        const line = off.box.get(shooter.id), tpa = (shooter.season?.tpa ?? 0) + (line?.tpa ?? 0);
+        if (tpa >= 10) {
+          const rate = ((shooter.season?.tpm ?? 0) + (line?.tpm ?? 0)) / tpa;
+          const true3 = BASE_MAKE.three + K_MAKE.three * (r.sht - RATING_MID);
+          make += clamp(THREE_PULL * (true3 - rate), -0.1, 0.1);
+        }
+      }
       if (clutch && shooter.trait === 'Clutch') make += CLUTCH_MAKE;
       make = clamp(make, MAKE_MIN, MAKE_MAX);
 

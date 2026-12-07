@@ -145,6 +145,17 @@ function desiredYears(p: Player, own: boolean): number {
 }
 
 /** What the player asks for from a given team. Rises with ratings, prime age and the team's success (win pct this season, titles); 'Loyal' and long tenure discount for his own team, 'Mercenary' and 'Diva' ask more, low morale asks more or refuses (refuses = true) to re-sign with his current team. Capped at the max salary. His own team may offer up to 5 years, anyone else 4. */
+/** How far an unsigned veteran (32 and up) has come down on his price: nothing before free agency, a lot by its last day, most once the market has closed. */
+export function vetDiscount(save: Save, p: Player): number {
+  if (p.teamId !== null || p.age < 32 || p.retired) return 1;
+  const off = save.offseason;
+  if (off && (off.step === 'awards' || off.step === 'retirements' || off.step === 'contracts' || off.step === 'draft')) return 1;
+  const day = off?.step === 'freeAgency' ? off.faDay : 99;
+  return day <= 1 ? 1 : day === 2 ? 0.9 : day === 3 ? 0.75 : day === 4 ? 0.55 : day === 5 ? 0.4 : 0.35;
+}
+/** Late in the summer an unsigned veteran will take what is there, the minimum included, to keep playing. */
+export const vetTakesAnything = (save: Save, p: Player): boolean => vetDiscount(save, p) <= 0.55;
+
 export function askingContract(save: Save, p: Player, teamId: number): { salary: number; years: number; refuses: boolean } {
   const team = save.teams[teamId];
   let f = 1;
@@ -169,6 +180,8 @@ export function askingContract(save: Save, p: Player, teamId: number): { salary:
   }
   // the user's Negotiator perk
   if (own && teamId === save.userTeamId) f *= resignDiscount(save);
+  // an unsigned veteran comes down as the summer goes on: he wants to keep playing
+  f *= vetDiscount(save, p);
   const salary = round1(clamp(rawSalaryAt(p, p.age) * f, MIN_SALARY, MAX_SALARY));
   return { salary, years: desiredYears(p, own), refuses };
 }

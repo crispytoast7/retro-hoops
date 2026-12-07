@@ -7,7 +7,7 @@ import { clamp, ovr, round1 } from '../ratings';
 import type { Rng } from '../rng';
 import type { FreeAgentOffer, Player, Save, Team } from '../types';
 import { POSITIONS } from '../types';
-import { CORE_OVR, askingContract, keepCeiling, leaguePosAverages, needsForRoster, playerValue, teamSuccess } from './value';
+import { CORE_OVR, askingContract, keepCeiling, leaguePosAverages, needsForRoster, playerValue, teamSuccess, vetTakesAnything } from './value';
 
 function formerTeamId(p: Player): number | null {
   return p.seasons.length ? p.seasons[p.seasons.length - 1].teamId : null;
@@ -50,6 +50,8 @@ export function offerScore(save: Save, p: Player, offer: FreeAgentOffer): number
   if (p.trait === 'Loyal' && formerTeamId(p) === offer.teamId) score += 8;
   // a star is never keen on a losing team unless it pays him a clear premium
   if (o >= 85 && success < 0.5 && r < 1.15) score = Math.min(score, 81);
+  // a veteran still unsigned this late takes a roster spot over retirement
+  if (vetTakesAnything(save, p)) score = Math.max(score, 62 + (r >= 1 ? 8 : r * 8));
   return round1(clamp(score, 0, 130));
 }
 
@@ -93,7 +95,9 @@ function aiOffers(save: Save, rng: Rng, day: number): Map<number, FreeAgentOffer
       const own = isOwnFreeAgent(save, p, team.id);
       // for its own man the room runs to its payroll ceiling instead of the cap
       const top = own ? Math.max(space, round1(Math.min(MAX_SALARY, (o >= CORE_OVR ? HARD_LIMIT : keepCeiling(team)) - pay))) : space;
-      if (top <= MIN_SALARY && !short) continue;
+      // late on, a veteran who still cracks the rotation is worth a minimum deal to anyone with a spot
+      const vetMin = vetTakesAnything(save, p) && !own;
+      if (top <= MIN_SALARY && !short && !vetMin) continue;
       if (team.strategy === 'rebuild' && p.age >= 31 && o < 78 && !short) continue;
       if (team.strategy === 'contend' && p.age <= 22 && o < 66 && !short) continue;
       const ask = askingContract(save, p, team.id);
@@ -101,9 +105,9 @@ function aiOffers(save: Save, rng: Rng, day: number): Map<number, FreeAgentOffer
       const f = rng.range(0.93, 1.08) + needs[p.pos] * 0.06 + (day - 1) * 0.01;
       let salary = round1(clamp(ask.salary * f, MIN_SALARY, MAX_SALARY));
       if (salary > top) {
-        // Cannot reach his number: put all the room on the table if that is close.
-        if (top < ask.salary * 0.78) continue;
-        salary = top;
+        // Cannot reach his number: put all the room on the table if that is close (or, for a veteran late on, whatever there is).
+        if (top < ask.salary * 0.78 && !vetMin) continue;
+        salary = Math.max(MIN_SALARY, top);
       }
       let years = clamp(ask.years, 1, MAX_FA_YEARS);
       if (salary <= MIN_SALARY) years = Math.min(years, MIN_DEAL_YEARS);
