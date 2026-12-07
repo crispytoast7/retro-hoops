@@ -1,6 +1,6 @@
 // Possession-by-possession game simulation. Pure logic: no DOM, no storage.
 import { OT_SECONDS, QUARTERS, QUARTER_SECONDS, SHOT_CLOCK } from '../constants';
-import { clamp, emptyStats, gameScore } from '../ratings';
+import { clamp, emptyStats, gameScore, ovr } from '../ratings';
 import type { Rng } from '../rng';
 import type { BoxLine, GameResult, Player } from '../types';
 import type {
@@ -205,6 +205,23 @@ class Game implements LiveGame {
   timeout(): void { this.momentum = Math.max(this.momentum, 4); }
   /** Tighten the user's simulated defense for the rest of the game. */
   tightenDefense(amount: number): void { this.lockdown = amount; }
+  eject(playerIds: number[]): void {
+    for (const side of [this.home, this.away]) {
+      for (const id of playerIds) {
+        if (!side.byId.has(id)) continue;
+        side.byId.delete(id);
+        const slot = side.starters.indexOf(id);
+        if (slot >= 0) {
+          // his backup takes the spot for good; without one, the best man left on the bench
+          const busy = new Set([...side.starters, ...side.backups.filter((b): b is number => b !== null)]);
+          const bench = side.pool.filter(p => side.byId.has(p.id) && !busy.has(p.id)).sort((a, b) => ovr(b) - ovr(a));
+          const next = side.backups[slot] !== null && side.byId.has(side.backups[slot]!) ? side.backups[slot]! : bench[0]?.id;
+          if (next !== undefined) { side.starters[slot] = next; side.backups[slot] = null; }
+        }
+        side.backups = side.backups.map(b => (b === id ? null : b));
+      }
+    }
+  }
 
   private rng: Rng;
   private home: Side;

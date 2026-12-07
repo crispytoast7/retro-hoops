@@ -117,6 +117,8 @@ export function takeJob(save: Save, teamId: number, firedFromLast: boolean): voi
   c.stops.push({ teamId, from: save.year, to: null, w: 0, l: 0, titles: 0 });
   if (firedFromLast) { c.fired++; c.rep = clamp(c.rep - 8, 0, 100); }
   save.userTeamId = teamId;
+  // a new club brings its own rival
+  save.rivalry = undefined;
   save.fired = null;
   save.owner.approval = 55;
   save.fans = clamp(35 + save.teams[teamId].prestige * 0.3, 20, 70);

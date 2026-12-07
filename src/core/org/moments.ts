@@ -20,6 +20,7 @@ import { pushNews, teamName } from './economy';
 import { payroll } from './finance';
 import { isUnlocked } from './progress';
 import { isRivalGame, quietWeek } from './week';
+import { rivalry } from './rivalry';
 import { atCeiling, grantXp } from './xp';
 
 export type MomentKind = 'extension' | 'breakout' | 'poach' | 'demand' | 'trash' | 'deadline'
@@ -438,7 +439,7 @@ export function resolveMoment(save: Save, idx: number, rng?: Rng): MomentResult 
     }
     case 'trash': {
       st.done.push(`trash${m.data!.gameId}`);
-      if (idx === 0) { st.heat = m.data!.gameId; r = { text: 'The quote is on every back page. You had better win.', good: true }; }
+      if (idx === 0) { st.heat = m.data!.gameId; const rv = rivalry(save); rv.heat = clamp(rv.heat + 6, 0, 100); r = { text: 'The quote is on every back page. You had better win.', good: true }; }
       else { save.owner.approval = clamp(save.owner.approval + 2, 0, 100); for (const id of me.roster) bump(save.players[id], 2); r = { text: 'Classy. The owner likes it, and so does the room.', good: true }; }
       break;
     }

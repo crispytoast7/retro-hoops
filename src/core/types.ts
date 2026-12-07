@@ -296,7 +296,7 @@ export interface Calendar {
 export type Phase = 'regular' | 'playoffs' | 'offseason';
 export type OffseasonStep = 'awards' | 'retirements' | 'contracts' | 'draft' | 'freeAgency' | 'camp' | 'done';
 
-export interface FreeAgentOffer { teamId: number; salary: number; years: number }
+export interface FreeAgentOffer { teamId: number; salary: number; years: number; /** Made by the user's rival to keep him from the user. */ rival?: boolean }
 
 export interface OffseasonState {
   step: OffseasonStep;
@@ -327,6 +327,21 @@ export interface OffseasonState {
   campDrills?: number;
 }
 
+/** The user's rivalry: who it is with, how hot it runs, and the record against every club. */
+export interface Rivalry {
+  teamId: number;
+  /** 0-100: cold, warm, hot, blood feud. */
+  heat: number;
+  /** Season it started. */
+  since: number;
+  /** All-time record against each club, by team id. */
+  h2h: Record<number, { w: number; l: number }>;
+  /** Bad blood with other clubs: enough of it and one of them becomes the rival. */
+  grudge: Record<number, number>;
+  /** The last time it boiled over. */
+  lastFight?: { year: number; week: number };
+}
+
 export interface Save {
   version: number;
   createdAt: number;
@@ -349,6 +364,7 @@ export interface Save {
   userTeamId: number;
   coach: CoachCareer;
   credits: number;
+  rivalry?: Rivalry;
   owner: { name: string; approval: number; goals: OwnerGoal[] };
   /** 0-100 fan support for the user's team. */
   fans: number;

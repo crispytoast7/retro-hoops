@@ -1,3 +1,4 @@
+import { rivalTradeTax } from '../org/rivalry';
 import { HARD_LIMIT, ROSTER_MAX, ROSTER_MIN, ROSTER_NORMAL, SALARY_CAP } from '../constants';
 import { cal } from '../season/calendar';
 import { autoLineup, fixLineup } from '../lineup';
@@ -239,6 +240,10 @@ export function evaluateTrade(save: Save, offer: TradeOffer, teamId: number): { 
   const team = save.teams[teamId];
   const b = breakdown(save, offer, teamId);
   const score = round1(b.score);
+  // the rival does not do the user any favours
+  const withUser = offer.aId === save.userTeamId || offer.bId === save.userTeamId;
+  const tax = withUser ? rivalTradeTax(save, teamId) * Math.max(10, b.outTotal) : 0;
+  b.margin += tax;
 
   if (b.score >= b.margin) {
     const big = b.score > 10 + 0.3 * Math.max(0, b.outTotal);
@@ -250,7 +255,9 @@ export function evaluateTrade(save: Save, offer: TradeOffer, teamId: number): { 
 
   const short = b.margin - b.score;
   let message: string;
-  if (b.sellsBest && team.strategy === 'contend' && b.mostlyPicks) {
+  if (tax > 0 && tax >= short * 0.5) {
+    message = vary(["We don't do favours for our rivals. It'll cost you extra.", 'For you? The price just went up.', "Help our rivals? Only if you overpay."], offer);
+  } else if (b.sellsBest && team.strategy === 'contend' && b.mostlyPicks) {
     message = vary(["We're trying to win now. He's not going anywhere for picks.", "Picks don't help us this year. He stays."], offer);
   } else if (b.spaceCost > 0 && b.spaceCost >= short * 0.6) {
     message = vary(['That eats our cap space. Take some salary back, or add something.', "We're saving our cap room. Make it worth using."], offer);

@@ -21,6 +21,7 @@ import { startChallenge } from '../org/progress';
 import { publishGoatList } from '../org/goat';
 import { draftLookback } from '../org/draftlook';
 import { retireJersey } from '../org/jerseys';
+import { rivalrySeasonTurn } from '../org/rivalry';
 
 const STEPS: OffseasonStep[] = ['awards', 'retirements', 'contracts', 'draft', 'freeAgency', 'camp', 'done'];
 const per = (s: StatLine, k: keyof StatLine): number => (s.gp ? s[k] / s.gp : 0);
@@ -455,6 +456,8 @@ export function startNewSeason(save: Save, rng: Rng): void {
     signPlayer(save, fa.id, me.id, { salary: MIN_SALARY, years: 1 });
     pushNews(save, 'signing', `${fa.name} joins ${me.name} on a minimum deal to fill out the roster.`, true);
   }
+  // the rivalry cools over the summer, and bad blood can make a new one
+  rivalrySeasonTurn(save);
   // plans first, then payrolls: a team that is no longer contending gets under the tax before tip-off
   updateStrategies(save);
   aiFillRosters(save, rng);

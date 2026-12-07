@@ -1,3 +1,4 @@
+import { HEAT_CLASS, h2hText, heatLevel, peekRivalry, rivalStakes } from '../core/org/rivalry';
 import { allStarPending, allStarState, finishAllStar } from '../core/org/allstar';
 import { badgeOf } from '../core/badges';
 import { pcText } from '../state/device';
@@ -265,7 +266,7 @@ export function HubScreen(_p: { params: Record<string, any> }) {
             </div>
             {info && (
               <div class="intel">
-                {info.rival && <div><span class="tag gold">RIVALRY GAME</span> <span class="gold">Win: +2 credits, fans +3</span></div>}
+                {info.rival && (() => { const rv = peekRivalry(save), lv = heatLevel(rv.heat), st = rivalStakes(save); return <div><span class="tag gold">RIVALRY GAME</span> <span class={HEAT_CLASS[lv]}>{lv}</span> <span class="dim">· {h2hText(save, rv.teamId)}</span><div class="gold">Win: +2 credits, fans +{st.win}. Lose: fans {st.lose}</div></div>; })()}
                 {info.star && <div class="tap" onClick={() => nav('player', { id: info.star!.id })}><span class="dim">Their star:</span> {info.star.pos} {short(info.star.name)} <Stars v={ovr(info.star)} />{info.starPpg > 0 ? <span class="dim"> {info.starPpg.toFixed(1)} ppg</span> : null}</div>}
                 {opp.lineup.map(id => save.players[id]).filter(pl => pl && !pl.injury && badgeOf(pl)).slice(0, 3).map(pl => (
                   <div class="tap" onClick={() => nav('player', { id: pl.id })}><BadgeTag player={pl} /> <span class="dim">{pl.pos}</span> {short(pl.name)}</div>

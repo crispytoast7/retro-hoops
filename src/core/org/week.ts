@@ -1,6 +1,7 @@
 // The week between games: one plan to choose, an edge to carry into the next game, player
 // form that runs hot and cold, rivalries, what is at stake, and the season's sponsor deal.
 import { MIN_SALARY } from '../constants';
+import { pairRival, rivalId } from './rivalry';
 import { genPlayer, shortName } from '../gen/league';
 import { marketSalary } from '../gm/value';
 import { fixLineup } from '../lineup';
@@ -109,11 +110,13 @@ export function updateForm(save: Save, lines: BoxLine[], rng: Rng): FormChange[]
 }
 
 // ---- rivalries and stakes --------------------------------------------------------------
-/** Every team has one rival in its own conference. */
+/** Every team has one rival in its own conference; the user's can change (see rivalry.ts). */
 export function rivalOf(save: Save, teamId: number): number {
-  const conf = save.teams.filter(t => t.conf === save.teams[teamId].conf).map(t => t.id).sort((a, b) => a - b);
-  const i = conf.indexOf(teamId);
-  return conf[i ^ 1] ?? conf[0];
+  const user = save.userTeamId, rid = rivalId(save);
+  if (teamId === user) return rid;
+  if (teamId === rid) return user;
+  const p = pairRival(save, teamId);
+  return p === user || p === rid ? -1 : p;
 }
 export const isRivalGame = (save: Save, g: ScheduledGame): boolean => !g.playoff && rivalOf(save, g.homeId) === g.awayId;
 const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];

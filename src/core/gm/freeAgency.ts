@@ -1,3 +1,4 @@
+import { rivalBids } from '../org/rivalry';
 import { FA_DAYS, HARD_LIMIT, MAX_FA_YEARS, MAX_SALARY, MIN_DEAL_YEARS, MIN_SALARY, ROSTER_MAX, ROSTER_NORMAL } from '../constants';
 import { maxOffer, payroll, signingPath } from '../org/finance';
 import type { SigningVia } from '../org/finance';
@@ -118,6 +119,20 @@ function aiOffers(save: Save, rng: Rng, day: number): Map<number, FreeAgentOffer
       list.push({ teamId: team.id, salary: c.salary, years: c.years });
       out.set(c.p.id, list);
     }
+    // the rival goes after the players you want, just to keep them from you
+    if (rivalBids(save, team.id) && save.offseason) {
+      for (const [k, mine] of Object.entries(save.offseason.userOffers)) {
+        const p = save.players[+k];
+        if (!p || !save.freeAgents.includes(p.id) || (out.get(p.id) ?? []).some(o => o.teamId === team.id)) continue;
+        const salary = round1(Math.min(MAX_SALARY, mine.salary * 1.05));
+        if (salary > space && !(salary <= MIN_SALARY)) continue;
+        const years = clamp(mine.years, 1, MAX_FA_YEARS);
+        if (!signingPath(save, team, salary, { years, ownPlayer: false }).ok) continue;
+        const list = out.get(p.id) ?? [];
+        list.push({ teamId: team.id, salary, years, rival: true });
+        out.set(p.id, list);
+      }
+    }
   }
   return out;
 }
@@ -148,6 +163,8 @@ export function runFreeAgencyDay(save: Save, rng: Rng): string[] {
     const mine = userOffers[id];
     const all: FreeAgentOffer[] = [...(offers.get(id) ?? [])];
     if (mine) all.push({ ...mine, teamId: userId });
+    const spoiler = mine ? all.find(o => o.rival) : undefined;
+    if (spoiler) log.push(`Your rivals, the ${save.teams[spoiler.teamId].name}, made ${p.name} an offer too.`);
     const scored = all
       .map(o => ({ o, s: offerScore(save, p, o) + (o.teamId === userId ? 0 : rng.range(-1.5, 1.5)) }))
       .sort((a, b) => b.s - a.s);

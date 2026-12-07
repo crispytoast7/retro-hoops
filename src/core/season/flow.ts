@@ -1,4 +1,5 @@
 // Playing games, advancing weeks, playoffs.
+import { noteMeeting, noteSeries, rivalStakes, simFight } from '../org/rivalry';
 import { allStarPending, allStarWeek, finishAllStar, openAllStar } from '../org/allstar';
 import { announceBadges, withBadge } from '../badges';
 import { aiMaintainRosters } from '../gm/teamAi';
@@ -151,11 +152,17 @@ export function finishUserGame(save: Save, g: ScheduledGame, result: GameResult,
   const rival = isRivalGame(save, g);
   if (rival) {
     const opp = save.teams[home ? g.awayId : g.homeId];
-    // after trash talk in the press, the stakes double
-    const heat = heatedGame(save) === g.id;
-    if (won) { credits.push({ label: heat ? 'Rivalry win (you fired back)' : 'Rivalry win', amount: heat ? 4 : 2 }); bumpFans(save, heat ? 6 : 3); notes.push({ text: `You beat your rivals, the ${opp.name}. Fans +${heat ? 6 : 3}.${heat ? ' Your words held up.' : ''}`, good: true }); }
-    else { bumpFans(save, heat ? -5 : -2); notes.push({ text: `You lost to your rivals, the ${opp.name}. Fans -${heat ? 5 : 2}.${heat ? ' After all that talk.' : ''}`, good: false }); }
+    // after trash talk in the press, the stakes double; the hotter the rivalry, the more the fans care
+    const heat = heatedGame(save) === g.id, st = rivalStakes(save);
+    const up = heat ? Math.max(6, st.win + 2) : st.win, down = heat ? Math.min(-5, st.lose - 2) : st.lose;
+    if (won) { credits.push({ label: heat ? 'Rivalry win (you fired back)' : 'Rivalry win', amount: heat ? 4 : 2 }); bumpFans(save, up); notes.push({ text: `You beat your rivals, the ${opp.name}. Fans +${up}.${heat ? ' Your words held up.' : ''}`, good: true }); }
+    else { bumpFans(save, down); notes.push({ text: `You lost to your rivals, the ${opp.name}. Fans ${down}.${heat ? ' After all that talk.' : ''}`, good: false }); }
+    // an assistant-coached rivalry game can boil over too; you hear about it afterwards
+    if (simmed) { const f = simFight(save, g, rng); if (f) notes.push({ text: `It got heated: ${f}`, good: false }); }
   }
+  // the record against every club, the heat with the rival, a grudge with anyone else
+  const turned = noteMeeting(save, home ? g.awayId : g.homeId, won, Math.abs(my - their), !!g.playoff);
+  if (turned) notes.push({ text: turned, good: true });
   // something a big moment put on this game: a guarantee, a grudge, a promise to the owner
   const stake = settleStakes(save, g.id, won);
   if (stake) { if (stake.credits) credits.push({ label: stake.label, amount: stake.credits }); notes.push({ text: stake.text, good: won }); }
@@ -251,6 +258,8 @@ export function settlePlayoffs(save: Save, rng: Rng): void {
     if (s.highW >= need || s.lowW >= need) {
       s.winnerId = s.highW >= need ? s.highId : s.lowId;
       const loser = s.winnerId === s.highId ? s.lowId : s.highId;
+      if (s.winnerId === save.userTeamId) noteSeries(save, loser, true);
+      else if (loser === save.userTeamId) noteSeries(save, s.winnerId, false);
       if (s.round < 3) pushNews(save, 'league', headline(rng, 'eliminated', { team: save.teams[loser].name }), loser === save.userTeamId);
     } else nextSeriesGame(save, s, g.day + 1);
   }

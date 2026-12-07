@@ -1,3 +1,4 @@
+import { HEAT_CLASS, heatLevel, peekRivalry, rivalId } from '../core/org/rivalry';
 import { TAP } from '../state/device';
 import { useState } from 'preact/hooks';
 import { standings } from '../core/season/schedule';
@@ -25,7 +26,7 @@ export function StandingsScreen(_p: { params: Record<string, any> }) {
               const d = t.record.pf - t.record.pa;
               return (
                 <tr class={`${t.id === save.userTeamId ? 'me' : ''} ${i === 4 ? 'cut' : ''}`} style={{ cursor: 'pointer', height: '40px' }} onClick={() => setOpen(t)}>
-                  <td>{i + 1}. {t.abbr} <span class="dim">{t.name}</span></td>
+                  <td>{i + 1}. {t.abbr} <span class="dim">{t.name}</span>{t.id === rivalId(save) && <span class={`tag ${HEAT_CLASS[heatLevel(peekRivalry(save).heat)]}`}> RIVAL</span>}</td>
                   <td>{t.record.w}</td><td>{t.record.l}</td>
                   <td>{t.record.confW}-{t.record.confL}</td>
                   <td class={d > 0 ? 'good' : d < 0 ? 'bad' : ''}>{d > 0 ? '+' : ''}{d}</td>

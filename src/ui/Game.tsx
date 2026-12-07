@@ -6,8 +6,11 @@ import { Objective, offerObjectives } from '../core/org/objectives';
 import { MomentStats, adaptChallenge, careerGames, challenge, coachTips, courtStyle, perk, tutorialNeeded } from '../core/org/progress';
 import { edgeFor, intel, pressure, withForm, withPressure } from '../core/org/week';
 import { Rng } from '../core/rng';
-import { finishUserGame, startLiveGame, PostGame } from '../core/season/flow';
+import { CONTROLLED_POSSESSIONS, finishUserGame, startLiveGame, PostGame } from '../core/season/flow';
+import { HEAT_CLASS, Fight, h2hText, heatLevel, peekRivalry, rollFight, settleFight } from '../core/org/rivalry';
+import { FightScene } from '../game/fight';
 import type { PossessionResult } from '../core/sim/api';
+import type { Team } from '../core/types';
 import { VIEW_H } from '../game/render';
 import { Arcade, SCENARIOS, Scenario } from '../game/arcade';
 import type { UserPossessionSetup } from '../core/sim/api';
@@ -48,7 +51,7 @@ function pickScenario(s: UserPossessionSetup, momentum: number, used: Scenario[]
 
 interface Line { text: string; cls: string }
 type Overlay =
-  | { kind: 'intro' } | { kind: 'ball'; text: string; sub: string; hint: string; run: string; timeout: boolean } | { kind: 'half' } | { kind: 'period'; text: string } | { kind: 'final'; post: PostGame } | null;
+  | { kind: 'intro' } | { kind: 'ball'; text: string; sub: string; hint: string; run: string; timeout: boolean } | { kind: 'half' } | { kind: 'period'; text: string } | { kind: 'final'; post: PostGame } | { kind: 'fight'; fight: Fight } | null;
 
 export function GameScreen({ params }: { params: Record<string, any> }) {
   const save = getSave();
@@ -66,7 +69,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
   const [crowd, setCrowdLevel] = useState(50);
   const [mom, setMom] = useState(0);
   const [swing, setSwing] = useState<string | null>(null);
-  const ctl = useRef({ fast: false, skip: false, started: null as null | (() => void), cancel: false, go: null as null | (() => void), objective: null as Objective | null, timeouts: 2, callTimeout: null as null | (() => void), adjust: null as null | ((a: Adjust) => void) });
+  const ctl = useRef({ fast: false, skip: false, started: null as null | (() => void), cancel: false, go: null as null | (() => void), objective: null as Objective | null, timeouts: 2, callTimeout: null as null | (() => void), adjust: null as null | ((a: Adjust) => void), fight: null as null | ((stand: boolean) => void) });
   const [timeouts, setTimeouts] = useState(2);
   const offers = useRef<Objective[]>(offerObjectives(save, g.id)).current;
   // read once: the edge is spent when the game ends
@@ -118,6 +121,10 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
     let scored = 0;
     const lean = pressure(save);
     const stats: MomentStats = { moments: 0, scored: 0, turnovers: 0, wayOff: 0, shotClock: 0, fakes: 0, passes: 0 };
+    // once in a long while, a hot rivalry game boils over
+    const forceAt = import.meta.env.DEV ? (window as unknown as { __fightAt?: number }).__fightAt : undefined;
+    const fight: Fight | null = forceAt ? { mine: me.lineup[0], theirs: (iAmHome ? away : home).lineup[0], at: forceAt } : rollFight(save, g, new Rng(((save.rng ^ (g.id * 40503)) + 7) >>> 0), CONTROLLED_POSSESSIONS);
+    let fought = false;
     const run = async () => {
       await new Promise<void>(res => { c.started = res; });
       sfx.whistle();
@@ -171,6 +178,18 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
           setSwing(fire || (live.momentum > before ? 'MOMENTUM!' : 'MOMENTUM LOST'));
           await sleep(fire ? 1100 : 650);
           setSwing(null);
+          if (fight && !fought && moments >= fight.at && !c.skip) {
+            fought = true;
+            sfx.whistle();
+            setOverlay({ kind: 'fight', fight });
+            const stand = await new Promise<boolean>(res => { c.fight = res; });
+            c.fight = null;
+            if (c.cancel) break;
+            const text = act(s2 => settleFight(s2, fight, stand));
+            if (stand) live.eject([fight.mine, fight.theirs]);
+            setLines(ls => [...ls.slice(-5), { text, cls: stand ? 'theirs' : '' }]);
+            setOverlay(null);
+          }
         } else if (step.kind === 'period') {
           if (!c.skip && step.ended === 2 && !step.ot) {
             sfx.buzzer();
@@ -217,6 +236,8 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
       } else if (o.kind === 'half') {
         const a = (['rim', 'shoot', 'lock'] as Adjust[])['123'.indexOf(k)];
         if (a && k !== '') ctl.current.adjust?.(a);
+      } else if (o.kind === 'fight') {
+        if (k === '1') ctl.current.fight?.(false); else if (k === '2') ctl.current.fight?.(true);
       } else if (o.kind === 'final' && go) { e.preventDefault(); replace('postgame', { post: o.post, tips: tipsRef.current }); }
     };
     window.addEventListener('keydown', onKey);
@@ -241,7 +262,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
           <div class="overlay dimmed scroll">
             <div class="head dim">{g.playoff ? ROUND_NAMES[g.week - cal(save).regWeeks].toUpperCase() : `WEEK ${g.week}`}</div>
             <div class="bigcall">{away.name.toUpperCase()}<br />AT<br />{home.name.toUpperCase()}</div>
-            {info.rival && <div class="head gold">RIVALRY GAME</div>}
+            {info.rival && (() => { const rv = peekRivalry(save), lv = heatLevel(rv.heat); return <div class="head gold">RIVALRY GAME · <span class={HEAT_CLASS[lv]}>{lv}</span> · {h2hText(save, rv.teamId).toUpperCase()}</div>; })()}
             {edge && <div class="good" style={{ maxWidth: '330px' }}>EDGE · {edge.label}</div>}
             {early && (
               <div class="panel tutcard" style={{ fontSize: '20px' }}>
@@ -273,6 +294,9 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
             <div class="head dim">{DESKTOP ? 'CLICK OR PRESS SPACE TO PLAY' : 'TAP TO PLAY'}{overlay.timeout && DESKTOP ? ' · T: TIMEOUT' : ''}</div>
           </div>
         )}
+        {overlay?.kind === 'fight' && (
+          <FightOverlay fight={overlay.fight} home={home} away={away} iAmHome={iAmHome} onPick={stand => ctl.current.fight?.(stand)} />
+        )}
         {overlay?.kind === 'half' && (
           <div class="overlay dimmed">
             <div class="bigcall">HALFTIME</div>
@@ -302,7 +326,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
           <thead><tr><th>ON THE FLOOR</th><th>SHOOT</th><th>HANDLE</th><th>FINISH</th></tr></thead>
           <tbody>
             {me.lineup.map(id => save.players[id]).filter(Boolean).map(pl => (
-              <tr><td><span class="tag pos">{pl.pos}</span> {short(pl.name)}{badgeOf(pl) && <span class="gold" title={BADGES[badgeOf(pl)!].name}> ◆</span>} <FormTag player={pl} /></td><td><Stars v={pl.ratings.sht} /></td><td><Stars v={pl.ratings.hnd} /></td><td><Stars v={pl.ratings.fin} /></td></tr>
+              <tr><td><span class="tag pos">{pl.pos}</span> {short(pl.name)}{badgeOf(pl) && <span class="gold" title={BADGES[badgeOf(pl)!].name}> ◆</span>} <FormTag player={pl} />{pl.injury?.desc.startsWith('Suspended') && <span class="tag bad"> OUT</span>}</td><td><Stars v={pl.ratings.sht} /></td><td><Stars v={pl.ratings.hnd} /></td><td><Stars v={pl.ratings.fin} /></td></tr>
             ))}
           </tbody>
         </table>
@@ -328,3 +352,33 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
     </div>
   );
 }
+
+/** It boils over: the scene on the court, and the coach's call. */
+function FightOverlay({ fight, home, away, iAmHome, onPick }: { fight: Fight; home: Team; away: Team; iAmHome: boolean; onPick: (stand: boolean) => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const save = getSave();
+  const me = iAmHome ? home : away, opp = iAmHome ? away : home;
+  const p = save.players[fight.mine], q = save.players[fight.theirs];
+  useEffect(() => {
+    const side = (t: Team, first: number) => [first, ...t.lineup.filter(id => id !== first)].map(id => save.players[id]).filter(Boolean);
+    const scene = new FightScene(ref.current!, {
+      court: { paint: home.colors.primary, accent: home.colors.secondary, banners: home.titles.length, wood: iAmHome ? courtStyle(save) : undefined, rafters: { years: home.titles, retired: (home.retired ?? []).map(r => r.num) } },
+      crowd: { a: home.colors.primary, b: home.colors.secondary },
+      mine: side(me, fight.mine), theirs: side(opp, fight.theirs),
+      myColors: me.colors, theirColors: opp.colors,
+      title: 'IT BOILS OVER!', sub: `${p.name.split(' ').pop()} AND ${q.name.split(' ').pop()} GO AT IT`.toUpperCase(),
+    });
+    return () => scene.destroy();
+  }, []);
+  return (
+    <div class="overlay fight">
+      <canvas ref={ref} class="fightcanvas" />
+      <div class="panel col fightcall">
+        <div class="head gold">YOUR CALL, COACH</div>
+        <Btn class="opt" onClick={() => onPick(false)}><span>{DESKTOP ? '1. ' : ''}Pull him back</span><span class="fx">Nobody is thrown out. Fans -2</span></Btn>
+        <Btn class="opt" onClick={() => onPick(true)}><span>{DESKTOP ? '2. ' : ''}Stand by him</span><span class="fx">Both thrown out, his next game too, fined 3 credits. Team fired up: morale +3, fans +3</span></Btn>
+      </div>
+    </div>
+  );
+}
+

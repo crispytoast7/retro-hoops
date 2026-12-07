@@ -106,6 +106,8 @@ export interface LiveGame {
   timeout(): void;
   /** Halftime adjustment: the opponent shoots this much worse in simulated play for the rest of the game. */
   tightenDefense(amount: number): void;
+  /** Thrown out: these players sit the rest of the game; the next man up takes each one's place. */
+  eject(playerIds: number[]): void;
   /** Hand-played possessions so far. */
   userPossessions: number;
   /** Advance one step. After a 'user' step you must call resolveUser or simUser before next(). */
