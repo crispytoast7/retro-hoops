@@ -516,3 +516,22 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .minibar { height: 6px; background: var(--edge); margin-top: 2px; } .minibar i { display: block; height: 100%; }
 .strip .goals { grid-column: 1 / -1; font-size: 17px; border-top: 1px dashed var(--line); padding-top: 5px; }
 .btn.simb { flex-direction: column; gap: 3px; } .btn.simb small { font-family: var(--body); font-size: 15px; color: var(--bad); text-transform: none; }
+
+/* the news as a weekly paper */
+.paper { background: #efe6cf; color: #1d1a2c; border: 3px solid var(--edge); box-shadow: 0 3px 0 var(--edge); padding: 10px 12px; }
+.paper .good { color: #1f7a1f; } .paper .bad { color: #b3261e; }
+.np-mast { text-align: center; border-bottom: 3px double #1d1a2c; padding-bottom: 5px; margin-bottom: 4px; }
+.np-name { font-family: var(--head); font-size: 13px; line-height: 1.4; }
+.np-date { font-size: 16px; display: flex; justify-content: space-between; border-top: 1px solid #1d1a2c; margin-top: 5px; padding-top: 2px; }
+.np-lead { font-family: var(--head); font-size: 11px; line-height: 1.55; margin: 8px 0 6px; }
+.np-score { display: flex; justify-content: center; gap: 12px; font-family: var(--head); font-size: 10px; background: #1d1a2c; color: #efe6cf; padding: 7px; margin: 4px 0; }
+.np-score .good { color: #5fd35f; } .np-score .bad { color: #ff5d5d; }
+.np-sub { margin: 4px 0; }
+.np-sec { font-family: var(--head); font-size: 8px; border-bottom: 2px solid #1d1a2c; padding: 9px 0 3px; margin-bottom: 2px; display: flex; justify-content: space-between; }
+.np-story { font-size: 18px; line-height: 1.15; padding: 4px 0; border-bottom: 1px dotted #9a8f74; display: flex; gap: 6px; align-items: flex-start; }
+.np-story:last-child { border-bottom: 0; }
+.np-new { font-family: var(--head); font-size: 7px; background: #b3261e; color: #fff; padding: 2px 3px; margin-top: 3px; flex: none; }
+.np-muted { color: #6b6250; font-size: 16px; }
+.np-link { color: #8a4a00; text-decoration: underline; }
+.np-spot { display: flex; gap: 10px; align-items: center; background: #e2d6b5; padding: 6px; margin: 4px 0; font-size: 18px; }
+.np-num { width: 36px; height: 42px; flex: none; display: flex; align-items: center; justify-content: center; font-family: var(--head); font-size: 12px; border: 2px solid #1d1a2c; text-shadow: 1px 1px 0 #000; }

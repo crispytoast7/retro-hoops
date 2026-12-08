@@ -8,7 +8,7 @@ type News = Save['news'][number];
 export interface NewsLink { to: string; params?: Record<string, unknown> }
 
 /** The player a story names: yours first, then anyone still playing, then anyone at all. Full names, then "B. Bowman". */
-function namedPlayer(save: Save, text: string): Player | null {
+export function namedPlayer(save: Save, text: string): Player | null {
   const mine = new Set(save.teams[save.userTeamId].roster);
   const all = Object.values(save.players);
   const rank = (p: Player) => (mine.has(p.id) ? 0 : !p.retired ? 1 : 2);
