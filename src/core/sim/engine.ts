@@ -205,6 +205,8 @@ class Game implements LiveGame {
   private lockdown = 0;
   /** A timeout stops the other side's run. */
   timeout(): void { this.momentum = Math.max(this.momentum, 4); }
+  /** On fire: a score from the user sets off a full run. */
+  heatUp(): void { this.momentum = 100; }
   /** Tighten the user's simulated defense for the rest of the game. */
   tightenDefense(amount: number): void { this.lockdown = amount; }
   eject(playerIds: number[]): void {

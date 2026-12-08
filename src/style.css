@@ -452,3 +452,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 /* how close a trade is to a yes */
 .dealmeter { display: flex; gap: 3px; flex: 1; }
 .dealmeter span { flex: 1; height: 10px; border: 2px solid var(--edge); }
+/* the heat meter under the court */
+.heatbar { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.heatbar .head { min-width: 86px; font-size: 10px; }
+.heatbar .segs { display: flex; gap: 2px; flex: 1; }
+.heatbar .segs span { flex: 1; height: 11px; border: 2px solid var(--edge); }
+/* the announcer's caption, like a TV lower third */
+.tvcaption { position: absolute; left: 0; right: 0; bottom: 8px; background: rgba(11,10,20,.88); border-top: 2px solid var(--gold); padding: 5px 8px; font-family: var(--head); font-size: 11px; line-height: 1.4; color: #fff; text-align: center; pointer-events: none; animation: pop .3s steps(4); }

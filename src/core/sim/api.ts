@@ -102,6 +102,8 @@ export interface LiveGame {
   done: boolean;
   /** Momentum from the user's key moments, -100..100 in his favour: it tilts the simulated play that follows. */
   momentum: number;
+  /** On fire: a score from the user sets off a full run (their shots go cold for a while). */
+  heatUp(): void;
   /** Call a timeout: stops the opponent's run (momentum back to level). */
   timeout(): void;
   /** Halftime adjustment: the opponent shoots this much worse in simulated play for the rest of the game. */

@@ -7,7 +7,7 @@ import { MomentStats, adaptChallenge, careerGames, challenge, coachTips, courtFo
 import { edgeFor, intel, pressure, withForm, withPressure } from '../core/org/week';
 import { Rng } from '../core/rng';
 import { CONTROLLED_POSSESSIONS, finishUserGame, startLiveGame, PostGame } from '../core/season/flow';
-import { HEAT_CLASS, Fight, h2hText, heatLevel, peekRivalry, rollFight, settleFight } from '../core/org/rivalry';
+import { HEAT_CLASS, Fight, h2hText, heatLevel as rivalHeat, peekRivalry, rollFight, settleFight } from '../core/org/rivalry';
 import { FightScene } from '../game/fight';
 import { boxStat, recordTargets } from '../core/org/records';
 import type { PossessionResult } from '../core/sim/api';
@@ -18,6 +18,8 @@ import type { UserPossessionSetup } from '../core/sim/api';
 import { setCrowd, sfx, stopCrowd } from '../audio/sfx';
 import { act, getSave } from '../state/store';
 import { Btn, FormTag, Stars, short } from './kit';
+import { announce } from '../game/announcer';
+import { HEAT_COLOR, HEAT_HELP, HEAT_NAMES, fireOf, heatAfterMoment, heatAfterRun, heatLevel } from '../game/heat';
 import { replace } from './router';
 
 const fmtClock = (s: number): string => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
@@ -53,7 +55,7 @@ function pickScenario(s: UserPossessionSetup, momentum: number, used: Scenario[]
 
 interface Line { text: string; cls: string }
 type Overlay =
-  | { kind: 'intro' } | { kind: 'ball'; text: string; sub: string; hint: string; run: string; timeout: boolean } | { kind: 'half' } | { kind: 'period'; text: string } | { kind: 'final'; post: PostGame } | { kind: 'fight'; fight: Fight } | null;
+  | { kind: 'intro' } | { kind: 'ball'; text: string; sub: string; hint: string; run: string; heat: string; timeout: boolean } | { kind: 'half' } | { kind: 'period'; text: string } | { kind: 'final'; post: PostGame } | { kind: 'fight'; fight: Fight } | null;
 
 export function GameScreen({ params }: { params: Record<string, any> }) {
   const save = getSave();
@@ -71,8 +73,10 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
   const [overlay, setOverlay] = useState<Overlay>({ kind: 'intro' });
   const [playing, setPlaying] = useState(false);
   const [crowd, setCrowdLevel] = useState(50);
-  const [mom, setMom] = useState(0);
-  const [swing, setSwing] = useState<string | null>(null);
+  const [heatNow, setHeatNow] = useState(0);
+  const [heatHelp, setHeatHelp] = useState(false);
+  const [swing, setSwing] = useState<{ text: string; color: string } | null>(null);
+  const [caption, setCaption] = useState<string | null>(null);
   const ctl = useRef({ fast: false, skip: false, started: null as null | (() => void), cancel: false, go: null as null | (() => void), objective: null as Objective | null, timeouts: 2, callTimeout: null as null | (() => void), adjust: null as null | ((a: Adjust) => void), fight: null as null | ((stand: boolean) => void) });
   const [timeouts, setTimeouts] = useState(2);
   const offers = useRef<Objective[]>(offerObjectives(save, g.id)).current;
@@ -128,7 +132,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
       if (!rec || c.skip) return;
       sfx.cheer(true);
       setLines(ls => [...ls.slice(-5), { text: `RECORD! ${rec.label}`, cls: 'mine' }]);
-      setSwing(rec.call); await sleep(1500); setSwing(null);
+      setSwing({ text: rec.call, color: 'var(--gold)' }); await sleep(1500); setSwing(null);
     };
     const push = (r: PossessionResult) => {
       const mine = r.offense === me.id;
@@ -136,10 +140,10 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
       setScore({ home: r.homeScore, away: r.awayScore, q: r.quarter });
       if (clockEl.current) clockEl.current.textContent = fmtClock(r.clockEnd);
       arcade.setCrowd(live.crowd); setCrowdLevel(userCrowd()); setCrowd(live.crowd);
-      setMom(live.momentum);
     };
     const used: Scenario[] = [];
-    const hot: Record<number, number> = {};
+    // the team's heat, from the big moments: one meter for how it is going
+    let heat = 0;
     let myRun = 0, oppRun = 0, moments = 0;
     let adjust: Adjust | null = null;
     let scored = 0;
@@ -165,10 +169,14 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
           const sc = pickScenario(s, live.momentum, used, adjust);
           used.push(sc); moments++;
           const info = SCENARIOS[sc];
+          if (moments > 1) { heat = heatAfterRun(heat, myRun, oppRun); setHeatNow(heat); }
           const isRun = Math.abs(myRun - oppRun) >= 6 && Math.min(myRun, oppRun) <= Math.max(myRun, oppRun) * 0.6;
           const run = moments === 1 ? '' : !isRun ? `Since your last play: you ${myRun}, them ${oppRun}` : myRun > oppRun ? `Your team went on a ${myRun}-${oppRun} run` : `They went on a ${oppRun}-${myRun} run`;
-          setOverlay({ kind: 'ball', text: s.lastShot ? 'LAST SHOT' : s.clutch ? `CLUTCH: ${info.name}` : info.name, sub: `${s.userScore}-${s.oppScore} · ${s.quarter > 4 ? 'OT' : `Q${s.quarter}`} ${fmtClock(s.clock)}`, hint: info.hint, run, timeout: c.timeouts > 0 && oppRun - myRun >= 6 && live.momentum < 0 });
-          c.callTimeout = () => { if (c.timeouts <= 0) return; c.timeouts--; setTimeouts(c.timeouts); live.timeout(); setMom(live.momentum); sfx.whistle(); c.callTimeout = null; setOverlay(o => (o && o.kind === 'ball' ? { ...o, timeout: false, run: 'Timeout. Their run is over.' } : o)); };
+          // the heat, in a line: what it is doing for you on this play
+          const hl = heatLevel(heat);
+          const heatLine = hl >= 2 ? `${HEAT_NAMES[hl]}: ${hl === 3 ? 'steadiest shot, and they will double the ball' : 'everyone\'s shot is steadier'}` : '';
+          setOverlay({ kind: 'ball', text: s.lastShot ? 'LAST SHOT' : s.clutch ? `CLUTCH: ${info.name}` : info.name, sub: `${s.userScore}-${s.oppScore} · ${s.quarter > 4 ? 'OT' : `Q${s.quarter}`} ${fmtClock(s.clock)}`, hint: info.hint, run, heat: heatLine, timeout: c.timeouts > 0 && oppRun - myRun >= 6 && live.momentum < 0 });
+          c.callTimeout = () => { if (c.timeouts <= 0) return; c.timeouts--; setTimeouts(c.timeouts); live.timeout(); sfx.whistle(); c.callTimeout = null; setOverlay(o => (o && o.kind === 'ball' ? { ...o, timeout: false, run: 'Timeout. Their run is over.' } : o)); };
           sfx.select();
           // read the situation, then tap (or wait) to play it
           await Promise.race([sleep(c.fast ? 1400 : 3200), new Promise<void>(res => { c.go = res; })]);
@@ -180,7 +188,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
             offColors: kitColors, defColors: (iAmHome ? away : home).colors,
             ocStars: me.staff.oc?.stars ?? 0, difficulty: save.settings.difficulty,
             perks: { shooting: perk(save, 'shooting') + (adjust === 'shoot' ? 2 : 0) + (edge?.kind === 'shoot' ? 1 : 0), handles: perk(save, 'handles'), passing: perk(save, 'passing'), rim: perk(save, 'rim') + (adjust === 'rim' ? 2 : 0) },
-            scenario: sc, hot: { ...hot }, challenge: challenge(save), keys: DESKTOP,
+            scenario: sc, fire: fireOf(heat), challenge: challenge(save), keys: DESKTOP,
           });
           if (c.cancel) break;
           setPlaying(false);
@@ -191,18 +199,25 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
           if (res.highlights.includes('fake')) stats.fakes++;
           for (const ev of res.outcome.events) if (ev.t === 'tov') { if ((ev as { kind?: string }).kind === 'shotclock') stats.shotClock++; else stats.turnovers++; }
           if (res.quality === 0 || res.quality === 1) stats.wayOff++;
-          let fire = '';
-          for (const sh of res.shots) {
-            hot[sh.by] = sh.made ? (hot[sh.by] ?? 0) + 1 : 0;
-            if (sh.made && hot[sh.by] === 2) fire = `${save.players[sh.by]?.name.split(' ').pop()} IS HEATING UP`;
-            if (sh.made && hot[sh.by] >= 3) fire = `${save.players[sh.by]?.name.split(' ').pop()} IS ON FIRE!`;
-          }
-          const before = live.momentum;
-          push(live.resolveUser(res.outcome));
+          const was = heatLevel(heat);
+          const big = res.highlights.some(h => h === 'three' || h === 'dunk' || h === 'andone');
+          heat = heatAfterMoment(heat, res.points, big);
+          const now = heatLevel(heat);
+          const after = live.resolveUser(res.outcome);
+          push(after);
+          // on fire, every score you make sets off a full run
+          if (now === 3 && res.points >= 2) live.heatUp();
+          setHeatNow(heat);
           myRun = 0; oppRun = 0;
-          setSwing(fire || (live.momentum > before ? 'MOMENTUM!' : 'MOMENTUM LOST'));
-          await sleep(fire ? 1100 : 650);
-          setSwing(null);
+          // the announcer calls it, with who did it and how his night is going
+          const madeBy = res.shots.filter(x => x.made).pop()?.by;
+          const line = madeBy !== undefined ? (iAmHome ? live.result().box.home : live.result().box.away).find(l => l.playerId === madeBy) : undefined;
+          const scorer = madeBy !== undefined && line ? { name: save.players[madeBy]?.name ?? '', pts: line.pts, tpm: line.tpm, tpa: line.tpa } : undefined;
+          const lead = iAmHome ? after.homeScore - after.awayScore : after.awayScore - after.homeScore;
+          const ann = c.skip ? null : announce({ highlights: res.highlights, points: res.points, scorer, clutch: s.clutch || s.lastShot, lead, seed: moments * 7 + g.id });
+          if (ann) { setSwing({ text: ann.big, color: ann.color }); setCaption(ann.caption); await sleep(c.fast ? 700 : 1400); setSwing(null); setCaption(null); }
+          const call = now > was && now >= 2 ? `${HEAT_NAMES[now]}!` : now < was && was >= 2 ? 'COOLED OFF' : '';
+          if (call) { setSwing({ text: call, color: HEAT_COLOR[now] }); await sleep(now === 3 ? 1200 : 900); setSwing(null); }
           await celebrate();
           if (fight && !fought && moments >= fight.at && !c.skip) {
             fought = true;
@@ -288,7 +303,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
           <div class="overlay dimmed scroll">
             <div class="head dim">{g.playoff ? ROUND_NAMES[g.week - cal(save).regWeeks].toUpperCase() : `WEEK ${g.week}`}</div>
             <div class="bigcall">{away.name.toUpperCase()}<br />AT<br />{home.name.toUpperCase()}</div>
-            {info.rival && (() => { const rv = peekRivalry(save), lv = heatLevel(rv.heat); return <div class="head gold">RIVALRY GAME · <span class={HEAT_CLASS[lv]}>{lv}</span> · {h2hText(save, rv.teamId).toUpperCase()}</div>; })()}
+            {info.rival && (() => { const rv = peekRivalry(save), lv = rivalHeat(rv.heat); return <div class="head gold">RIVALRY GAME · <span class={HEAT_CLASS[lv]}>{lv}</span> · {h2hText(save, rv.teamId).toUpperCase()}</div>; })()}
             {edge && <div class="good" style={{ maxWidth: '330px' }}>EDGE · {edge.label}</div>}
             {early && (
               <div class="panel tutcard" style={{ fontSize: '20px' }}>
@@ -316,6 +331,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
             <div class="head">{overlay.sub}</div>
             <div class="panel" style={{ maxWidth: '300px', fontSize: '20px' }}>{overlay.hint}</div>
             {overlay.run && <div class={overlay.run.startsWith('They') ? 'bad' : overlay.run.startsWith('Your') || overlay.run.startsWith('Timeout') ? 'good' : 'dim'}>{overlay.run}</div>}
+            {overlay.heat && <div style={{ color: HEAT_COLOR[heatLevel(heatNow)] }}>{overlay.heat}</div>}
             {overlay.timeout && <Btn kind="danger" onClick={() => ctl.current.callTimeout?.()}>Timeout: stop their run ({timeouts} left)</Btn>}
             <div class="head dim">{DESKTOP ? 'CLICK OR PRESS SPACE TO PLAY' : 'TAP TO PLAY'}{overlay.timeout && DESKTOP ? ' · T: TIMEOUT' : ''}</div>
           </div>
@@ -337,7 +353,17 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
             </div>
           </div>
         )}
-        {swing && <div class="overlay"><div class="bigcall" style={{ color: swing === 'MOMENTUM LOST' ? 'var(--bad)' : swing === 'MOMENTUM!' ? 'var(--good)' : 'var(--gold)' }}>{swing}</div></div>}
+        {heatHelp && (
+          <div class="overlay dimmed" onClick={() => setHeatHelp(false)}>
+            <div class="panel col" style={{ maxWidth: '320px', gap: '6px' }}>
+              <div class="head gold">HEAT</div>
+              {HEAT_HELP.map(([lv, t]) => <div><span class="head" style={{ color: HEAT_COLOR[lv] }}>{HEAT_NAMES[lv]}</span> <span>{t}</span></div>)}
+              <Btn kind="primary" onClick={() => setHeatHelp(false)}>Got it</Btn>
+            </div>
+          </div>
+        )}
+        {swing && <div class="overlay"><div class="bigcall" style={{ color: swing.color }}>{swing.text}</div></div>}
+        {caption && <div class="tvcaption">{caption}</div>}
         {overlay?.kind === 'period' && <div class="overlay dimmed"><div class="bigcall">{overlay.text}</div><div class="head">{away.abbr} {score.away} · {home.abbr} {score.home}</div></div>}
         {overlay?.kind === 'final' && (
           <div class="overlay dimmed">
@@ -359,10 +385,11 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
       </div>
       <div class="ticker">
         <div class="row">
-          <span class="head dim">MOMENTUM</span>
-          <div class="mombar" title={`Crowd ${Math.round(crowd)}`}>
-            <div class="mid" />
-            <div class={mom >= 0 ? 'fill up' : 'fill down'} style={mom >= 0 ? { left: '50%', width: `${Math.min(50, mom / 2)}%` } : { right: '50%', width: `${Math.min(50, -mom / 2)}%` }} />
+          {/* the heat: tap it to see what it does */}
+          <div class="heatbar tap" onClick={() => setHeatHelp(true)} title="What heat does">
+            <span class="head nowrap" style={{ color: HEAT_COLOR[heatLevel(heatNow)] }}>{HEAT_NAMES[heatLevel(heatNow)]}</span>
+            <div class="segs">{Array.from({ length: 10 }, (_, i) => <span style={{ background: i < Math.round(heatNow / 10) ? (i < 4 ? HEAT_COLOR[1] : i < 8 ? HEAT_COLOR[2] : HEAT_COLOR[3]) : 'var(--edge)' }} />)}</div>
+            <span class="dim">ⓘ</span>
           </div>
           {!playing && overlay?.kind !== 'final' && overlay?.kind !== 'intro' && (
             <>

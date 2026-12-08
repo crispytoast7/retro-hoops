@@ -34,6 +34,8 @@ export interface ArcadeSetup {
   scenario?: Scenario;
   /** Consecutive makes this game by player id: hot hands aim steadier and draw a double team. */
   hot?: Record<number, number>;
+  /** The team's heat: 1 heating up (everyone aims steadier), 2 on fire (steadier still, flames, a double team on the ball). */
+  fire?: 0 | 1 | 2;
   /** Adaptive difficulty, 1 = baseline. Higher: wilder crosshair, quicker hands, faster closeouts. */
   challenge?: number;
 }
@@ -384,7 +386,9 @@ export class Arcade {
     if (setup.keys) this.usedKeys = true;
     this.guide = setup.guide ?? null;
     this.missLeft = this.guide?.rebound ? 1 : 0;
-    this.hot = setup.hot ?? {};
+    this.hot = { ...(setup.hot ?? {}) };
+    // the team's heat reads as every man on the floor being that hot
+    if (setup.fire) for (const p of setup.offense) this.hot[p.id] = Math.max(this.hot[p.id] ?? 0, setup.fire === 2 ? 3 : 2);
     this.chal = this.practice ? 1 : clamp(setup.challenge ?? 1, 0.5, 2.6);
     this.doubled = false; this.inbound = 0; this.inbounder = -1; this.trap = -1; this.needThree = false;
     this.aim.on = false;
@@ -605,7 +609,7 @@ export class Arcade {
     // down three: stay glued to shooters on the arc instead of helping inside
     if (this.needThree && this.phase !== 'pass' && isThree(man.x, man.y)) return { x: man.x + (HOOP.x - man.x) * 0.08, y: man.y + (HOOP.y - man.y) * 0.08 };
     // a hot hand draws a second defender, which leaves somebody open
-    if (this.phase !== 'pass' && !this.practice && (this.hot[h.p.id] ?? 0) >= 2 && this.doubler() === i) {
+    if (this.phase !== 'pass' && !this.practice && (this.hot[h.p.id] ?? 0) >= 3 && this.doubler() === i) {
       const dx = this.def[i].x - h.x, dy = this.def[i].y - h.y, d = Math.hypot(dx, dy) || 1;
       if (!this.doubled && d < 40) { this.doubled = true; this.popup('DOUBLE TEAM!', PAL.red, 2); }
       return { x: h.x + (dx / d) * 9, y: h.y + (dy / d) * 9 };
@@ -1825,7 +1829,7 @@ export class Arcade {
       if (!hoopDrawn) drawHoop(g, this.netKick, this.rimShake, this.time, this.rimGlow);
       // a player on fire
       for (const e of this.off) {
-        if ((this.hot[e.p.id] ?? 0) < 3) continue;
+        if ((this.hot[e.p.id] ?? 0) < 3 || e !== this.off[this.handler]) continue;
         for (let k = 0; k < 5; k++) {
           const fy = ((this.time * 28 + k * 5) % 14);
           g.fillStyle = k % 2 ? '#ff8a3c' : PAL.yellow;
