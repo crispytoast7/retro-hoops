@@ -6,12 +6,12 @@ import type { Contest } from '../game/arcade';
 import { DunkShow } from '../game/dunkshow';
 import { BALLS, DUNKS, DUNK_TRIES, JUDGES, RACKS, THREE_BALLS, THREE_CLOCK, allStarState, finishAllStar, judgeDunk, threePoints } from '../core/org/allstar';
 import type { AllStarState, ContestRow, DunkChoice } from '../core/org/allstar';
-import { courtFor } from '../core/org/progress';
+import { courtFor, markTip, prog } from '../core/org/progress';
 import { Rng } from '../core/rng';
 import type { Player } from '../core/types';
 import { sfx } from '../audio/sfx';
 import { DESKTOP } from '../state/device';
-import { act, getSave } from '../state/store';
+import { act, getSave, touch } from '../state/store';
 import { Btn, short } from './kit';
 import { back } from './router';
 
@@ -20,7 +20,21 @@ const SPOTS: [number, number][] = [[14, 62], [44, 150], [120, 190], [196, 150], 
 const SPOT_NAMES = ['LEFT CORNER', 'LEFT WING', 'TOP OF THE ARC', 'RIGHT WING', 'RIGHT CORNER'];
 const LOGO: [number, number] = [120, 224];
 
-type Stage = 'intro' | 'three' | 'threeDone' | 'pick' | 'dunk' | 'retry' | 'cards' | 'done';
+type Stage = 'intro' | 'howThree' | 'tryThree' | 'three' | 'threeDone' | 'howDunk' | 'tryDunk' | 'pick' | 'dunk' | 'retry' | 'cards' | 'done';
+
+/** How each contest works, one short line at a time. */
+const HOW_THREE = (): string[] => [
+  `Run to each rack (${DESKTOP ? 'WASD or the arrow keys' : 'drag'}). You can only shoot from a rack.`,
+  `${DESKTOP ? 'Hold Space' : 'Hold SHOOT'} and let go when the crosshair is on the rim. Dead center is a bonus point.`,
+  'The last ball on each rack is the money ball: worth 2. The one from the logo is worth 3.',
+  'One clock runs the whole time, so keep moving between racks.',
+];
+const HOW_DUNK = (): string[] => [
+  'Pick a dunk. The hard ones score more, but the timing is tighter.',
+  `${DESKTOP ? 'Press Space' : 'Tap'} when the green strip comes round: that is the jump.`,
+  `Then ${DESKTOP ? 'press' : 'tap'} again as each ring closes: the trick, then the slam.`,
+  'Miss it and you get a second try, for half a point less with the judges.',
+];
 
 function Table({ rows, title, save }: { rows: ContestRow[]; title: string; save: ReturnType<typeof getSave> }) {
   return (
@@ -81,7 +95,30 @@ export function AllStarScreen(_p: { params: Record<string, any> }) {
     offColors: me.colors, defColors: opp.colors, ocStars: 0, difficulty: save.settings.difficulty, keys: DESKTOP, contest,
   });
 
+  const [page, setPage] = useState(0);
+  const [tried, setTried] = useState<string | null>(null);
+  const seen = (id: string) => prog(save).seen.includes(id);
+  /** One ball from the top of the arc, no clock, nothing on the line. */
+  const tryThree = async () => {
+    setStage('tryThree'); setTried(null);
+    const r = await attempt(shooter, { kind: 'three', x: 120, y: 190, rack: { x: 120, y: 190 }, money: false, deep: false, left: 1, hot: false });
+    if (!alive.current) return;
+    setTried(r.shots[0]?.made ? (r.quality === 3 ? 'Dead center! That one would have been worth 2.' : 'Good! That counts as 1 in the contest.') : r.shots.length ? 'Missed. Let go when the crosshair sits on the rim.' : 'Too slow: you have about seven seconds a ball.');
+    setStage('howThree');
+  };
+  /** The easiest dunk once, for nothing. */
+  const tryDunk = async () => {
+    setStage('tryDunk'); setTried(null);
+    const r = await show.current!.play({ player: dunker, mate: mates(dunker)[0], judges: [], colors: me.colors, dunk: DUNKS[0], keys: DESKTOP, label: 'PRACTICE · DOES NOT COUNT' });
+    if (!alive.current) return;
+    setTried(r.made ? 'Down it goes! The contest dunks work the same way.' : 'Missed. Watch for the green strip, then each ring as it closes.');
+    setStage('howDunk');
+  };
+  const startThree = () => { if (seen('as_three')) void runThree(); else { setPage(0); setTried(null); setStage('howThree'); } };
+  const toPick = () => { if (seen('as_dunk')) setStage('pick'); else { setPage(0); setTried(null); setStage('howDunk'); } };
+
   const runThree = async () => {
+    touch(s => markTip(s, 'as_three'));
     setStage('three'); setThree(0); setMade(0);
     let score = 0, hits = 0, streak = 0, clock = THREE_CLOCK;
     let pos = { x: SPOTS[0][0], y: SPOTS[0][1] };
@@ -128,8 +165,8 @@ export function AllStarScreen(_p: { params: Record<string, any> }) {
     setStage('done');
   };
   const last = dunks[dunks.length - 1];
-  const playing = stage === 'three' || stage === 'dunk';
-  const onCourt = stage === 'intro' || stage === 'three' || stage === 'threeDone';
+  const playing = stage === 'three' || stage === 'dunk' || stage === 'tryThree' || stage === 'tryDunk';
+  const onCourt = stage === 'intro' || stage === 'three' || stage === 'threeDone' || stage === 'howThree' || stage === 'tryThree';
   const myPlace = (rows?: ContestRow[]) => (rows ? rows.findIndex(r => r.mine) : -1);
 
   return (
@@ -153,22 +190,40 @@ export function AllStarScreen(_p: { params: Record<string, any> }) {
                   <div class="tutline"><b class="gold">Dunk contest:</b> {short(dunker.name)}. Two dunks: time the jump, the trick and the slam.</div>
                   <div class="tutline dim">Win one: 3 credits, happier fans and a trophy.</div>
                 </div>
-                <Btn kind="primary big" onClick={runThree}>Start</Btn>
+                <Btn kind="primary big" onClick={startThree}>Start</Btn>
+                {seen('as_three') && <Btn onClick={() => { setPage(0); setTried(null); setStage('howThree'); }}>How it works</Btn>}
                 <Btn onClick={() => finish({})}>Skip: let them play without me</Btn>
               </>
             )}
+            {(stage === 'howThree' || stage === 'howDunk') && (() => {
+              const lines = stage === 'howThree' ? HOW_THREE() : HOW_DUNK();
+              const last = page >= lines.length - 1;
+              return (
+                <>
+                  <div class="bigcall">{stage === 'howThree' ? 'THREE-POINT CONTEST' : 'DUNK CONTEST'}</div>
+                  <div class="panel tutcard">
+                    <div class="head dim">HOW IT WORKS · {page + 1} / {lines.length}</div>
+                    <div class="tippage" key={`${stage}${page}`}>{lines[page]}</div>
+                    {tried && <div class="gold">{tried}</div>}
+                  </div>
+                  {!last && <Btn kind="primary big" onClick={() => setPage(page + 1)}>Next</Btn>}
+                  {last && <Btn onClick={() => void (stage === 'howThree' ? tryThree() : tryDunk())}>{stage === 'howThree' ? 'Try a practice shot' : 'Try a practice dunk'}</Btn>}
+                  {last && <Btn kind="primary big" onClick={() => { if (stage === 'howThree') void runThree(); else { touch(s => markTip(s, 'as_dunk')); setStage('pick'); } }}>{stage === 'howThree' ? 'Start the contest' : 'Pick my first dunk'}</Btn>}
+                </>
+              );
+            })()}
             {stage === 'threeDone' && (
               <>
                 <div class="bigcall">{three} POINTS</div>
                 <div class="panel tutcard"><div>{short(shooter.name)} made {made} of {THREE_BALLS}. The others shoot while you get ready to dunk.</div></div>
-                <Btn kind="primary big" onClick={() => setStage('pick')}>On to the dunk contest</Btn>
+                <Btn kind="primary big" onClick={toPick}>On to the dunk contest</Btn>
               </>
             )}
             {stage === 'pick' && (
               <>
                 <div class="bigcall">DUNK {dunks.length + 1} OF {DUNK_TRIES}</div>
                 <div class="panel col as-pick">
-                  <div class="dim" style={{ fontSize: '17px' }}>Pick {short(dunker.name)}'s dunk. The hard ones score more and forgive less.</div>
+                  <div class="dim" style={{ fontSize: '17px' }}>Pick {short(dunker.name)}'s dunk. The hard ones score more and forgive less. <span class="tap gold" onClick={() => { setPage(0); setTried(null); setStage('howDunk'); }}>How it works</span></div>
                   {DUNKS.map(d => (
                     <Btn class="opt" onClick={() => void runDunk(d)}>
                       <span>{d.name}</span><span class="fx">{d.blurb} · <span class="gold">up to {Math.round(d.perfect * JUDGES)}</span> · {d.ease >= 1.1 ? 'easy timing' : d.ease >= 0.7 ? 'tight timing' : 'very tight timing'}</span>
@@ -209,8 +264,8 @@ export function AllStarScreen(_p: { params: Record<string, any> }) {
         )}
       </div>
       <div class="ticker"><div class="lines"><div style={{ whiteSpace: 'normal' }}>
-        {stage === 'three' ? 'Dead center is a bonus point. Make three in a row and every make after it is worth one more.'
-          : stage === 'dunk' ? `${DESKTOP ? 'Press Space' : 'Tap'} on each beat: the green strip to jump, then as each ring closes. Only the easy-timing dunks flash green.`
+        {stage === 'three' || stage === 'tryThree' ? 'Dead center is a bonus point. Make three in a row and every make after it is worth one more.'
+          : stage === 'dunk' || stage === 'tryDunk' ? `${DESKTOP ? 'Press Space' : 'Tap'} on each beat: the green strip to jump, then as each ring closes. Only the easy-timing dunks flash green.`
             : 'The league stops for a weekend. The season picks up after it.'}
       </div></div></div>
     </div>

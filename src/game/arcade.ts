@@ -890,7 +890,8 @@ export class Arcade {
     let blockBy = -1, foul = false;
     // smothered shots can be swatted, whatever the aim
     if (by && c > 0.78 && Math.random() < 0.08 + 0.2 * (by.p.ratings.def / 100)) { blockBy = by.p.id; made = false; }
-    if (by && c > 0.6 && blockBy < 0 && Math.random() < 0.05) foul = true;
+    // nobody fouls in practice (the tutorial is for learning the shot, not the free-throw line)
+    if (by && c > 0.6 && blockBy < 0 && !this.practice && !this.contest && Math.random() < 0.05) foul = true;
     this.launch(h, made, three ? 'three' : 'mid', three ? 3 : 2, q, blockBy, foul, a.wx, a.wy);
     // crossed him up and buried it: now and then that gets the slam cam too, following the ball
     if (made && blockBy < 0 && this.time - this.ankleT < 3 && this.camOk() && Math.random() < (three ? 0.2 : 0.12)) {
@@ -1274,11 +1275,19 @@ export class Arcade {
           if (Math.random() < rate * dt) { this.turnover('steal', d); return; }
         }
       }
-      if (this.practice) { h.x = clamp(h.x, SIDE_L + 3, SIDE_R - 3); h.y = Math.max(h.y, BASE_Y + 3); } // no stepping out in practice
+      // no stepping out in practice or in a contest (a contest shooter only runs from rack to rack)
+      if (this.practice || this.contest) { h.x = clamp(h.x, SIDE_L + 3, SIDE_R - 3); h.y = Math.max(h.y, BASE_Y + 3); }
       else if (this.inbound <= 0 && this.handler !== this.inbounder && (h.x < SIDE_L + 1 || h.x > SIDE_R - 1 || h.y < BASE_Y + 1)) { this.turnover('oob', null); return; }
-      // drive to the rim
+      // a three-point contestant running between racks keeps outside the arc: no cutting through the paint
+      if (this.contest?.kind === 'three' && !this.atRack && !isThree(h.x, h.y)) {
+        const dx = h.x - HOOP.x, dy = h.y - HOOP.y, d = Math.hypot(dx, dy) || 1;
+        let k = 1.02;
+        while (!isThree(HOOP.x + (dx / d) * d * k, HOOP.y + (dy / d) * d * k) && k < 4) k += 0.02;
+        h.x = clamp(HOOP.x + dx * k, SIDE_L + 3, SIDE_R - 3); h.y = Math.max(HOOP.y + dy * k, BASE_Y + 3);
+      }
+      // drive to the rim (never in a contest: there it is shots from the racks and nothing else)
       const hx = HOOP.x - h.x, hy = HOOP.y - h.y, hd = Math.hypot(hx, hy);
-      if (hd < RIM_ZONE && h.y > HOOP.y - 6) {
+      if (!this.contest && hd < RIM_ZONE && h.y > HOOP.y - 6) {
         const toward = (mx * hx + my * hy) / (hd || 1);
         if (toward > 0.3 || (this.dash.t > 0 && (this.dash.x * hx + this.dash.y * hy) / (hd || 1) > 0.3)) { this.finishAtRim(); }
       }
