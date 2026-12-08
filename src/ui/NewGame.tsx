@@ -1,3 +1,4 @@
+import { NAME_MAX, nameProblem } from '../core/names/clean';
 import { useState } from 'preact/hooks';
 import { worstTeam } from '../core/offseason/offseason';
 import { ovr } from '../core/ratings';
@@ -26,11 +27,13 @@ export function NewGameScreen(_p: { params: Record<string, any> }) {
   const make = (s = seed) => setLeague(startLeague({ seed: s, coachName: name.trim() || 'Coach', coachLook: look, settings: { sound: true, difficulty: diff, haptics: true }, calendar: CALENDARS.classic }));
 
   if (!league) {
+    const problem = nameProblem(name);
     const fake: any = { id: -1, look: { ...look, height: 1 } };
     return (
       <Screen title="New Coach">
         <Panel title="YOUR NAME">
-          <input style={{ width: '100%' }} maxLength={18} placeholder="Coach name" value={name} onInput={e => setName((e.target as HTMLInputElement).value)} />
+          <input style={{ width: '100%' }} maxLength={NAME_MAX} placeholder="Coach name" value={name} onInput={e => setName((e.target as HTMLInputElement).value)} />
+          {problem && <div class="bad" style={{ fontSize: '18px', marginTop: '6px' }}>{problem}</div>}
         </Panel>
         <Panel title="LOOK">
           <div class="row">
@@ -51,7 +54,7 @@ export function NewGameScreen(_p: { params: Record<string, any> }) {
             ))}
           </div>
         </Panel>
-        <Btn kind="primary big" onClick={() => make()}>Start my career</Btn>
+        <Btn kind="primary big" disabled={!!problem} onClick={() => { if (!problem) make(); }}>Start my career</Btn>
       </Screen>
     );
   }
