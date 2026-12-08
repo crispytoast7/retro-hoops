@@ -5,7 +5,8 @@ import { NUM_TEAMS } from '../constants';
 import { overallOf } from '../ratings';
 import { cmpTeams, standings } from '../season/schedule';
 import { LOTTERY_WEIGHTS } from '../offseason/offseason';
-import type { Player, Ratings, Save } from '../types';
+import type { DraftPick, Player, Ratings, Save } from '../types';
+import { expectedOrder } from '../gm/value';
 import { RATING_KEYS } from '../types';
 import { prospectCeiling, scoutedRating } from './economy';
 
@@ -84,4 +85,19 @@ export function lotteryOdds(save: Save, teamId = save.userTeamId): { first: numb
     }
   }
   return { first, top3 };
+}
+
+/** How a pick looks right now: this season's by where its club stands (a projected slot), later ones by how
+ *  good the club looks (early, middle or late in the round). */
+export function pickOutlook(save: Save, pk: DraftPick): { slot: number | null; word: 'EARLY' | 'MID' | 'LATE' } {
+  const off = save.offseason;
+  const thisYear = pk.year === save.year && !(save.phase === 'offseason' && off && !['awards', 'retirements', 'contracts'].includes(off.step));
+  if (thisYear) {
+    const idx = save.teams.slice().sort((a, b) => -cmpTeams(a, b)).findIndex(t => t.id === pk.origTeamId);
+    return { slot: (pk.round - 1) * NUM_TEAMS + idx + 1, word: idx < 5 ? 'EARLY' : idx < 11 ? 'MID' : 'LATE' };
+  }
+  // a year or more out: the best clubs pick late
+  const order = expectedOrder(save), idx = order.indexOf(pk.origTeamId);
+  const frac = idx < 0 ? 0.5 : idx / Math.max(1, order.length - 1); // 0 the best club, 1 the worst
+  return { slot: null, word: frac >= 0.66 ? 'EARLY' : frac >= 0.33 ? 'MID' : 'LATE' };
 }

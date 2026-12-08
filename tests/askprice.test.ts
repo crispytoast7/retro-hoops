@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { newLeague } from '../src/core/gen/league';
 import { chooseTeam } from '../src/core/offseason/offseason';
-import { askingPrice, dealMeter, evaluateTrade, validateTrade } from '../src/core/gm/trade';
+import { askingPrice, dealMeter, evaluateTrade, shopPick, validateTrade } from '../src/core/gm/trade';
+import { pickOutlook } from '../src/core/org/mockdraft';
 import type { TradeOffer } from '../src/core/gm/trade';
 import { ovr } from '../src/core/ratings';
 import { Rng } from '../src/core/rng';
@@ -44,5 +45,23 @@ describe('buying a player', () => {
     expect(dealMeter(evaluateTrade(save, nothing, star.teamId!))).toBe(0);
     const ask = askingPrice(save, star.id).offers[0];
     if (ask) expect(dealMeter(evaluateTrade(save, ask, star.teamId!))).toBe(3);
+  });
+
+  test('a draft pick can be shopped, and every pick says how it looks', () => {
+    const save = mk();
+    const me = save.teams[save.userTeamId];
+    let offers = 0;
+    for (const pk of me.picks) {
+      const o = pickOutlook(save, pk);
+      expect(['EARLY', 'MID', 'LATE']).toContain(o.word);
+      if (pk.year === save.year) expect(o.slot).toBeGreaterThan(0);
+      for (const off of shopPick(save, pk)) {
+        offers++;
+        expect(off.bGives).toEqual({ players: [], picks: [pk] });
+        expect(validateTrade(save, off)).toBeNull();
+        expect(evaluateTrade(save, off, off.aId).accept).toBe(true);
+      }
+    }
+    expect(offers).toBeGreaterThan(0);
   });
 });

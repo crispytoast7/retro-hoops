@@ -2,7 +2,7 @@ import { TAP } from '../state/device';
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { MIN_SALARY, ROSTER_MAX, SALARY_CAP } from '../core/constants';
 import { instantSigning } from '../core/gm/freeAgency';
-import { askingPrice, dealMeter, evaluateTrade, executeTrade, shopPlayer, suggestSweetener, tradeMatch, validateTrade } from '../core/gm/trade';
+import { askingPrice, dealMeter, evaluateTrade, executeTrade, shopPick, shopPlayer, suggestSweetener, tradeMatch, validateTrade } from '../core/gm/trade';
 import type { TradeMatch, TradeOffer, TradeSide } from '../core/gm/trade';
 import { askingContract, teamNeeds } from '../core/gm/value';
 import { pushNews, teamName } from '../core/org/economy';
@@ -18,7 +18,7 @@ import { act, useSave } from '../state/store';
 import { Btn, Modal, Panel, Screen, Stars, Tabs, confirmDialog, fullName, money, recordStr, short, toast } from './kit';
 import { BestFive, CeilTag, RoleTag } from './TradeCard';
 import { stillGrowing } from '../core/org/economy';
-import { CapTag, FreeAgentList, PlayerLine, PosFilter, STATUS_CLASS, STRATEGY_HINT, VIA_TEXT, contractText, dealText, pickText } from './OffseasonParts';
+import { CapTag, FreeAgentList, PickTag, PlayerLine, PosFilter, STATUS_CLASS, STRATEGY_HINT, VIA_TEXT, contractText, dealText, pickText } from './OffseasonParts';
 import type { PosF } from './OffseasonParts';
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
@@ -122,7 +122,7 @@ function OfferCard({ save, offer, title, onAccept, onDecline }: { save: Save; of
         {gets.players.map(id => save.players[id]).filter(Boolean).map(pl => (
           <PlayerLine save={save} player={pl} sub={<><span>{contractText(pl)}</span><RoleTag save={save} p={pl} /></>} />
         ))}
-        {gets.picks.map(pk => <div class="item" style={{ minHeight: '36px' }}><span class="tag gold">PICK</span><span class="grow">{pickWords(save, from, pk)}</span></div>)}
+        {gets.picks.map(pk => <div class="item" style={{ minHeight: '36px' }}><span class="tag gold">PICK</span><span class="grow">{pickWords(save, from, pk)}</span><PickTag save={save} pk={pk} /></div>)}
         {!gets.players.length && !gets.picks.length && <div class="item dim" style={{ minHeight: '36px' }}>Nothing back: they simply take the contract off your hands.</div>}
       </div>
       <div class="offer-label">YOU GIVE</div>
@@ -130,7 +130,7 @@ function OfferCard({ save, offer, title, onAccept, onDecline }: { save: Save; of
         {offer.bGives.players.map(id => save.players[id]).filter(Boolean).map(pl => (
           <PlayerLine save={save} player={pl} sub={<><span>{contractText(pl)}</span><RoleTag save={save} p={pl} /></>} />
         ))}
-        {offer.bGives.picks.map(pk => <div class="item" style={{ minHeight: '36px' }}><span class="tag gold">PICK</span><span class="grow">{pickWords(save, me, pk)}</span></div>)}
+        {offer.bGives.picks.map(pk => <div class="item" style={{ minHeight: '36px' }}><span class="tag gold">PICK</span><span class="grow">{pickWords(save, me, pk)}</span><PickTag save={save} pk={pk} /></div>)}
         {!offer.bGives.players.length && !offer.bGives.picks.length && <div class="item dim" style={{ minHeight: '36px' }}>Nothing</div>}
       </div>
       <BestFive save={save} sides={{ give: offer.bGives, get: offer.aGives }} />
@@ -173,9 +173,31 @@ function ShopTab({ save }: { save: Save }) {
   const setSel = (id: number | null) => { memo.shopId = id; setSelState(id); };
   const win = tradeWindow(save);
   const p = sel !== null ? save.players[sel] : null;
+  // or one of your draft picks
+  const [pick, setPick] = useState<DraftPick | null>(null);
+  const pickOwned = pick && me.picks.some(x => samePick(x, pick)) ? pick : null;
   // depends on the roster and the week; recomputed when either changes
-  const offers = useMemo(() => (p ? shopPlayer(save, p.id) : []), [sel, save.week, me.roster.join(',')]);
+  const offers = useMemo(() => (p ? shopPlayer(save, p.id) : pickOwned ? shopPick(save, pickOwned) : []), [sel, pickOwned && `${pickOwned.year}:${pickOwned.round}:${pickOwned.origTeamId}`, save.week, me.roster.join(','), me.picks.length]);
   if (!win.open) return <div class="panel ox-warn"><span class="bad">{win.text}</span></div>;
+  if (!p && pickOwned) {
+    return (
+      <>
+        <div class="panel row">
+          <div class="grow">
+            <div class="head dim">ON THE MARKET</div>
+            <div class="row" style={{ gap: '6px' }}><span class="tag gold">PICK</span><span class="grow">{pickText(save, pickOwned)}</span><PickTag save={save} pk={pickOwned} /></div>
+          </div>
+          <Btn onClick={() => setPick(null)}>Change</Btn>
+        </div>
+        {offers.length === 0 ? <Panel title="NO TAKERS"><div>Nobody is offering anything you would want for this pick right now.</div></Panel> : (
+          <>
+            <div class="dim" style={{ fontSize: '18px' }}>{offers.length === 1 ? 'One team called.' : `${offers.length} teams called.`} Best for you first.</div>
+            {offers.map(o => <OfferCard save={save} offer={o} onAccept={() => { void takeOffer(save, o).then(ok => { if (ok) setPick(null); }); }} />)}
+          </>
+        )}
+      </>
+    );
+  }
   if (!p) {
     const players = me.roster.map(id => save.players[id]).filter(Boolean).sort((a, b) => ovr(b) - ovr(a));
     return (
@@ -191,6 +213,18 @@ function ShopTab({ save }: { save: Save }) {
             ))}
           </div>
         </Panel>
+        {me.picks.length > 0 && (
+          <Panel title="YOUR DRAFT PICKS">
+            <div class="dim" style={{ fontSize: '17px', marginBottom: '4px' }}>The tag says how each one looks: a projected spot this season, early, mid or late after that.</div>
+            <div class="list">
+              {sortPicks(me.picks).map(pk => (
+                <div class="item tap" onClick={() => setPick(pk)}>
+                  <span class="tag">PICK</span><span class="grow">{pickText(save, pk)}</span><PickTag save={save} pk={pk} /><span class="tag gold">SHOP</span>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        )}
       </>
     );
   }
@@ -487,6 +521,7 @@ function AssetList({ save, team, side, onPlayer, onPick }: { save: Save; team: T
           <div class={`item tap ${on ? 'sel' : ''}`} onClick={() => onPick(pk)}>
             <span class="tag">PICK</span>
             <span class="grow">{pickText(save, pk)}</span>
+            <PickTag save={save} pk={pk} />
             <span class={`tag ${on ? 'good' : ''}`}>{on ? 'IN ✓' : 'ADD'}</span>
           </div>
         );
@@ -502,7 +537,7 @@ function SideList({ save, side, empty }: { save: Save; side: TradeSide; empty: s
   return (
     <div class="list">
       {side.players.map(id => save.players[id]).filter(Boolean).map(pl => <PlayerLine save={save} player={pl} sub={<span>{contractText(pl)}</span>} />)}
-      {side.picks.map(pk => <div class="item"><span class="tag">PICK</span><span class="grow">{pickText(save, pk)}</span></div>)}
+      {side.picks.map(pk => <div class="item"><span class="tag">PICK</span><span class="grow">{pickText(save, pk)}</span><PickTag save={save} pk={pk} /></div>)}
     </div>
   );
 }

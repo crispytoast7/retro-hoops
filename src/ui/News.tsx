@@ -1,11 +1,14 @@
-import { useState } from 'preact/hooks';
-import { useSave } from '../state/store';
+import { useEffect, useState } from 'preact/hooks';
+import { touch, useSave } from '../state/store';
 import { Btn, Panel, Screen } from './kit';
 import { nav } from './router';
 
 export function NewsScreen(_p: { params: Record<string, any> }) {
   const save = useSave();
   const [mine, setMine] = useState(false);
+  // what was new when the page opened stays marked while you read; the page counts as read once opened
+  const [readAt] = useState(() => save.newsRead ?? 0);
+  useEffect(() => { touch(s => { s.newsRead = s.newsSerial ?? 0; }); }, []);
   const items = save.news.filter(n => !mine || n.mine).slice(0, 80);
   const groups: { key: string; head: string; items: typeof items }[] = [];
   for (const n of items) {
@@ -28,7 +31,7 @@ export function NewsScreen(_p: { params: Record<string, any> }) {
               <div class="item" style={{ alignItems: 'flex-start' }}>
                 <span class={`tag ${n.mine ? 'gold' : ''}`}>{n.kind.toUpperCase()}</span>
                 <div class="grow">
-                  <div class={n.mine || n.list ? '' : 'dim'}>{n.text}</div>
+                  <div class={n.mine || n.list ? '' : 'dim'}>{(n.n ?? 0) > readAt && <span class="tag gold" style={{ marginRight: '4px' }}>NEW</span>}{n.text}</div>
                   {n.list && <Btn kind="small" class="goat-open" onClick={() => nav('rankings', { list: n.list })}>See the list</Btn>}
                 </div>
               </div>

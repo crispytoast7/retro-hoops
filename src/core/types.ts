@@ -205,6 +205,8 @@ export interface NewsItem {
   text: string;
   /** True if it concerns the user's team. */
   mine?: boolean;
+  /** Running number, to tell new stories from ones already read. */
+  n?: number;
   /** A story big enough for everyone's front page: a champion, a blockbuster, a record. */
   big?: boolean;
   /** A ranked list attached to the story (a reporter's all-time top ten). */
@@ -379,6 +381,9 @@ export interface Save {
   fans: number;
   captainId: number | null;
   news: NewsItem[];
+  /** The last story number written, and the last one the user has seen on the News screen. */
+  newsSerial?: number;
+  newsRead?: number;
   pendingEvent: PendingEvent | null;
   /** Event template ids already seen this season. */
   seenEvents: string[];

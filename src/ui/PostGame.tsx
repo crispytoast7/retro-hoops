@@ -104,7 +104,8 @@ export function PostGameScreen({ params }: { params: Record<string, any> }) {
           <div class="list">
             <div class="item" style={{ minHeight: 0 }}><span class="grow">{post.levelUp ? <span class="gold head">LEVEL UP! NOW LEVEL {post.levelUp}</span> : `Level ${coachLevel(save)} · ${rankName(coachLevel(save))}`}</span><span class="gold">+{Math.round(post.xp)} XP</span></div>
             {post.levelUp && <div class="item" style={{ minHeight: 0 }}><span class="grow">A new perk point is waiting on the Coach screen.</span></div>}
-            {(post.playerLevelUps ?? []).map(id => save.players[id] && <div class="item tap" style={{ minHeight: 0 }} onClick={() => nav('player', { id })}><span class="grow gold">Level up: {save.players[id].name}</span><span class="tag gold">SPEND</span></div>)}
+            {(post.playerLevelUps ?? []).filter(id => save.players[id] && (save.players[id] as { pts?: number }).pts).map(id => <div class="item tap" style={{ minHeight: 0 }} onClick={() => nav('player', { id })}><span class="grow gold">Level up: {save.players[id].name}</span><span class="tag gold">SPEND</span></div>)}
+            {(post.playerCashed ?? []).map(id => save.players[id] && <div class="item" style={{ minHeight: 0 }}><span class="grow">{save.players[id].name} leveled up at his ceiling</span><span class="gold">◉ +1</span></div>)}
             {post.trophies.map(id => { const t = TROPHIES.find(x => x.id === id)!; return <div class="item" style={{ minHeight: 0 }}><span class="grow gold">♛ Trophy: {t.name}</span><span class="gold">◉ +{t.credits}</span></div>; })}
           </div>
         </Panel>

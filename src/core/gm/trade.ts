@@ -529,21 +529,34 @@ export function shopPlayer(save: Save, playerId: number, max = 3): TradeOffer[] 
   const user = save.teams[save.userTeamId];
   const target = save.players[playerId];
   if (!user || !target || !user.roster.includes(playerId) || target.contract.years <= 0) return [];
-  const targetV = playerValue(save, target);
+  return shopSide(save, { players: [playerId], picks: [] }, playerValue(save, target), [playerId], max);
+}
+
+/** Put one of the user's draft picks on the market: the same as shopping a player, for a pick. */
+export function shopPick(save: Save, pick: DraftPick, max = 3): TradeOffer[] {
+  if (tradesOpen(save)) return [];
+  const user = save.teams[save.userTeamId];
+  if (!user || !user.picks.some(x => samePick(x, pick))) return [];
+  return shopSide(save, { players: [], picks: [pick] }, pickValue(save, pick), [], max);
+}
+
+/** The best offers from different clubs for what the user puts up, each a different kind of deal where possible. */
+function shopSide(save: Save, selling: TradeSide, targetV: number, without: number[], max: number): TradeOffer[] {
+  const user = save.teams[save.userTeamId];
   const cap = Math.max(0, targetV) * 1.5 + 3;
   const cands: { offer: TradeOffer; v: number; kind: OfferKind }[] = [];
   for (const team of save.teams) {
     if (team.id === user.id) continue;
     const best = new Map<OfferKind, { offer: TradeOffer; v: number }>();
     const pkgs: TradeSide[] = [...packages(team)];
-    if (targetV < 3) pkgs.push({ players: [], picks: [] }); // a bad contract: someone may just take it off your hands
+    if (targetV < 3 && selling.players.length) pkgs.push({ players: [], picks: [] }); // a bad contract: someone may just take it off your hands
     for (const pkg of pkgs) {
       if (rawSideValue(save, pkg) > cap) continue;
-      const offer: TradeOffer = { aId: team.id, bId: user.id, aGives: pkg, bGives: { players: [playerId], picks: [] } };
+      const offer: TradeOffer = { aId: team.id, bId: user.id, aGives: pkg, bGives: selling };
       if (validateTrade(save, offer)) continue;
       if (!evaluateTrade(save, offer, team.id).accept) continue;
       const kind = kindOf(pkg);
-      const v = valueToUser(save, pkg, [playerId]);
+      const v = valueToUser(save, pkg, without);
       const cur = best.get(kind);
       if (!cur || v > cur.v) best.set(kind, { offer, v });
     }

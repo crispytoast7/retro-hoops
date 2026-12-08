@@ -18,6 +18,8 @@ import { pendingMoment, stakesFor } from '../core/org/moments';
 import { freshRanking } from '../core/org/rankings';
 import { BigMomentHost } from './BigMoment';
 import { ClubView } from './ClubView';
+import { isUnread, unreadNews } from '../core/org/economy';
+import { PlayerWho } from './BigMoment';
 import { doPlan, skipPlan, edgeFor, ensureWeek, quietWeek, honorNow, intel, pressure, needsWeek, plansOpen, signSponsor, sponsorOf, sponsorOffers, sponsorOpen, sponsorProgress, weekState } from '../core/org/week';
 import { ovr } from '../core/ratings';
 import { teamRatings } from '../core/sim/engine';
@@ -39,7 +41,7 @@ const GROUPS: [string, string[]][] = [
 ];
 const EFFECT_LABEL: Record<Effect['k'], string> = {
   morale: 'Player morale', teamMorale: 'Team morale', fans: 'Fans', owner: 'Owner', credits: 'Credits', rep: 'Reputation',
-  injury: 'Out (weeks)', suspend: 'Suspended (weeks)', tradeDemand: 'Trade demand',
+  injury: 'Out (weeks)', suspend: 'Suspended (weeks)', tradeDemand: 'Wants a trade: will not re-sign',
 };
 
 function EventModal({ save }: { save: Save }) {
@@ -63,8 +65,8 @@ function EventModal({ save }: { save: Save }) {
     <Modal>
       <h3>THIS WEEK</h3>
       <h2>{t!.title}</h2>
+      {subject && <PlayerWho save={save} p={subject} />}
       <div>{eventText(save, t!.text)}</div>
-      {subject && <div class="dim">{subject.name} · {subject.pos} · {subject.trait}</div>}
       <div class="col">
         {t!.choices.map((c, i) => <Btn class="block" onClick={() => { holdTips(true); const o = act(s => resolveEvent(s, i)); sfx.select(); if (o) setOut(o); else holdTips(false); }}>{eventText(save, c.label)}</Btn>)}
       </div>
@@ -352,6 +354,18 @@ export function HubScreen(_p: { params: Record<string, any> }) {
         )}
         {chores.length === 0 && people.length === 0 && save.settings.assistant !== false && save.phase !== 'offseason' && <div class="dim center" style={{ fontSize: '17px' }}>Your assistant is handling the chores. <span class="tap gold" onClick={() => touch(s => { s.settings.assistant = false; })}>Turn off</span></div>}
 
+        <Panel title="YOUR HEADLINES">
+          <div class="list">
+            {/* only what involves this club, and the stories big enough to matter to everyone */}
+            {save.news.filter(n => n.mine || n.list || n.big).slice(0, 3).map(n => (
+              <div class="item tap" style={{ minHeight: 0 }} onClick={() => nav('news')}>
+                <span class={`grow ${n.mine ? '' : 'dim'}`}>{n.text}</span>{isUnread(save, n) && <span class="tag gold">NEW</span>}
+              </div>
+            ))}
+          </div>
+          <Btn kind="small" onClick={() => nav('news')}>All news{unreadNews(save) ? ` (${unreadNews(save)} new)` : ''}</Btn>
+        </Panel>
+
         {GROUPS.map(([title, names]) => (
           <div class="col" style={{ gap: '5px' }}>
             <h3>{title}</h3>
@@ -369,7 +383,7 @@ export function HubScreen(_p: { params: Record<string, any> }) {
               );
               return (
                 <Btn class="tile" onClick={() => nav(first ?? name)}>
-                  <span class="ico">{ico}</span><span>{label}{name === 'trades' && save.tradeOffer ? <span class="badge">1</span> : null}{name === 'club' && perkPoints(save) > 0 ? <span class="badge">{perkPoints(save)}</span> : null}</span>
+                  <span class="ico">{ico}</span><span>{label}{name === 'trades' && save.tradeOffer ? <span class="badge">1</span> : null}{name === 'club' && perkPoints(save) > 0 ? <span class="badge">{perkPoints(save)}</span> : null}{name === 'league' && unreadNews(save) > 0 ? <span class="badge">{Math.min(9, unreadNews(save))}</span> : null}</span>
                 </Btn>
               );
             })}
@@ -390,13 +404,6 @@ export function HubScreen(_p: { params: Record<string, any> }) {
           </div>
         </Panel>
 
-        <Panel title="YOUR HEADLINES">
-          <div class="list">
-            {/* only what involves this club, and the stories big enough to matter to everyone */}
-            {save.news.filter(n => n.mine || n.list || n.big).slice(0, 4).map(n => <div class="item" style={{ minHeight: 0 }}><span class={n.mine ? '' : 'dim'}>{n.text}</span></div>)}
-          </div>
-          <Btn kind="small" onClick={() => nav('news')}>All news</Btn>
-        </Panel>
         <Btn kind="small" onClick={() => reset('title')}>Title screen</Btn>
       </div>
       {explain && (

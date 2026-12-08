@@ -6,7 +6,27 @@ import { ovr } from '../core/ratings';
 import type { Save } from '../core/types';
 import { act, touch } from '../state/store';
 import { Btn, Sprite, Stars } from './kit';
-import { TradeCard } from './TradeCard';
+import { RoleTag, TradeCard } from './TradeCard';
+import { contractText } from './OffseasonParts';
+import type { Player } from '../core/types';
+
+/** Who a moment is about, so nobody has to guess: his picture, position, stars, role, scoring and contract.
+ *  Tap the name for his page (the moment waits). */
+export function PlayerWho({ save, p }: { save: Save; p: Player }) {
+  const t = p.teamId !== null ? save.teams[p.teamId] : null;
+  const mine = p.teamId === save.userTeamId;
+  const ppg = p.season.gp ? Math.round((p.season.pts / p.season.gp) * 10) / 10 : null;
+  return (
+    <div class="row moment-who">
+      <Sprite player={p} team={t} scale={3} />
+      <div class="grow">
+        <div class="tap" style={{ textDecoration: 'underline dotted' }} onClick={() => nav('player', { id: p.id })}>{p.name}</div>
+        <div class="row dim" style={{ gap: '6px', flexWrap: 'wrap' }}><span class="tag pos">{p.pos}</span><Stars v={ovr(p)} /><span>Age {p.age}</span>{mine && <RoleTag save={save} p={p} />}</div>
+        <div class="dim" style={{ fontSize: '16px' }}>{mine ? 'Yours' : t ? `${t.city} ${t.name}` : 'Free agent'}{ppg !== null ? ` · ${ppg} ppg` : ''} · {contractText(p)}</div>
+      </div>
+    </div>
+  );
+}
 import { nav } from './router';
 import { holdTips } from './Tips';
 
@@ -33,12 +53,7 @@ export function BigMomentHost({ save }: { save: Save }) {
       <div class="moment" style={{ '--c1': me.colors.primary, '--c2': me.colors.secondary } as any}>
         <div class="moment-band"><span>★ BIG MOMENT ★</span><span>{m!.tag}</span></div>
         <h2 class="moment-title">{m!.title}</h2>
-        {p && (
-          <div class="row moment-who">
-            <Sprite player={p} team={p.teamId !== null ? save.teams[p.teamId] : null} scale={3} />
-            <div class="grow"><div>{p.name}</div><div class="row dim"><span class="tag pos">{p.pos}</span><Stars v={ovr(p)} /><span>Age {p.age}</span></div></div>
-          </div>
-        )}
+        {p && <PlayerWho save={save} p={p} />}
         <div class="moment-text">{m!.text}</div>
         <div class="col" style={{ gap: '6px' }}>
           {m!.kind === 'deadline' && m!.data?.offers?.map((o, i) => (

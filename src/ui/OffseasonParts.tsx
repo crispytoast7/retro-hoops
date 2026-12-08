@@ -4,7 +4,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { DEAD_CAP_RATE, HARD_LIMIT, ROSTER_MIN, SALARY_CAP } from '../core/constants';
 import { scoutProspect, scoutedRating, prospectCeiling } from '../core/org/economy';
-import { inRange, mockDraft, projectedPicks } from '../core/org/mockdraft';
+import { inRange, mockDraft, pickOutlook, projectedPicks } from '../core/org/mockdraft';
 import { statusOf } from '../core/org/finance';
 import type { CapStatus, SigningVia } from '../core/org/finance';
 import { releaseDeadCap, releasePlayer } from '../core/org/roster';
@@ -31,7 +31,12 @@ export function Stop(p: { children: ComponentChildren }) {
 
 /** "Y3 R1 (HCG)": year, round and the original team's abbreviation. */
 export const pickText = (save: Save, pk: DraftPick): string =>
-  `Y${pk.year} R${pk.round} (${save.teams[pk.origTeamId]?.abbr ?? '?'})`;
+  `${pk.round === 1 ? '1st' : '2nd'} round, Season ${pk.year} (${save.teams[pk.origTeamId]?.abbr ?? '?'})`;
+/** How a pick looks: a projected slot this season, early / mid / late after that. */
+export function PickTag({ save, pk }: { save: Save; pk: DraftPick }) {
+  const o = pickOutlook(save, pk);
+  return <span class={`tag ${o.word === 'EARLY' ? 'gold' : ''}`} title="Where it looks like landing">{o.slot ? `PROJ #${o.slot}` : o.word}</span>;
+}
 
 export const yrs = (n: number): string => `${n} yr${n === 1 ? '' : 's'}`;
 export const dealText = (salary: number, years: number): string => `${money(salary)} x ${yrs(years)}`;

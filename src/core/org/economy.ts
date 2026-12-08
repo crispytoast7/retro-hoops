@@ -7,8 +7,13 @@ import { FACILITY_KEYS } from '../types';
 import { NEWS } from '../../data/news';
 import { note, perk } from './progress';
 
+/** A story the user has not seen yet. */
+export const isUnread = (save: Save, n: Save['news'][number]): boolean => (n.n ?? 0) > (save.newsRead ?? 0);
+/** New stories about the user's club, or big enough for everyone, since he last opened the News. */
+export const unreadNews = (save: Save): number => save.news.filter(n => isUnread(save, n) && (n.mine || n.big)).length;
 export function pushNews(save: Save, kind: Save['news'][number]['kind'], text: string, mine = false, big = false): void {
-  save.news.unshift({ year: save.year, week: save.week, kind, text, mine, ...(big ? { big } : {}) });
+  save.newsSerial = (save.newsSerial ?? 0) + 1;
+  save.news.unshift({ year: save.year, week: save.week, kind, text, mine, n: save.newsSerial, ...(big ? { big } : {}) });
   if (save.news.length > 200) save.news.length = 200;
 }
 export function headline(rng: Rng, key: string, tokens: Record<string, string | number>): string {

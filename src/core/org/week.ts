@@ -287,20 +287,20 @@ export function doPlan(save: Save, id: string, rng: Rng): string | null {
   } else switch (plan.id) {
     case 'scrimmage': {
       const up = bench.filter(b => grantXp(save, b, 25) > 0);
-      result = `The bench went at it hard.${up.length ? ` ${up.map(last).join(', ')} levelled up.` : ''}`;
+      result = `The bench went at it hard.${up.length ? ` ${up.map(last).join(', ')} leveled up.` : ''}`;
       break;
     }
     case 'mentor': {
       if (!p) return null;
       p.potential = clamp(p.potential + 1, 0, 99);
       const up = grantXp(save, p, 40) > 0;
-      result = `${last(p)} soaked it all up. His ceiling is higher${up ? ', and he levelled up' : ''}.`;
+      result = `${last(p)} soaked it all up. His ceiling is higher${up ? ', and he leveled up' : ''}.`;
       break;
     }
     case 'twoaday': {
       const up = starters.filter(s => grantXp(save, s, 30) > 0);
       moraleAll(save, -4);
-      result = `Hard yards.${up.length ? ` ${up.map(last).join(', ')} levelled up.` : ''}`;
+      result = `Hard yards.${up.length ? ` ${up.map(last).join(', ')} leveled up.` : ''}`;
       if (starters.length && rng.chance(0.16)) {
         const v = rng.pick(starters);
         v.injury = { weeks: 1, desc: 'minor knock' };
@@ -344,7 +344,7 @@ export function doPlan(save: Save, id: string, rng: Rng): string | null {
       if (save.credits < 2) return null;
       save.credits -= 2;
       const up = me.roster.map(x => save.players[x]).filter(x => grantXp(save, x, 15) > 0);
-      result = `New shoes, new mood.${up.length ? ` ${up.map(last).join(', ')} levelled up.` : ''}`;
+      result = `New shoes, new mood.${up.length ? ` ${up.map(last).join(', ')} leveled up.` : ''}`;
       break;
     }
     case 'rehab': {

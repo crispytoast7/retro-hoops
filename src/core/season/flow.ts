@@ -106,8 +106,10 @@ export function applyGame(save: Save, g: ScheduledGame, result: GameResult, rng:
 export interface PostGame {
   gameId: number; won: boolean; credits: CreditLine[]; total: number; topPerformer: number; playoff: boolean;
   xp: number; levelUp: number | null; trophies: string[];
-  /** Players of yours who levelled up in this game. */
+  /** Players of yours who leveled up in this game and have a point to spend. */
   playerLevelUps: number[];
+  /** Players of yours who leveled up at their ceiling: paid as a credit instead. */
+  playerCashed?: number[];
   /** The challenge picked before the game, if any. */
   objective: ObjectiveResult | null;
   /** Players of yours whose form changed. */
@@ -193,7 +195,8 @@ export function finishUserGame(save: Save, g: ScheduledGame, result: GameResult,
   if (!g.playoff && me.record.streak === 4) pushNews(save, 'owner', headline(rng, 'ownerHappy', { owner: save.owner.name, team: me.name }), true);
   const gp = gameProgress(save, result, highlights, !!g.playoff, simmed ? scale * SIM_PAY : scale);
   const done = objective ? settleObjective(save, objective, result, highlights) : null;
-  const playerLevelUps = gameXp(save, lines, g.playoff ? 1 : Math.max(scale, 0.35));
+  const ups = gameXp(save, lines, g.playoff ? 1 : Math.max(scale, 0.35));
+  const playerLevelUps = ups.filter(id => id >= 0), playerCashed = ups.filter(id => id < 0).map(id => -id - 1);
   const form = updateForm(save, lines, rng);
   const sponsor = sponsorOf(save);
   const bonus = settleSponsor(save, { won, rival });
@@ -202,7 +205,7 @@ export function finishUserGame(save: Save, g: ScheduledGame, result: GameResult,
     notes.push({ text: `Sponsor target met: ${sponsor.text}.`, good: true });
     pushNews(save, 'team', `${sponsor.name} pay the ${me.name} a ${bonus}-credit bonus.`, true);
   }
-  return { gameId: g.id, won, credits, total, topPerformer: result.topPerformer, playoff: !!g.playoff, ...gp, playerLevelUps, objective: done, form, notes };
+  return { gameId: g.id, won, credits, total, topPerformer: result.topPerformer, playoff: !!g.playoff, ...gp, playerLevelUps, playerCashed, objective: done, form, notes };
 }
 
 function simGame(save: Save, g: ScheduledGame, rng: Rng): PostGame | null {

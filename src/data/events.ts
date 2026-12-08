@@ -66,17 +66,17 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'trade_demand', title: 'Trade Request', subject: 'unhappy',
-    text: '{player} walks in with an agent and a folded piece of paper. You can guess what it says.',
+    text: '{player} is unhappy and asks to be traded. His agent came with him.',
     choices: [
       {
         label: 'Talk him into staying', result: 'It takes an hour and a sandwich, but he stays.',
         effects: [mo(6), cr(-2)],
         byTrait: {
           Loyal: { result: 'He admits he was just venting and hugs you awkwardly.', effects: [mo(12), cr(-1)] },
-          Mercenary: { result: 'He nods politely and starts calling other teams anyway.', effects: [mo(-4), trd] },
+          Mercenary: { result: 'He nods, then asks out anyway. He will not re-sign with you: trade him before he walks.', effects: [mo(-4), trd] },
         },
       },
-      { label: 'Tell him you will shop him', result: 'He asks out. The room feels it.', effects: [mo(2), tm(-5), trd] },
+      { label: 'Agree to trade him', result: 'He is on the market now and will not re-sign with you. Find him a deal on the Trades screen.', effects: [mo(2), tm(-5), trd] },
       {
         label: 'Refuse flat out', result: 'He stays but he is not happy about it.',
         effects: [mo(-10), ow(3), tm(-2)],
@@ -86,7 +86,7 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'contract_grumbling', title: 'Contract Grumbling', subject: 'star',
-    text: '{player} tells a podcast he is "underpaid by any reasonable measure". {owner} has seen the clip.',
+    text: '{player} says on a podcast that he is underpaid. {owner}, who pays him, has heard it.',
     choices: [
       {
         label: 'Promise to revisit it in summer', result: 'Everyone gets a little of what they want.',
@@ -539,19 +539,19 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'loyal_extension', title: 'Loyalty Talk', subject: 'veteran', traits: ['Loyal'],
-    text: '{player} says he would take less money to stay with {team} forever. He mentions it three times.',
+    text: '{player} tells reporters he would play for {team} for less, for the rest of his career.',
     choices: [
-      { label: 'Accept the discount', result: 'The owner is delighted. A veteran feels respected.', effects: [ow(5), mo(7), cr(2)] },
-      { label: 'Pay him fairly anyway', result: 'He is touched. The owner is baffled.', effects: [mo(10), ow(-3)] },
-      { label: 'Stay noncommittal', result: 'A polite non-answer, as usual.', effects: [mo(-3), ow(1)] },
+      { label: 'Thank him publicly', result: 'The owner loves it, and he feels respected.', effects: [ow(5), mo(7), cr(2)] },
+      { label: 'Say he has earned every dollar', result: 'He is touched. The owner is baffled.', effects: [mo(10), ow(-3)] },
+      { label: 'Change the subject', result: 'A polite non-answer, as usual.', effects: [mo(-3), ow(1)] },
     ],
   },
   {
     id: 'mercenary_offer', title: 'Tempting Offer', subject: 'any', traits: ['Mercenary'],
     text: '{player} has been quietly shopping around. A rival offered him a signing bonus the size of a small car.',
     choices: [
-      { label: 'Match the offer', result: 'He stays, and the owner groans.', effects: [mo(9), ow(-5), cr(-3)] },
-      { label: 'Call his bluff', result: 'He might stay, he might not.', effects: [mo(-6), ow(2), trd] },
+      { label: 'Pay him a bonus to stay', result: 'He stays, and the owner groans.', effects: [mo(9), ow(-5), cr(-3)] },
+      { label: 'Call his bluff', result: 'He asks out. He will not re-sign with you: trade him before he walks.', effects: [mo(-6), ow(2), trd] },
       { label: 'Appeal to the team', result: 'He shrugs. It is a business.', effects: [mo(-2), tm(2)] },
     ],
   },
