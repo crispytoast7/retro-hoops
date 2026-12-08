@@ -1,4 +1,5 @@
 import { effLevel } from '../core/org/economy';
+import { projectedPicks } from '../core/org/mockdraft';
 import type { Save } from '../core/types';
 import { useSave } from '../state/store';
 import { Btn, Panel, Screen } from './kit';
@@ -41,16 +42,19 @@ export function ScoutingScreen(_p: { params: Record<string, any> }) {
   const ids = inDraft && off ? off.prospects : save.draftClass;
   const level = effLevel(me.facilities.scouting);
   const known = ids.filter(id => save.players[id]?.scouted !== false).length;
+  const picks = projectedPicks(save);
 
   return (
     <Screen title="Scouting" right={<div class="head gold" title="Credits">◉ {save.credits}</div>}>
       <Panel team title="SCOUTING DEPARTMENT">
         <div class="row between"><span>Reports left this season</span><span class="head gold">{save.scoutPoints}</span></div>
-        <div class="dim" style={{ fontSize: '18px', marginTop: '4px' }}>
-          A report reveals a prospect's true ratings and his ceiling. {save.scoutPoints > 0 ? 'When your reports run out, ' : 'You are out of reports: '}each further report costs 1 credit.
-          Unscouted ratings are shown as ranges; a level {level} scouting office keeps them {level >= 4 ? 'tight' : level >= 2 ? 'fairly close' : 'wide'}.
+        {picks.length > 0 && <div class="row between"><span>Projected pick{picks.length > 1 ? "s" : ""}</span><span class="head gold">{picks.map(pk => `#${pk.overall}`).join(' · ')}</span></div>}
+        <div class="dim" style={{ fontSize: '17px', marginTop: '4px' }}>
+          {picks.length > 0 ? 'Reports keep until the draft. Gold numbers should still be there when you pick.' : 'A report shows a prospect\'s true ratings and ceiling.'}
+          {picks.some(pk => pk.lottery) ? ' The lottery could lift you into the top three.' : ''}
+          {save.scoutPoints > 0 ? '' : ' Out of reports: each one costs 1 credit.'}
         </div>
-        {ids.length > 0 && <div class="dim" style={{ fontSize: '18px', marginTop: '4px' }}>Scouted {known} of {ids.length} prospects.</div>}
+        {ids.length > 0 && <div class="dim" style={{ fontSize: '17px', marginTop: '2px' }}>Scouted {known} of {ids.length}. A level {level} office reads the rest {level >= 4 ? 'closely' : level >= 2 ? 'fairly well' : 'roughly'}.</div>}
       </Panel>
 
       <Panel title="YOUR PICKS">

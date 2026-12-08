@@ -6,6 +6,8 @@ import type { Player, RatingKey, Save } from '../types';
 import { FACILITY_KEYS, RATING_KEYS } from '../types';
 import { FACILITY_INFO, repairCost, repairFacility, scoutProspect } from './economy';
 import { isUnlocked } from './progress';
+import { inRange, mockDraft, projectedPicks, scoutingTime } from './mockdraft';
+import { cal } from '../season/calendar';
 import { POINT_GAIN, atCeiling, pointsOf, readyToLevel, spendPoint } from './xp';
 
 /** The rating that helps him most right now: weighted by his position, cheaper where he is weaker. */
@@ -37,6 +39,17 @@ const facilitiesToFix = (save: Save) => FACILITY_KEYS.filter(k => repairCost(sav
 const hurtStarters = (save: Save) => save.teams[save.userTeamId].lineup.filter(id => save.players[id]?.injury).length;
 const unscouted = (save: Save) => save.draftClass.map(id => save.players[id]).filter(p => p && p.scouted === false);
 
+/** Unscouted prospects worth a report now: none before the trade deadline (nobody knows where you will pick yet),
+ *  then the ones expected to go near your picks, closest first. */
+export function scoutTargets(save: Save): Player[] {
+  if (!scoutingTime(save, cal(save).deadlineWeek)) return [];
+  const picks = projectedPicks(save);
+  if (!picks.length) return [];
+  const rank = mockDraft(save, save.draftClass);
+  const near = (p: Player) => Math.min(...picks.map(pk => Math.abs((rank.get(p.id) ?? 99) - pk.overall)));
+  return unscouted(save).filter(p => inRange(rank.get(p.id) ?? 99, picks)).sort((a, b) => near(a) - near(b));
+}
+
 /** The jobs waiting right now, each one tap. */
 export function choresList(save: Save): Chore[] {
   if (save.phase === 'offseason') return [];
@@ -50,7 +63,9 @@ export function choresList(save: Save): Chore[] {
   if (lv.length) out.push({ id: 'level', text: lv.length === 1 ? `Spend ${lv[0].name}'s level-up` : `Spend level-ups for ${lv.length} players`, cost: 0 });
   const hurt = hurtStarters(save);
   if (hurt) out.push({ id: 'lineup', text: `Replace ${hurt} injured starter${hurt === 1 ? '' : 's'}`, cost: 0 });
-  if (save.scoutPoints > 0 && isUnlocked(save, 'scouting') && unscouted(save).length) out.push({ id: 'scout', text: `Use ${Math.min(save.scoutPoints, unscouted(save).length)} scouting report${save.scoutPoints === 1 ? '' : 's'}`, cost: 0 });
+  // scouting waits until it is clear where you will pick, and then only the prospects in your range
+  const worth = scoutTargets(save);
+  if (save.scoutPoints > 0 && isUnlocked(save, 'scouting') && worth.length) out.push({ id: 'scout', text: `Scout ${Math.min(save.scoutPoints, worth.length)} prospect${Math.min(save.scoutPoints, worth.length) === 1 ? '' : 's'} in your draft range`, cost: 0 });
   return out;
 }
 
@@ -75,11 +90,8 @@ export function doChores(save: Save, only?: Chore['id']): string[] {
     out.push('Healthy starting five set');
   }
   if (want('scout') && isUnlocked(save, 'scouting')) {
-    // the prospects who look best on paper first
-    const est = (p: Player) => ovr(p) + (p.potential - ovr(p)) * 0.5;
-    const pool = unscouted(save).sort((a, b) => est(b) - est(a));
     let n = 0;
-    for (const p of pool) { if (save.scoutPoints <= 0) break; if (!scoutProspect(save, p.id)) n++; }
+    for (const p of scoutTargets(save)) { if (save.scoutPoints <= 0) break; if (!scoutProspect(save, p.id)) n++; }
     if (n) out.push(`${n} prospect${n === 1 ? '' : 's'} scouted`);
   }
   return out;

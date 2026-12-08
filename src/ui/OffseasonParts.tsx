@@ -4,6 +4,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { DEAD_CAP_RATE, HARD_LIMIT, ROSTER_MIN, SALARY_CAP } from '../core/constants';
 import { scoutProspect, scoutedRating, prospectCeiling } from '../core/org/economy';
+import { inRange, mockDraft, projectedPicks } from '../core/org/mockdraft';
 import { statusOf } from '../core/org/finance';
 import type { CapStatus, SigningVia } from '../core/org/finance';
 import { releaseDeadCap, releasePlayer } from '../core/org/roster';
@@ -94,7 +95,7 @@ export function scout(id: number): void {
   if (err) toast(err); else toast('Scouting report is in.', true);
 }
 
-export function ProspectRow(p: { save: Save; player: Player; onClick?: () => void; sel?: boolean; right?: ComponentChildren; noScout?: boolean }) {
+export function ProspectRow(p: { save: Save; player: Player; onClick?: () => void; sel?: boolean; right?: ComponentChildren; noScout?: boolean; mock?: { rank: number; near: boolean } }) {
   const pl = p.player;
   const v = prospectView(p.save, pl);
   return (
@@ -103,6 +104,7 @@ export function ProspectRow(p: { save: Save; player: Player; onClick?: () => voi
         <div class="row">
           <span class="tag pos">{pl.pos}</span>
           <div class="grow nowrap"><NameLink id={pl.id} name={pl.name} /></div>
+          {p.mock && <span class={`tag ${p.mock.near ? 'gold' : ''}`} title="Where he is expected to go">#{p.mock.rank}</span>}
           {p.right}
           {v.known
             ? <span class="tag good">SCOUTED</span>
@@ -128,22 +130,26 @@ export function ProspectRow(p: { save: Save; player: Player; onClick?: () => voi
 /** Filterable, sortable prospect list. `onPick` makes rows tappable. */
 export function ProspectBoard(p: { save: Save; ids: readonly number[]; onPick?: (id: number) => void; noScout?: boolean }) {
   const [pos, setPos] = useState<PosF>('ALL');
-  const [sort, setSort] = useState<'Overall' | 'Age'>('Overall');
+  const picks = projectedPicks(p.save);
+  // with picks to go by, the list opens on the prospects who should still be there when you pick
+  const [sort, setSort] = useState<'Range' | 'Overall' | 'Age'>(picks.length ? 'Range' : 'Overall');
+  const rank = mockDraft(p.save, p.ids);
+  const near = (id: number) => Math.min(99, ...picks.map(pk => Math.abs((rank.get(id) ?? 99) - pk.overall)));
   const rows = p.ids
     .map(id => p.save.players[id])
     .filter((pl): pl is Player => !!pl && (pos === 'ALL' || pl.pos === pos))
-    .map(pl => ({ pl, est: prospectView(p.save, pl).est }));
-  rows.sort((a, b) => (sort === 'Overall' ? b.est - a.est || a.pl.age - b.pl.age : a.pl.age - b.pl.age || b.est - a.est));
+    .map(pl => ({ pl, est: prospectView(p.save, pl).est, rank: rank.get(pl.id) ?? 99, near: inRange(rank.get(pl.id) ?? 99, picks) }));
+  rows.sort((a, b) => (sort === 'Range' ? Number(b.near) - Number(a.near) || near(a.pl.id) - near(b.pl.id) || a.rank - b.rank : sort === 'Overall' ? b.est - a.est || a.pl.age - b.pl.age : a.pl.age - b.pl.age || b.est - a.est));
   return (
     <>
       <PosFilter value={pos} onChange={setPos} />
       <div class="row ox-chips">
         <span class="head dim">SORT</span>
-        <div class="grow"><Tabs tabs={['Overall', 'Age'] as const} value={sort} onChange={setSort} labels={{ Overall: 'Est. overall', Age: 'Youngest' }} /></div>
+        <div class="grow"><Tabs tabs={(picks.length ? ['Range', 'Overall', 'Age'] : ['Overall', 'Age']) as ('Range' | 'Overall' | 'Age')[]} value={sort} onChange={setSort} labels={{ Range: 'Your range', Overall: 'Est. overall', Age: 'Youngest' }} /></div>
       </div>
       <div class="panel list ox-list">
         {rows.length
-          ? rows.map(r => <ProspectRow key={r.pl.id} save={p.save} player={r.pl} noScout={p.noScout} onClick={p.onPick ? () => p.onPick!(r.pl.id) : undefined} />)
+          ? rows.map(r => <ProspectRow key={r.pl.id} save={p.save} player={r.pl} noScout={p.noScout} mock={{ rank: r.rank, near: r.near }} onClick={p.onPick ? () => p.onPick!(r.pl.id) : undefined} />)
           : <div class="item dim">No prospects{pos !== 'ALL' ? ` at ${pos}` : ''}.</div>}
       </div>
     </>
