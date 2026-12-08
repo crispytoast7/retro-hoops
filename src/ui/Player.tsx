@@ -1,3 +1,5 @@
+import { useState } from 'preact/hooks';
+import { groupAwards } from '../core/awards';
 import { BADGES, announceBadges, badgeOf, badgeProgress } from '../core/badges';
 import { ROSTER_MIN } from '../core/constants';
 import { sizeOf } from '../core/body';
@@ -146,7 +148,7 @@ export function PlayerScreen({ params }: { params: Record<string, any> }) {
           <div class="item" style={{ gap: '8px' }}><span class="grow">Contract</span><span class="right">{p.teamId !== null ? `${money(p.contract.salary)} · ${p.contract.years} yr${p.contract.years === 1 ? '' : 's'} left` : prospect ? 'Rookie deal when drafted' : `Asks about ${money(marketSalary(p))}`}</span></div>
           {p.origin && <div class="item"><span class="grow">From</span><span>{p.origin}</span></div>}
           {p.draft && <div class="item"><span class="grow">Drafted</span><span>Season {p.draft.year}, round {p.draft.round}, pick {p.draft.pick} ({save.teams[p.draft.teamId].abbr})</span></div>}
-          {p.awards.length > 0 && <div class="item"><span class="grow">Awards</span><span class="gold right">{p.awards.join(', ')}</span></div>}
+          {p.awards.length > 0 && <AwardCase awards={p.awards} />}
         </div>
       </Panel>
 
@@ -188,5 +190,22 @@ function StatRowCells({ s }: { s: StatLine }) {
       <td>Career</td><td>{s.gp}</td><td>{avg(s.min, s.gp)}</td><td>{avg(s.pts, s.gp)}</td><td>{avg(s.orb + s.drb, s.gp)}</td><td>{avg(s.ast, s.gp)}</td>
       <td>{avg(s.stl, s.gp)}</td><td>{avg(s.blk, s.gp)}</td><td>{pct(s.fgm, s.fga)}</td><td>{pct(s.tpm, s.tpa)}</td><td>{pct(s.ftm, s.fta)}</td>
     </>
+  );
+}
+
+/** Awards as a few trophies with counts; tap for the seasons. */
+function AwardCase({ awards }: { awards: string[] }) {
+  const [open, setOpen] = useState(false);
+  const groups = groupAwards(awards), SHOW = 4;
+  const shown = open ? groups : groups.slice(0, SHOW);
+  return (
+    <div class="item tap" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '4px' }} onClick={() => setOpen(!open)}>
+      <div class="row between"><span>Awards</span><span class="dim" style={{ fontSize: '17px' }}>{awards.length} in all {open ? '−' : '+'}</span></div>
+      <div class="row" style={{ flexWrap: 'wrap', gap: '4px' }}>
+        {shown.map(g => <span class="tag gold">{g.name}{g.count > 1 ? ` ×${g.count}` : ''}</span>)}
+        {!open && groups.length > SHOW && <span class="tag">+{groups.length - SHOW} more</span>}
+      </div>
+      {open && <div class="dim" style={{ fontSize: '17px' }}>{groups.map(g => `${g.name}: season${g.years.length === 1 ? '' : 's'} ${g.years.join(', ')}`).join(' · ')}</div>}
+    </div>
   );
 }

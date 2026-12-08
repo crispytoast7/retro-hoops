@@ -1,3 +1,4 @@
+import { awardsLine } from '../core/awards';
 import { useState } from 'preact/hooks';
 import type { Save, StatLine } from '../core/types';
 import { useSave } from '../state/store';
@@ -127,7 +128,7 @@ export function HistoryScreen(p: { params: Record<string, any> }) {
             <div class="row"><span class="tag pos">{h.pos}</span><b class="grow nowrap">{h.name}</b><span class="dim">Retired S{h.yearRetired}</span></div>
             <div class="dim">{save.teams[h.teamId]?.abbr} · {h.seasons} seasons</div>
             <div>{h.career.pts} PTS · {h.career.orb + h.career.drb} REB · {tot(h.career, 'ast')} AST</div>
-            {h.awards.length > 0 && <div class="gold" style={{ fontSize: '18px' }}>{h.awards.join(', ')}</div>}
+            {h.awards.length > 0 && <div class="gold" style={{ fontSize: '18px' }}>{awardsLine(h.awards, 4)}</div>}
           </Panel>
         )))}
 

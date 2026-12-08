@@ -68,3 +68,15 @@ describe('legacy', () => {
     expect(hall[0].w).toBe(60);
   });
 });
+
+import { awardsLine, groupAwards } from '../src/core/awards';
+describe('awards', () => {
+  test('grouped by name with counts, biggest first', () => {
+    const a = ['All-Star (Y1)', 'MVP (Y2)', 'All-Star (Y2)', 'MVP (Y3)', 'Dunk Champion (Y3)', 'All-Star (Y3)'];
+    const g = groupAwards(a);
+    expect(g[0]).toEqual({ name: 'MVP', count: 2, years: [2, 3] });
+    expect(g.map(x => x.name)).toEqual(['MVP', 'All-Star', 'Dunk Champion']);
+    expect(awardsLine(a)).toBe('MVP ×2 · All-Star ×3 · Dunk Champion');
+    expect(awardsLine(a, 2)).toBe('MVP ×2 · All-Star ×3 · +1 more');
+  });
+});
