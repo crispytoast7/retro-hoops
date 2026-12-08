@@ -218,7 +218,7 @@ export function HubScreen(_p: { params: Record<string, any> }) {
       <div class="topbar">
         <span class="swatch" style={{ background: me.colors.primary, boxShadow: `4px 0 0 ${me.colors.secondary}`, marginRight: '4px' }} />
         <div class="grow">
-          <h1 class="nowrap">{fullName(me)}</h1>
+          <h1 class="nowrap" style={{ fontSize: fullName(me).length > 15 ? (fullName(me).length > 19 ? "13px" : "15px") : undefined }}>{fullName(me)}</h1>
           <div class="dim" style={{ fontSize: '17px' }}>{recordStr(me)} · Season {save.year}{save.phase === 'regular' ? ` · Week ${save.week}/${REG_WEEKS}` : save.phase === 'playoffs' ? ' · Playoffs' : ' · Offseason'}</div>
         </div>
         <div class="head gold" title="Credits">◉ {save.credits}</div>
