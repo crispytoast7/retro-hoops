@@ -3,7 +3,7 @@ import { newLeague } from '../src/core/gen/league';
 import { chooseTeam } from '../src/core/offseason/offseason';
 import {
   adaptChallenge, challenge,
-  COURTS, MAX_LEVEL, PERKS, TROPHIES, buyPerk, checkTrophies, coachLevel, courtStyle, gamesToUnlock, isUnlocked,
+  COURTS, KITS, MAX_LEVEL, PERKS, courtFor, kitChoice, myKit, TROPHIES, buyPerk, checkTrophies, coachLevel, courtStyle, gamesToUnlock, isUnlocked,
   levelOf, markTip, nextTip, perk, perkPoints, prog, resignDiscount, tutorialNeeded, xpFor,
 } from '../src/core/org/progress';
 import { Rng } from '../src/core/rng';
@@ -88,6 +88,34 @@ describe('coach progression', () => {
     expect(courtStyle(save).id).toBe('gold');
     expect(COURTS[0].ok(save)).toBe(true);
     expect(coachLevel(save)).toBe(1);
+  });
+
+  test('every club has its floor with its name on it, and the user can take the name off', () => {
+    const { save } = mk();
+    expect(new Set(COURTS.map(c => c.id)).size).toBe(COURTS.length);
+    const mine = courtFor(save, save.userTeamId);
+    expect(mine.design.wordmark?.abbr).toBe(save.teams[save.userTeamId].abbr);
+    prog(save).floorName = false;
+    expect(courtFor(save, save.userTeamId).design.wordmark).toBeUndefined();
+    const other = (save.userTeamId + 1) % save.teams.length;
+    expect(courtFor(save, other).design.wordmark?.name).toBe(save.teams[other].name);
+    // a locked design is not used even when chosen
+    prog(save).court = 'neon';
+    expect(courtFor(save, save.userTeamId).design.floor).toBeUndefined();
+  });
+
+  test('kits: home, road and a rival kit, and locked kits are not worn', () => {
+    const { save } = mk();
+    const team = save.teams[save.userTeamId].colors;
+    expect(new Set(KITS.map(k => k.id)).size).toBe(KITS.length);
+    expect(kitChoice(save)).toEqual({ home: 'home', away: 'home', rival: null });
+    expect(myKit(save, false, true)).toEqual(team);
+    prog(save).kits = { home: 'home', away: 'white', rival: 'city' };
+    expect(myKit(save, false, false).primary).toBe('#f4f4f4');
+    expect(myKit(save, true, true)).toEqual(team); // city is still locked: the home kit it is
+    prog(save).counters.rivalWins = 3;
+    expect(myKit(save, true, true).primary).toBe('#1d1a24');
+    expect(myKit(save, true, false)).toEqual(team);
   });
 
   test('difficulty adapts to how often you score in your key moments', () => {

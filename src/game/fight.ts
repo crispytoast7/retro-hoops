@@ -3,10 +3,10 @@
 import type { Player } from '../core/types';
 import { drawText } from './font';
 import { TOP, VIEW_H, W, drawCrowd, drawHoop, drawPlayer, makeCourt, raftersSpan } from './render';
-import type { Rafters } from './render';
+import type { CourtDesign, Rafters } from './render';
 
 export interface FightSetup {
-  court: { paint: string; accent: string; banners: number; wood?: { wood: string; wood2: string; grain: string }; rafters?: Rafters };
+  court: { paint: string; accent: string; banners: number; wood?: { wood: string; wood2: string; grain: string }; rafters?: Rafters; design?: CourtDesign };
   crowd: { a: string; b: string };
   /** Yours: the one in it first, then the teammate hauling him back, then the rest. */
   mine: Player[];
@@ -34,7 +34,7 @@ export class FightScene {
     this.scene = document.createElement('canvas'); this.scene.width = W; this.scene.height = VIEW_H;
     this.sg = this.scene.getContext('2d')!; this.sg.imageSmoothingEnabled = false;
     const c = s.court;
-    this.court = makeCourt(c.paint, c.accent, c.banners, c.wood, c.rafters);
+    this.court = makeCourt(c.paint, c.accent, c.banners, c.wood, c.rafters, c.design);
     this.raf = requestAnimationFrame(this.frame);
   }
   destroy(): void { cancelAnimationFrame(this.raf); }

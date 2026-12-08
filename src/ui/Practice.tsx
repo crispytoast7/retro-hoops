@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { VIEW_H } from '../game/render';
 import { Arcade, ArcadeResult, Guide, Phase, Scenario } from '../game/arcade';
-import { courtStyle, markTip, prog, tutorialNeeded } from '../core/org/progress';
+import { courtFor, myKit, markTip, prog, tutorialNeeded } from '../core/org/progress';
 import { sfx } from '../audio/sfx';
 import { DESKTOP, setTutorialDone } from '../state/device';
 import { getSave, touch } from '../state/store';
@@ -101,7 +101,7 @@ export function PracticeScreen(_p: { params: Record<string, any> }) {
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(wrap.current!);
-    arcade.current = new Arcade(canvas.current!, { paint: me.colors.primary, accent: me.colors.secondary, banners: me.titles.length, crowdA: me.colors.primary, crowdB: me.colors.secondary, wood: courtStyle(save) });
+    arcade.current = new Arcade(canvas.current!, { paint: me.colors.primary, accent: me.colors.secondary, banners: me.titles.length, crowdA: me.colors.primary, crowdB: me.colors.secondary, ...courtFor(save, me.id) });
     arcade.current.onPhase = ph => { if (alive.current) setPhase(ph); };
     return () => { alive.current = false; ro.disconnect(); arcade.current?.destroy(); };
   }, []);
@@ -118,7 +118,7 @@ export function PracticeScreen(_p: { params: Record<string, any> }) {
     const r = await arcade.current!.play({
       poss: { quarter: 1, clock: 600, userScore: 0, oppScore: 0, offense: me.lineup, defense: opp.lineup, clutch: false, lastShot: false, crowd: 40 },
       offense: me.lineup.map(id => save.players[id]), defense: opp.lineup.map(id => save.players[id]),
-      offColors: me.colors, defColors: opp.colors, ocStars: 0, difficulty: 'easy', practice: true, guide: dr.guide, scenario: dr.scenario, keys: DESKTOP,
+      offColors: myKit(save, true, false), defColors: opp.colors, ocStars: 0, difficulty: 'easy', practice: true, guide: dr.guide, scenario: dr.scenario, keys: DESKTOP,
     });
     if (!alive.current) return;
     if (dr.done(r)) { sfx.good(); next(); }

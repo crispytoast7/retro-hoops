@@ -439,3 +439,13 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .overlay.fight { padding: 0; justify-content: flex-end; }
 .overlay.fight .fightcanvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; object-fit: contain; }
 .overlay.fight .fightcall { position: relative; max-width: 340px; gap: 6px; text-align: left; margin: 0 8px 10px; }
+
+/* the Look screen: the court preview, floor samples and kit chips */
+.lookcanvas { display: block; width: 100%; max-width: 300px; margin: 0 auto; image-rendering: pixelated; border: 3px solid var(--edge); }
+.floorsample { width: 72px; height: 40px; flex: none; image-rendering: pixelated; border: 2px solid var(--edge); }
+.kitrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.kitchip { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 62px; padding: 5px 2px; border: 2px solid var(--edge); background: var(--panel); }
+.kitchip.sel { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--panel2); }
+.kitchip .jersey { padding-top: 7px; }
+.kitsame { width: 34px; height: 39px; display: flex; align-items: center; justify-content: center; font-family: var(--head); font-size: 16px; color: var(--dim, #8a86a8); }
+.kitname { font-size: 13px; text-align: center; line-height: 1.05; }

@@ -1,4 +1,4 @@
-// Coach progression: feature unlocks, levels, perks, trophies, unlockable court styles.
+// Coach progression: feature unlocks, levels, perks, trophies, unlockable courts and kits.
 import { clamp, ovr } from '../ratings';
 import type { GameResult, Save } from '../types';
 import { FACILITY_KEYS } from '../types';
@@ -16,6 +16,10 @@ export interface Progress {
   /** Explainers already read. */
   seen: string[];
   court: string;
+  /** The club's name on the home floor (on unless turned off). */
+  floorName?: boolean;
+  /** Which kit to wear at home, on the road, and against the rival (null: whatever the venue says). */
+  kits?: { home: string; away: string; rival: string | null };
 }
 /** The progress block, created on first use (older saves do not have it). */
 export function prog(save: Save): Progress {
@@ -27,11 +31,11 @@ export function prog(save: Save): Progress {
 // ---- feature unlocks -----------------------------------------------------------------
 export type Feature =
   | 'roster' | 'lineup' | 'schedule' | 'standings' | 'stats' | 'news' | 'coach'
-  | 'facilities' | 'staff' | 'finances' | 'trades' | 'scouting' | 'history';
+  | 'facilities' | 'staff' | 'finances' | 'trades' | 'scouting' | 'history' | 'look';
 /** Career games needed before each area of the hub opens. */
 export const UNLOCK_AT: Record<Feature, number> = {
   roster: 0, lineup: 0, schedule: 0, standings: 0,
-  stats: 1, news: 1, coach: 2, facilities: 2, staff: 3, finances: 4, trades: 5, scouting: 6, history: 8,
+  stats: 1, news: 1, coach: 2, look: 2, facilities: 2, staff: 3, finances: 4, trades: 5, scouting: 6, history: 8,
 };
 export const careerGames = (save: Save): number => save.coach.w + save.coach.l + save.coach.playoffW + save.coach.playoffL;
 export const isUnlocked = (save: Save, f: Feature): boolean =>
@@ -45,7 +49,8 @@ const FEATURE_TIPS: Record<Feature, Tip | null> = {
   roster: null, lineup: null, schedule: null, standings: null,
   stats: { id: 'u_stats', title: 'Stats & News unlocked', text: ['Box scores, league leaders and what is happening around the league.'], go: 'stats', goLabel: 'Open Stats' },
   news: null,
-  coach: { id: 'u_coach', title: 'Coach profile unlocked', text: ['Games earn you coach XP. Every level gives a perk point.', 'Trophies pay credits and unlock court styles.'], go: 'coach', goLabel: 'Open Coach' },
+  coach: { id: 'u_coach', title: 'Coach profile unlocked', text: ['Games earn you coach XP. Every level gives a perk point.', 'Trophies pay credits and unlock new courts and kits.'], go: 'coach', goLabel: 'Open Coach' },
+  look: null,
   facilities: { id: 'u_facilities', title: 'Facilities unlocked', text: ['Spend credits (the gold coin) on six buildings.', 'They wear down. The TO DO list has a one-tap Maintain button.'], go: 'facilities', goLabel: 'Open Facilities' },
   staff: { id: 'u_staff', title: 'Staff unlocked', text: ['Hire two coordinators: offense steadies your shot, defense helps the simulated half.', 'Locker-room moments start now. Your choices matter.'], go: 'staff', goLabel: 'Open Staff' },
   finances: { id: 'u_finances', title: 'Finances unlocked', text: ['Your payroll has to fit under the salary cap.', 'Players in their last year leave next summer unless you re-sign them.'], go: 'finances', goLabel: 'Open Finances' },
@@ -267,13 +272,23 @@ export function checkTrophies(save: Save): string[] {
   return got;
 }
 
-// ---- court styles --------------------------------------------------------------------
-export interface CourtStyle { id: string; name: string; wood: string; wood2: string; grain: string; how: string; ok: (save: Save) => boolean }
+// ---- court styles and kits -----------------------------------------------------------
+/** How a floor is laid beyond its wood colour. Plain data: the renderer draws it. */
+export interface FloorDesign { floor?: 'planks' | 'parquet' | 'asphalt' | 'neon'; twoTone?: boolean; stripes?: boolean }
+export interface CourtStyle { id: string; name: string; wood: string; wood2: string; grain: string; how: string; ok: (save: Save) => boolean; design?: FloorDesign }
+const MAPLE = { wood: '#d9a066', wood2: '#cf955a', grain: '#b97f47' };
+const HONEY = { wood: '#e8bd72', wood2: '#deb064', grain: '#c0924a' };
+const rivalWins = (s: Save): number => prog(s).counters.rivalWins ?? 0;
 export const COURTS: CourtStyle[] = [
-  { id: 'classic', name: 'Classic Maple', wood: '#d9a066', wood2: '#cf955a', grain: '#b97f47', how: 'Yours from day one.', ok: () => true },
-  { id: 'honey', name: 'Honey Oak', wood: '#e8bd72', wood2: '#deb064', grain: '#c0924a', how: 'Reach coach level 3.', ok: s => coachLevel(s) >= 3 },
+  { id: 'classic', name: 'Classic Maple', ...MAPLE, how: 'Yours from day one.', ok: () => true },
+  { id: 'twotone', name: 'Two-Tone Maple', ...MAPLE, how: 'Reach coach level 2.', ok: s => coachLevel(s) >= 2, design: { twoTone: true } },
+  { id: 'honey', name: 'Honey Oak', ...HONEY, how: 'Reach coach level 3.', ok: s => coachLevel(s) >= 3 },
+  { id: 'stripes', name: 'Seventies Stripes', ...HONEY, how: 'Finish 2 seasons.', ok: s => s.coach.seasons >= 2, design: { stripes: true } },
+  { id: 'slate', name: 'Slate', wood: '#4a5068', wood2: '#434960', grain: '#343a50', how: 'Reach coach level 5.', ok: s => coachLevel(s) >= 5 },
   { id: 'walnut', name: 'Dark Walnut', wood: '#8a5a3c', wood2: '#7e5035', grain: '#63402b', how: 'Earn 6 trophies.', ok: s => prog(s).trophies.length >= 6 },
-  { id: 'slate', name: 'Night Court', wood: '#4a5068', wood2: '#434960', grain: '#343a50', how: 'Reach coach level 7.', ok: s => coachLevel(s) >= 7 },
+  { id: 'parquet', name: 'Garden Parquet', wood: '#c98e55', wood2: '#b97f47', grain: '#8f5e33', how: 'Win 5 playoff games.', ok: s => s.coach.playoffW >= 5, design: { floor: 'parquet' } },
+  { id: 'neon', name: 'Night Court', ...MAPLE, how: 'Reach coach level 7.', ok: s => coachLevel(s) >= 7, design: { floor: 'neon', twoTone: true } },
+  { id: 'blacktop', name: 'The Blacktop', ...MAPLE, how: 'Earn 10 trophies.', ok: s => prog(s).trophies.length >= 10, design: { floor: 'asphalt' } },
   { id: 'beach', name: 'Boardwalk', wood: '#e9d8a6', wood2: '#e0cd96', grain: '#c7b27a', how: 'Earn 15 trophies.', ok: s => prog(s).trophies.length >= 15 },
   { id: 'gold', name: 'Champions\' Gold', wood: '#e6b422', wood2: '#d9a81c', grain: '#b88a12', how: 'Win a championship.', ok: s => s.coach.titles >= 1 },
 ];
@@ -281,6 +296,34 @@ export const courtStyle = (save: Save): CourtStyle => {
   const c = COURTS.find(x => x.id === prog(save).court);
   return c && c.ok(save) ? c : COURTS[0];
 };
+/** The floors other clubs play on: the plainer ones, picked once per club. */
+const CLUB_FLOORS = ['classic', 'twotone', 'honey', 'walnut', 'parquet', 'twotone', 'classic', 'slate'];
+/** Everything the renderer needs for a club's home floor: the wood, the pattern, its name on the floor. */
+export function courtFor(save: Save, teamId: number, style?: CourtStyle): { wood: { wood: string; wood2: string; grain: string }; design: FloorDesign & { wordmark?: { name: string; abbr: string } } } {
+  const t = save.teams[teamId];
+  const mine = teamId === save.userTeamId;
+  const c = style ?? (mine ? courtStyle(save) : COURTS.find(x => x.id === CLUB_FLOORS[teamId % CLUB_FLOORS.length])!);
+  const named = mine ? prog(save).floorName !== false : true;
+  return { wood: c, design: { ...c.design, ...(named && t ? { wordmark: { name: t.name, abbr: t.abbr } } : {}) } };
+}
+
+export interface KitStyle { id: string; name: string; how: string; ok: (save: Save) => boolean; colors: (c: { primary: string; secondary: string }) => { primary: string; secondary: string } }
+export const KITS: KitStyle[] = [
+  { id: 'home', name: 'Home', how: 'Yours from day one.', ok: () => true, colors: c => c },
+  { id: 'white', name: 'Away Whites', how: 'Yours from day one.', ok: () => true, colors: c => ({ primary: '#f4f4f4', secondary: c.primary }) },
+  { id: 'swap', name: 'Colour Swap', how: 'Yours from day one.', ok: () => true, colors: c => ({ primary: c.secondary, secondary: c.primary }) },
+  { id: 'throwback', name: 'Throwback', how: 'Reach coach level 4.', ok: s => coachLevel(s) >= 4, colors: () => ({ primary: '#efe3c2', secondary: '#7a3b1e' }) },
+  { id: 'city', name: 'City Blackout', how: 'Beat your rival 3 times.', ok: s => rivalWins(s) >= 3, colors: c => ({ primary: '#1d1a24', secondary: c.secondary }) },
+];
+export type KitSlot = 'home' | 'away' | 'rival';
+export const kitChoice = (save: Save): { home: string; away: string; rival: string | null } => prog(save).kits ?? { home: 'home', away: 'home', rival: null };
+const kitById = (save: Save, id: string | null): KitStyle | null => { const k = KITS.find(x => x.id === id); return k && k.ok(save) ? k : null; };
+/** The colours the user's club wears in a game: the rival kit when it is set and this is the rival, else home or road. */
+export function myKit(save: Save, home: boolean, rivalGame: boolean): { primary: string; secondary: string } {
+  const ch = kitChoice(save), team = save.teams[save.userTeamId];
+  const k = (rivalGame ? kitById(save, ch.rival) : null) ?? kitById(save, home ? ch.home : ch.away) ?? KITS[0];
+  return k.colors(team.colors);
+}
 
 // ---- XP from games -------------------------------------------------------------------
 export interface GameProgress { xp: number; levelUp: number | null; trophies: string[] }

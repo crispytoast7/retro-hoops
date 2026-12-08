@@ -9,9 +9,9 @@ import type { Player } from '../core/types';
 import { sfx } from '../audio/sfx';
 import { drawText } from './font';
 import { HOOP, PAL, RIM_Z, TOP, VIEW_H, W, drawBall, drawCrowd, drawHoop, drawPlayer, drawShadow, makeCourt } from './render';
-import type { Pose } from './render';
+import type { CourtDesign, Pose } from './render';
 
-export interface DunkTheme { paint: string; accent: string; banners: number; wood?: { wood: string; wood2: string; grain: string } }
+export interface DunkTheme { paint: string; accent: string; banners: number; wood?: { wood: string; wood2: string; grain: string }; design?: CourtDesign }
 export interface DunkShowSetup {
   player: Player;
   /** The teammate who throws the lob or crouches in the way. */
@@ -104,7 +104,7 @@ export class DunkShow {
     this.ctx.imageSmoothingEnabled = false;
     this.scene = document.createElement('canvas'); this.scene.width = W; this.scene.height = VIEW_H;
     this.sg = this.scene.getContext('2d')!; this.sg.imageSmoothingEnabled = false;
-    this.court = makeCourt(theme.paint, theme.accent, theme.banners, theme.wood);
+    this.court = makeCourt(theme.paint, theme.accent, theme.banners, theme.wood, {}, theme.design);
     this.spr = document.createElement('canvas'); this.spr.width = SPR_W; this.spr.height = SPR_H;
     this.sprG = this.spr.getContext('2d')!; this.sprG.imageSmoothingEnabled = false;
     canvas.addEventListener('pointerdown', this.onDown);

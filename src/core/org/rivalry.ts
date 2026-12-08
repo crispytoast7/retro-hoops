@@ -7,6 +7,7 @@ import type { Rng } from '../rng';
 import { clamp, ovr } from '../ratings';
 import { pushNews } from './economy';
 import { bumpFans } from './people';
+import { prog } from './progress';
 
 /** The club each team was paired with in its conference before any grudges. */
 export function pairRival(save: Save, teamId: number): number {
@@ -55,6 +56,8 @@ export function noteMeeting(save: Save, oppId: number, won: boolean, margin: num
   if (won) rec.w++; else rec.l++;
   const close = margin <= 5;
   if (oppId === r.teamId) {
+    // a career count of wins over whoever the rival was at the time (it unlocks a kit)
+    if (won) { const c = prog(save).counters; c.rivalWins = (c.rivalWins ?? 0) + 1; }
     const before = heatLevel(r.heat);
     r.heat = clamp(r.heat + 5 + (close ? 6 : 0) + (playoff ? 8 : 0), 0, 100);
     const after = heatLevel(r.heat);

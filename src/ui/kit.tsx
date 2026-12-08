@@ -30,7 +30,7 @@ export function Btn(p: { onClick?: () => void; kind?: string; disabled?: boolean
 
 /** Screens that share one place on the team page, shown as tabs of it. */
 export const SECTIONS = {
-  club: { title: 'Club', tabs: [['facilities', 'Facilities'], ['staff', 'Staff'], ['coach', 'Coach']] },
+  club: { title: 'Club', tabs: [['facilities', 'Facilities'], ['staff', 'Staff'], ['coach', 'Coach'], ['look', 'Look']] },
   league: { title: 'League', tabs: [['standings', 'Standings'], ['schedule', 'Schedule'], ['stats', 'Stats'], ['news', 'News'], ['history', 'History']] },
 } as const;
 export type Section = keyof typeof SECTIONS;

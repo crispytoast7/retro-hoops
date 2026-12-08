@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { CAMP_SHOTS, campDrillXp, finishCampDrill } from '../core/offseason/offseason';
-import { courtStyle, perk } from '../core/org/progress';
+import { courtFor, myKit, perk } from '../core/org/progress';
 import type { Player, Save } from '../core/types';
 import { Arcade } from '../game/arcade';
 import { VIEW_H } from '../game/render';
@@ -35,7 +35,7 @@ export function CampDrill({ save, playerId, onClose }: { save: Save; playerId: n
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(wrap.current!);
-    arcade.current = new Arcade(canvas.current!, { paint: me.colors.primary, accent: me.colors.secondary, banners: me.titles.length, crowdA: me.colors.primary, crowdB: me.colors.secondary, wood: courtStyle(save) });
+    arcade.current = new Arcade(canvas.current!, { paint: me.colors.primary, accent: me.colors.secondary, banners: me.titles.length, crowdA: me.colors.primary, crowdB: me.colors.secondary, ...courtFor(save, me.id) });
     return () => { alive.current = false; ro.disconnect(); arcade.current?.destroy(); };
   }, []);
 
@@ -55,7 +55,7 @@ export function CampDrill({ save, playerId, onClose }: { save: Save; playerId: n
     for (let k = 0; k < CAMP_SHOTS; k++) {
       const r = await arcade.current!.play({
         poss: { quarter: 1, clock: 600, userScore: 0, oppScore: 0, offense: offense.map(p => p.id), defense: defense.map(p => p.id), clutch: false, lastShot: false, crowd: 40 },
-        offense, defense, offColors: me.colors, defColors: opp.colors,
+        offense, defense, offColors: myKit(save, true, false), defColors: opp.colors,
         ocStars: me.staff.oc?.stars ?? 0, difficulty: save.settings.difficulty,
         perks: { shooting: perk(save, 'shooting'), handles: perk(save, 'handles'), passing: perk(save, 'passing'), rim: perk(save, 'rim') },
         scenario: 'open',

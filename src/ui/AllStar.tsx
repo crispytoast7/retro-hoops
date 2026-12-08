@@ -6,7 +6,7 @@ import type { Contest } from '../game/arcade';
 import { DunkShow } from '../game/dunkshow';
 import { BALLS, DUNKS, DUNK_TRIES, JUDGES, RACKS, THREE_BALLS, THREE_CLOCK, allStarState, finishAllStar, judgeDunk, threePoints } from '../core/org/allstar';
 import type { AllStarState, ContestRow, DunkChoice } from '../core/org/allstar';
-import { courtStyle } from '../core/org/progress';
+import { courtFor } from '../core/org/progress';
 import { Rng } from '../core/rng';
 import type { Player } from '../core/types';
 import { sfx } from '../audio/sfx';
@@ -67,8 +67,8 @@ export function AllStarScreen(_p: { params: Record<string, any> }) {
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(wrap.current!);
-    arcade.current = new Arcade(canvas.current!, { paint: me.colors.primary, accent: me.colors.secondary, banners: me.titles.length, crowdA: '#ffd23c', crowdB: '#ffffff', wood: courtStyle(save) });
-    show.current = new DunkShow(stage2.current!, { paint: me.colors.primary, accent: me.colors.secondary, banners: me.titles.length, wood: courtStyle(save) });
+    arcade.current = new Arcade(canvas.current!, { paint: me.colors.primary, accent: me.colors.secondary, banners: me.titles.length, crowdA: '#ffd23c', crowdB: '#ffffff', ...courtFor(save, me.id) });
+    show.current = new DunkShow(stage2.current!, { paint: me.colors.primary, accent: me.colors.secondary, banners: me.titles.length, ...courtFor(save, me.id) });
     return () => { alive.current = false; ro.disconnect(); arcade.current?.destroy(); show.current?.destroy(); };
   }, []);
 

@@ -59,8 +59,33 @@ export const BANNERS_MAX = 10, JERSEYS_MAX = 6;
 export function raftersSpan(banners: number, retired = 0): { left: number; right: number } {
   return { left: banners ? 4 + Math.min(banners, BANNERS_MAX) * 11 : 0, right: retired ? W - 7 - Math.min(retired, JERSEYS_MAX) * 14 : W + 10 };
 }
-export function makeCourt(paint: string, accent: string, banners: number, wood?: { wood: string; wood2: string; grain: string }, rafters: Rafters = {}): HTMLCanvasElement {
-  const W1 = wood?.wood ?? PAL.wood, W2 = wood?.wood2 ?? PAL.wood2, WG = wood?.grain ?? PAL.woodDark;
+/** A court's look beyond the wood: the floor's pattern, a stained arc, the team's name on the floor, retro stripes. */
+export interface CourtDesign {
+  floor?: 'planks' | 'parquet' | 'asphalt' | 'neon';
+  /** Darker stain inside the three-point arc. */
+  twoTone?: boolean;
+  /** The team's name across the floor between the arc and half court, and its letters in the centre circle. */
+  wordmark?: { name: string; abbr: string };
+  /** Seventies stripes down the aprons and across the paint. */
+  stripes?: boolean;
+}
+/** The brightest true colour a club has, for lines that glow; a club in white and grey glows cyan. */
+function neonOf(accent: string, paint: string): string {
+  const sat = (h: string) => { const n = parseInt(h.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return Math.max(r, g, b) - Math.min(r, g, b); };
+  return sat(accent) >= 90 ? accent : sat(paint) >= 90 ? shade(paint, 1.4) : '#3cf0ff';
+}
+/** How light a colour looks, 0..1. */
+function lum(hex: string): number { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; }
+/** A steady 0..1 from two numbers (for speckles that do not move). */
+const speck = (x: number, y: number): number => { let h = Math.imul(x * 374761393 + y * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+export function makeCourt(paint: string, accent: string, banners: number, wood?: { wood: string; wood2: string; grain: string }, rafters: Rafters = {}, design: CourtDesign = {}): HTMLCanvasElement {
+  const floor = design.floor ?? 'planks';
+  const W1 = floor === 'neon' ? '#1d1a33' : floor === 'asphalt' ? '#55545e' : wood?.wood ?? PAL.wood;
+  const W2 = floor === 'neon' ? '#221e3b' : floor === 'asphalt' ? '#5b5a64' : wood?.wood2 ?? PAL.wood2;
+  const WG = floor === 'neon' ? '#17152a' : floor === 'asphalt' ? '#4a4952' : wood?.grain ?? PAL.woodDark;
+  // the lines: cream on wood, white on the street, the team's own colour lit up on the night court
+  const LC = floor === 'neon' ? neonOf(accent, paint) : floor === 'asphalt' ? '#f4f4f4' : PAL.line;
   const c = document.createElement('canvas');
   c.width = W; c.height = VIEW_H;
   const g = c.getContext('2d')!;
@@ -69,31 +94,72 @@ export function makeCourt(paint: string, accent: string, banners: number, wood?:
   // stands, with a courtside board in front of them
   g.fillStyle = '#1e1b30'; g.fillRect(0, -TOP, W, TOP + BASE_Y - 3);
   for (let row = 0; row < 6; row++) { g.fillStyle = row % 2 ? '#262240' : '#201d36'; g.fillRect(0, -TOP + 1 + row * 6, W, 6); }
-  // floor planks
-  for (let x = 0; x < W; x += 12) {
-    g.fillStyle = (x / 12) % 2 ? W1 : W2;
-    g.fillRect(x, BASE_Y - 2, 12, H);
+  if (floor === 'parquet') {
+    // blocks of short boards, each block turned against its neighbours
+    for (let bx = 0; bx < W; bx += 12) for (let by = BASE_Y - 2; by < H; by += 12) {
+      const turn = ((bx / 12) + Math.floor((by - BASE_Y + 2) / 12)) % 2 === 0;
+      for (let k = 0; k < 4; k++) {
+        g.fillStyle = k % 2 ? W1 : W2;
+        if (turn) g.fillRect(bx, by + k * 3, 12, 3); else g.fillRect(bx + k * 3, by, 3, 12);
+      }
+      g.fillStyle = WG; g.fillRect(bx, by, 12, 1); g.fillRect(bx, by, 1, 12);
+    }
+  } else if (floor === 'asphalt') {
+    g.fillStyle = W1; g.fillRect(0, BASE_Y - 2, W, H);
+    for (let x = 0; x < W; x += 2) for (let y = BASE_Y - 2; y < H; y += 2) {
+      const v = speck(x, y);
+      if (v < 0.18) { g.fillStyle = v < 0.07 ? WG : W2; g.fillRect(x, y, 1, 1); }
+    }
+    // a crack or two
+    g.fillStyle = WG;
+    for (let i = 0; i < 40; i++) { g.fillRect(186 + Math.round(Math.sin(i * 0.5) * 3) + i, 150 + i, 1, 1); g.fillRect(30 + i, 60 + Math.round(Math.sin(i * 0.4) * 2), 1, 1); }
+  } else {
+    // floor planks
+    for (let x = 0; x < W; x += 12) {
+      g.fillStyle = (x / 12) % 2 ? W1 : W2;
+      g.fillRect(x, BASE_Y - 2, 12, H);
+    }
+    g.fillStyle = WG;
+    for (let x = 0; x < W; x += 12) for (let y = BASE_Y + ((x * 7) % 40); y < H; y += 46) g.fillRect(x, y, 12, 1);
   }
-  g.fillStyle = WG;
-  for (let x = 0; x < W; x += 12) for (let y = BASE_Y + ((x * 7) % 40); y < H; y += 46) g.fillRect(x, y, 12, 1);
+  // a stain inside the arc
+  if (design.twoTone) {
+    g.fillStyle = floor === 'neon' ? 'rgba(255,255,255,0.04)' : 'rgba(40,20,10,0.13)';
+    for (let y = BASE_Y; y < HOOP.y + ARC_R; y++) {
+      const half = y <= CORNER_Y ? CORNER_DX : Math.sqrt(ARC_R * ARC_R - (y - HOOP.y) * (y - HOOP.y));
+      g.fillRect(Math.round(HOOP.x - half), y, Math.round(half * 2) + 1, 1);
+    }
+  }
   // floor sheen: the middle of the court catches the light
   g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(48, BASE_Y, 144, H);
   g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(84, BASE_Y, 72, H);
-  // out-of-bounds apron in team colour
-  g.fillStyle = shade(paint, 0.55);
-  g.fillRect(0, BASE_Y - 2, SIDE_L, H); g.fillRect(SIDE_R + 1, BASE_Y - 2, W - SIDE_R, H);
-  g.fillRect(0, BASE_Y - 2, W, 2);
-  g.fillStyle = shade(paint, 0.42);
-  for (let y = BASE_Y + 6; y < H; y += 14) { g.fillRect(2, y, 3, 6); g.fillRect(W - 5, y, 3, 6); }
+  // out-of-bounds apron in team colour (on the street, just more street)
+  if (floor !== 'asphalt') {
+    g.fillStyle = shade(paint, floor === 'neon' ? 0.35 : 0.55);
+    g.fillRect(0, BASE_Y - 2, SIDE_L, H); g.fillRect(SIDE_R + 1, BASE_Y - 2, W - SIDE_R, H);
+    g.fillRect(0, BASE_Y - 2, W, 2);
+    g.fillStyle = shade(paint, 0.42);
+    if (design.stripes) {
+      for (const [x, c] of [[1, accent], [3, PAL.line], [5, paint]] as const) { g.fillStyle = c; g.fillRect(x, BASE_Y, 1, H); g.fillRect(W - 1 - x, BASE_Y, 1, H); }
+    } else for (let y = BASE_Y + 6; y < H; y += 14) { g.fillRect(2, y, 3, 6); g.fillRect(W - 5, y, 3, 6); }
+  }
   // courtside advertising boards
   g.fillStyle = '#0e0c18'; g.fillRect(0, BASE_Y - 7, W, 5);
   const ads = [accent, paint, '#f4e9d0', paint, accent, '#f4e9d0', paint, accent];
   ads.forEach((c, i) => { g.fillStyle = c; g.fillRect(4 + i * 30, BASE_Y - 6, 24, 3); g.fillStyle = '#0e0c18'; for (let k = 0; k < 5; k++) g.fillRect(7 + i * 30 + k * 4, BASE_Y - 5, 2, 1); });
   // paint, a touch darker toward the baseline
-  g.fillStyle = paint; g.fillRect(PAINT.x0, PAINT.y0, PAINT.x1 - PAINT.x0, PAINT.y1 - PAINT.y0);
+  g.fillStyle = floor === 'neon' ? shade(paint, 0.5) : paint; g.fillRect(PAINT.x0, PAINT.y0, PAINT.x1 - PAINT.x0, PAINT.y1 - PAINT.y0);
+  if (design.stripes) for (let y = PAINT.y0 + 8; y < PAINT.y1; y += 16) { g.fillStyle = accent; g.fillRect(PAINT.x0, y, PAINT.x1 - PAINT.x0, 3); g.fillStyle = PAL.line; g.fillRect(PAINT.x0, y + 4, PAINT.x1 - PAINT.x0, 1); }
   g.fillStyle = 'rgba(0,0,0,0.10)'; g.fillRect(PAINT.x0, PAINT.y0, PAINT.x1 - PAINT.x0, 26);
   g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(PAINT.x0, PAINT.y1 - 30, PAINT.x1 - PAINT.x0, 30);
-  g.fillStyle = PAL.line;
+  // the team's name across the floor, big and faint
+  if (design.wordmark) {
+    const t = design.wordmark.name.toUpperCase(), sc = textWidth(t, 2) <= 200 ? 2 : 1;
+    g.globalAlpha = floor === 'neon' ? 0.55 : 0.32;
+    drawText(g, t, HOOP.x, 172, floor === 'neon' ? LC : floor === 'asphalt' ? '#f4f4f4' : shade(paint, 0.7), { align: 'center', scale: sc });
+    g.globalAlpha = 1;
+  }
+  g.fillStyle = LC;
   // boundary
   g.fillRect(SIDE_L, BASE_Y, SIDE_R - SIDE_L + 1, 1);
   g.fillRect(SIDE_L, BASE_Y, 1, H); g.fillRect(SIDE_R, BASE_Y, 1, H);
@@ -113,16 +179,20 @@ export function makeCourt(paint: string, accent: string, banners: number, wood?:
   // restricted arc, closed up to the backboard line so it hugs the basket
   pxArc(g, HOOP.x, HOOP.y, 18, 0, Math.PI);
   g.fillRect(HOOP.x - 18, HOOP.y - 8, 1, 9); g.fillRect(HOOP.x + 18, HOOP.y - 8, 1, 9);
-  // centre circle: a team-colour disc with a ring
+  // centre circle: a team-colour disc with a ring (and the team's letters on it)
   for (let y = HALF_Y - 26; y < HALF_Y; y++) {
     const half = Math.floor(Math.sqrt(26 * 26 - (HALF_Y - y) * (HALF_Y - y)));
-    g.fillStyle = paint; g.fillRect(HOOP.x - half, y, half * 2, 1);
+    g.fillStyle = floor === 'neon' ? shade(paint, 0.5) : paint; g.fillRect(HOOP.x - half, y, half * 2, 1);
   }
-  for (let y = HALF_Y - 14; y < HALF_Y; y++) {
+  if (design.wordmark) {
+    // the letters glow on the night court; elsewhere the second colour, unless it would vanish into the circle
+    const ink = floor === 'neon' ? LC : Math.abs(lum(accent) - lum(paint)) >= 0.28 ? accent : '#f4e9d0';
+    drawText(g, design.wordmark.abbr, HOOP.x, HALF_Y - 17, ink, { align: 'center', scale: 2, outline: '#0e0c18' });
+  } else for (let y = HALF_Y - 14; y < HALF_Y; y++) {
     const half = Math.floor(Math.sqrt(14 * 14 - (HALF_Y - y) * (HALF_Y - y)));
     g.fillStyle = accent; g.fillRect(HOOP.x - half, y, half * 2, 1);
   }
-  g.fillStyle = PAL.line; pxArc(g, HOOP.x, HALF_Y, 27, Math.PI, Math.PI * 2);
+  g.fillStyle = LC; pxArc(g, HOOP.x, HALF_Y, 27, Math.PI, Math.PI * 2);
   g.fillRect(SIDE_L, HALF_Y, SIDE_R - SIDE_L + 1, 1);
   // darker corners so the eye goes to the basket
   g.fillStyle = 'rgba(10,8,20,0.10)';

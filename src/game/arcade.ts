@@ -11,7 +11,7 @@ import { drawText, textWidth } from './font';
 import {
   BASE_Y, H, HOOP, PAL, RIM_Z, SIDE_L, SIDE_R, TOP, VIEW_H, W, drawBall, drawCrowd, drawHoop, drawPlayer, isThree, makeCourt, raftersSpan, spriteHeight,
 } from './render';
-import type { Pose, Rafters } from './render';
+import type { CourtDesign, Pose, Rafters } from './render';
 
 export interface ArcadeSetup {
   poss: UserPossessionSetup;
@@ -109,7 +109,7 @@ export interface ArcadeResult {
   /** A contest attempt: where he ended up, the real seconds it used, and whether the clock ran out on it. */
   at: { x: number; y: number }; elapsed: number; timeUp: boolean;
 }
-export interface ArcadeTheme { paint: string; accent: string; banners: number; crowdA: string; crowdB: string; wood?: { wood: string; wood2: string; grain: string }; rafters?: Rafters }
+export interface ArcadeTheme { paint: string; accent: string; banners: number; crowdA: string; crowdB: string; wood?: { wood: string; wood2: string; grain: string }; rafters?: Rafters; design?: CourtDesign }
 
 // ---- tuning -------------------------------------------------------------------------
 /** Game-clock seconds per real second. */
@@ -344,7 +344,7 @@ export class Arcade {
     this.buf.width = W; this.buf.height = VIEW_H;
     this.g = this.buf.getContext('2d')!;
     this.theme = theme;
-    this.court = makeCourt(theme.paint, theme.accent, theme.banners, theme.wood, theme.rafters);
+    this.court = makeCourt(theme.paint, theme.accent, theme.banners, theme.wood, theme.rafters, theme.design);
     canvas.style.touchAction = 'none';
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('pointermove', this.onMove);

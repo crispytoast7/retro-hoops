@@ -3,7 +3,7 @@ import { DESKTOP } from '../state/device';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { cal, ROUND_NAMES } from '../core/season/calendar';
 import { Objective, offerObjectives } from '../core/org/objectives';
-import { MomentStats, adaptChallenge, careerGames, challenge, coachTips, courtStyle, perk, tutorialNeeded } from '../core/org/progress';
+import { MomentStats, adaptChallenge, careerGames, challenge, coachTips, courtFor, myKit, perk, tutorialNeeded } from '../core/org/progress';
 import { edgeFor, intel, pressure, withForm, withPressure } from '../core/org/week';
 import { Rng } from '../core/rng';
 import { CONTROLLED_POSSESSIONS, finishUserGame, startLiveGame, PostGame } from '../core/season/flow';
@@ -61,6 +61,8 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
   const me = save.teams[save.userTeamId];
   const home = save.teams[g.homeId], away = save.teams[g.awayId];
   const iAmHome = g.homeId === me.id;
+  // the kit for tonight: home, road, or the one saved for the rival
+  const kitColors = myKit(save, iAmHome, peekRivalry(save).teamId === (iAmHome ? g.awayId : g.homeId));
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const clockEl = useRef<HTMLElement>(null);
@@ -101,7 +103,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
     const arcade = new Arcade(canvas.current!, {
       paint: home.colors.primary, accent: home.colors.secondary, banners: home.titles.length,
       crowdA: home.colors.primary, crowdB: home.colors.secondary,
-      wood: iAmHome ? courtStyle(save) : undefined,
+      ...courtFor(save, home.id),
       rafters: { years: home.titles, retired: (home.retired ?? []).map(r => r.num) },
     });
     arcade.onClock = clock => { if (clockEl.current) clockEl.current.textContent = fmtClock(clock); };
@@ -175,7 +177,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
           setOverlay(null); setPlaying(true);
           const res = await arcade.play({
             poss: s, offense: s.offense.map(id => withForm(save.players[id])), defense: s.defense.map(id => withPressure(save.players[id], lean)),
-            offColors: me.colors, defColors: (iAmHome ? away : home).colors,
+            offColors: kitColors, defColors: (iAmHome ? away : home).colors,
             ocStars: me.staff.oc?.stars ?? 0, difficulty: save.settings.difficulty,
             perks: { shooting: perk(save, 'shooting') + (adjust === 'shoot' ? 2 : 0) + (edge?.kind === 'shoot' ? 1 : 0), handles: perk(save, 'handles'), passing: perk(save, 'passing'), rim: perk(save, 'rim') + (adjust === 'rim' ? 2 : 0) },
             scenario: sc, hot: { ...hot }, challenge: challenge(save), keys: DESKTOP,
@@ -386,10 +388,10 @@ function FightOverlay({ fight, home, away, iAmHome, onPick }: { fight: Fight; ho
   useEffect(() => {
     const side = (t: Team, first: number) => [first, ...t.lineup.filter(id => id !== first)].map(id => save.players[id]).filter(Boolean);
     const scene = new FightScene(ref.current!, {
-      court: { paint: home.colors.primary, accent: home.colors.secondary, banners: home.titles.length, wood: iAmHome ? courtStyle(save) : undefined, rafters: { years: home.titles, retired: (home.retired ?? []).map(r => r.num) } },
+      court: { paint: home.colors.primary, accent: home.colors.secondary, banners: home.titles.length, ...courtFor(save, home.id), rafters: { years: home.titles, retired: (home.retired ?? []).map(r => r.num) } },
       crowd: { a: home.colors.primary, b: home.colors.secondary },
       mine: side(me, fight.mine), theirs: side(opp, fight.theirs),
-      myColors: me.colors, theirColors: opp.colors,
+      myColors: myKit(save, iAmHome, true), theirColors: opp.colors,
       title: 'IT BOILS OVER!', sub: `${p.name.split(' ').pop()} AND ${q.name.split(' ').pop()} GO AT IT`.toUpperCase(),
     });
     return () => scene.destroy();
