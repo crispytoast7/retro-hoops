@@ -1,4 +1,5 @@
 import type { Save, StaffMember } from '../core/types';
+import { Credits } from './fx';
 import { REP_FOR_STARS, canHire, fireStaff, hireStaff, lastLegendVerdict } from '../core/org/economy';
 import { touch, useSave } from '../state/store';
 import { Btn, Meter, Panel, Screen, Stars, confirmDialog, toast } from './kit';
@@ -26,7 +27,7 @@ export function StaffScreen(_p: { params: Record<string, any> }) {
   };
 
   return (
-    <Screen title="Staff" section="club" right={<div class="head gold">◉ {save.credits}</div>}>
+    <Screen title="Staff" section="club" right={<Credits value={save.credits} team={save.teams[save.userTeamId].colors.primary} />}>
       <Panel title="COACH REPUTATION">
         <Meter label="REPUTATION" value={save.coach.rep} text={`${Math.round(save.coach.rep)}/100`} />
         <div class="dim" style={{ marginTop: '6px' }}>

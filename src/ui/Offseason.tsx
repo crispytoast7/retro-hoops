@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { Credits } from './fx';
 import { FA_DAYS, HARD_LIMIT, MAX_CONTRACT_YEARS, MIN_SALARY, ROSTER_MAX, ROSTER_MIN, SALARY_CAP } from '../core/constants';
 import { askingContract } from '../core/gm/value';
 import { advanceOffseason, draftDone, expiringPlayers, faNextDay, faOver, resignPlayer } from '../core/offseason/offseason';
@@ -94,7 +95,7 @@ export function OffseasonScreen(_p: { params: Record<string, any> }) {
   );
 
   return (
-    <Screen title="Offseason" footer={footer} right={<div class="head gold" title="Credits">◉ {save.credits}</div>}>
+    <Screen title="Offseason" footer={footer} right={<Credits value={save.credits} team={save.teams[save.userTeamId].colors.primary} />}>
       <div class="panel team">
         <div class="ox-pips">
           {STEPS.map((s, j) => {

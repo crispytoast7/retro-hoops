@@ -18,6 +18,9 @@ import { pendingMoment, stakesFor } from '../core/org/moments';
 import { freshRanking } from '../core/org/rankings';
 import { BigMomentHost } from './BigMoment';
 import { ClubView } from './ClubView';
+import { PixelIcon } from './icons';
+import type { IconName } from './icons';
+import { Credits } from './fx';
 import { isUnread, unreadNews } from '../core/org/economy';
 import { PlayerWho } from './BigMoment';
 import { doPlan, skipPlan, edgeFor, ensureWeek, quietWeek, honorNow, intel, pressure, needsWeek, plansOpen, signSponsor, sponsorOf, sponsorOffers, sponsorOpen, sponsorProgress, weekState } from '../core/org/week';
@@ -30,13 +33,13 @@ import { BadgeTag, Btn, confirmDialog, Meter, Modal, Panel, Stars, fullName, mon
 import { nav, replace, reset } from './router';
 import { holdTips } from './Tips';
 
-const TILES: [string, string, string][] = [
-  ['roster', 'Roster', '☻'], ['lineup', 'Lineup', '≡'], ['practice', 'Practice', '◉'],
-  ['club', 'Club', '⌂'], ['trades', 'Trades', '⇄'], ['scouting', 'Scouting', '◎'], ['league', 'League', '▤'],
+const TILES: [string, string, IconName][] = [
+  ['roster', 'Roster', 'roster'], ['lineup', 'Lineup', 'lineup'], ['practice', 'Practice', 'practice'],
+  ['club', 'Club', 'club'], ['street', 'Streetball', 'street'], ['trades', 'Trades', 'trades'], ['scouting', 'Scouting', 'scouting'], ['league', 'League', 'league'],
 ];
 /** The hub's two areas. Club holds facilities, staff and the coach; League holds standings, schedule, stats, news and history. */
 const GROUPS: [string, string[]][] = [
-  ['YOUR TEAM', ['roster', 'lineup', 'practice', 'club']],
+  ['YOUR TEAM', ['roster', 'lineup', 'practice', 'club', 'street']],
   ['AROUND THE LEAGUE', ['trades', 'scouting', 'league']],
 ];
 const EFFECT_LABEL: Record<Effect['k'], string> = {
@@ -221,7 +224,7 @@ export function HubScreen(_p: { params: Record<string, any> }) {
           <h1 class="nowrap" style={{ fontSize: fullName(me).length > 15 ? (fullName(me).length > 19 ? "13px" : "15px") : undefined }}>{fullName(me)}</h1>
           <div class="dim" style={{ fontSize: '17px' }}>{recordStr(me)} · Season {save.year}{save.phase === 'regular' ? ` · Week ${save.week}/${REG_WEEKS}` : save.phase === 'playoffs' ? ' · Playoffs' : ' · Offseason'}</div>
         </div>
-        <div class="head gold" title="Credits">◉ {save.credits}</div>
+        <Credits value={save.credits} team={me.colors.primary} />
         <Btn kind="small" onClick={() => nav('settings')}>⚙</Btn>
       </div>
       <div class="body">
@@ -373,17 +376,17 @@ export function HubScreen(_p: { params: Record<string, any> }) {
           {TILES.filter(t => names.includes(t[0])).map(([name, label, ico]) => {
               const sec = name === 'club' || name === 'league' ? name : null;
               const first = sec ? sectionStart(save, sec) : null;
-              const open = name === 'practice' || (sec ? !!first : isUnlocked(save, name as Feature));
+              const open = name === 'practice' || name === 'street' || (sec ? !!first : isUnlocked(save, name as Feature));
               // a section waits on whichever of its parts opens first; on its own, an area waits on itself
               const f = (sec === 'club' ? 'staff' : sec === 'league' ? 'standings' : name) as Feature;
               if (!open) return (
                 <Btn class="tile locked" onClick={() => toast(unlockHint(save, f, label))} silent>
-                  <span class="ico">▣</span><span>{label}</span><span class="dim" style={{ fontSize: '7px' }}>{unlockShort(save, f)}</span>
+                  <span class="ico"><PixelIcon name={ico} team={me.colors.primary} /></span><span>{label}</span><span class="dim" style={{ fontSize: '7px' }}>{unlockShort(save, f)}</span>
                 </Btn>
               );
               return (
                 <Btn class="tile" onClick={() => nav(first ?? name)}>
-                  <span class="ico">{ico}</span><span>{label}{name === 'trades' && save.tradeOffer ? <span class="badge">1</span> : null}{name === 'club' && perkPoints(save) > 0 ? <span class="badge">{perkPoints(save)}</span> : null}{name === 'league' && unreadNews(save) > 0 ? <span class="badge">{unreadNews(save) > 9 ? '9+' : unreadNews(save)}</span> : null}</span>
+                  <span class="ico"><PixelIcon name={ico} team={me.colors.primary} /></span><span>{label}{name === 'trades' && save.tradeOffer ? <span class="badge">1</span> : null}{name === 'club' && perkPoints(save) > 0 ? <span class="badge">{perkPoints(save)}</span> : null}{name === 'league' && unreadNews(save) > 0 ? <span class="badge">{unreadNews(save) > 9 ? '9+' : unreadNews(save)}</span> : null}</span>
                 </Btn>
               );
             })}

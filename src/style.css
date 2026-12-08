@@ -467,3 +467,37 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
   .tc-arrow { padding-top: 0; text-align: center; transform: rotate(90deg); }
 }
 .tc-p .nowrap { white-space: normal; }
+
+/* ---- icons and animations ---------------------------------------------------------- */
+.pxi { image-rendering: pixelated; display: inline-block; flex: none; }
+.tile .ico .pxi { display: block; margin: 0 auto 2px; }
+.tile.locked .pxi { filter: grayscale(1); opacity: .6; }
+/* the team page's tiles pop in one after another */
+.tile { animation: tilein .32s steps(4) both; }
+.grid3 .tile:nth-child(2) { animation-delay: .05s; } .grid3 .tile:nth-child(3) { animation-delay: .1s; } .grid3 .tile:nth-child(4) { animation-delay: .15s; } .grid3 .tile:nth-child(5) { animation-delay: .2s; }
+.tile:active { transform: translateY(3px); }
+@keyframes tilein { from { transform: translateY(10px) scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
+/* screens slide in */
+.screen { animation: slidein .2s steps(4); }
+@keyframes slidein { from { transform: translateX(28px); opacity: .3; } to { transform: none; opacity: 1; } }
+/* credits: the coin spins and the gain floats away */
+.credits { position: relative; display: inline-flex; align-items: center; gap: 4px; }
+.coinspin { animation: coinspin .5s steps(6) 2; }
+@keyframes coinspin { 0% { transform: scaleX(1); } 50% { transform: scaleX(.1); } 100% { transform: scaleX(1); } }
+.floatup { position: absolute; right: 0; top: 100%; font-family: var(--head); font-size: 12px; color: var(--gold); text-shadow: 2px 2px 0 #0e0c18; animation: floatup 1.2s steps(8) forwards; pointer-events: none; }
+@keyframes floatup { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-30px); opacity: 0; } }
+/* confetti and the level-up burst sit over everything */
+.fx-layer { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; }
+.fx-layer.burst { pointer-events: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.conf { position: absolute; top: -12px; animation: fall 2.4s steps(24) forwards; }
+@keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(360deg); } }
+.star { position: absolute; left: 50%; top: 45%; width: 8px; height: 8px; background: var(--gold); box-shadow: 0 0 0 2px #0e0c18; animation: starfly .9s steps(9) forwards; }
+@keyframes starfly { to { transform: translate(var(--dx), var(--dy)) rotate(90deg); opacity: 0; } }
+.burst-box { margin-top: -40px; background: rgba(11,10,20,.9); border-top: 3px solid var(--gold); border-bottom: 3px solid var(--gold); padding: 10px 16px; width: 100%; text-align: center; animation: pop .4s steps(4); }
+.burst-text { font-family: var(--head); font-size: 26px; color: var(--gold); text-shadow: 3px 3px 0 #0e0c18; }
+.burst-sub { font-family: var(--head); font-size: 10px; line-height: 1.6; color: #fff; margin-top: 6px; }
+/* for anyone who asks for less motion */
+@media (prefers-reduced-motion: reduce) {
+  .tile, .screen, .coinspin, .floatup, .burst-box { animation: none !important; }
+  .conf, .star { display: none; }
+}

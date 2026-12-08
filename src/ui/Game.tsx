@@ -1,4 +1,5 @@
 import { QUARTER_SECONDS } from '../core/constants';
+import { Confetti } from './fx';
 import { BADGES, badgeOf } from '../core/badges';
 import { DESKTOP } from '../state/device';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -426,6 +427,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
         {swing && <div class="overlay"><div class="bigcall" style={{ color: swing.color }}>{swing.text}</div></div>}
         {caption && <div class="tvcaption">{caption}</div>}
         {overlay?.kind === 'period' && <div class="overlay dimmed"><div class="bigcall">{overlay.text}</div><div class="head">{away.abbr} {score.away} · {home.abbr} {score.home}</div></div>}
+        {overlay?.kind === 'final' && overlay.post.won && <Confetti />}
         {overlay?.kind === 'final' && (
           <div class="overlay dimmed">
             <div class="bigcall" style={{ color: overlay.post.won ? 'var(--good)' : 'var(--bad)' }}>{overlay.post.won ? 'VICTORY!' : 'DEFEAT'}</div>

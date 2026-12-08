@@ -10,7 +10,7 @@ import { VIEW_H } from '../game/render';
 import { DESKTOP } from '../state/device';
 import { act, getSave } from '../state/store';
 import { Btn } from './kit';
-import { replace } from './router';
+import { back } from './router';
 
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 const last = (name: string): string => name.split(' ').pop() ?? name;
@@ -105,7 +105,7 @@ export function StreetScreen({ params }: { params: Record<string, any> }) {
               {charity && <div class="dim" style={{ fontSize: '17px' }}>The club earns credits and fans, more for a win.</div>}
             </div>
             <Btn kind="primary big" onClick={() => { void run(); }}>Check ball</Btn>
-            <Btn onClick={() => replace(charity ? 'offseason' : 'practice')}>Not now</Btn>
+            <Btn onClick={() => back()}>Not now</Btn>
           </div>
         )}
         {state === 'done' && (
@@ -113,7 +113,7 @@ export function StreetScreen({ params }: { params: Record<string, any> }) {
             <div class="bigcall" style={{ color: won ? 'var(--good)' : 'var(--bad)' }}>{won ? 'YOU RUN THE BLACKTOP' : `${crew.name.toUpperCase()} WIN`}</div>
             <div class="head">{score.us} - {score.them}</div>
             {paid && <div class="gold">{paid}</div>}
-            <Btn kind="primary big" onClick={() => replace(charity ? 'offseason' : 'practice')}>Done</Btn>
+            <Btn kind="primary big" onClick={() => back()}>Done</Btn>
           </div>
         )}
       </div>

@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Credits } from './fx';
 import { HARD_LIMIT, MAX_CONTRACT_YEARS, MAX_SALARY, MIN_DEAL_YEARS, MIN_SALARY, SALARY_CAP } from '../core/constants';
 import { capSpace, limitSpace, payroll, statusOf } from '../core/org/finance';
 import { useSave } from '../state/store';
@@ -34,7 +35,7 @@ export function FinancesScreen(_p: { params: Record<string, any> }) {
       : { big: 'Over the cap: minimum deals only', small: `Other teams' free agents will only get a ${money(MIN_SALARY)} deal from you. You can still re-sign your own players, up to ${money(toLimit)} more.`, cls: 'gold' };
 
   return (
-    <Screen title="Finances" right={<div class="head gold">◉ {save.credits}</div>}>
+    <Screen title="Finances" right={<Credits value={save.credits} team={save.teams[save.userTeamId].colors.primary} />}>
       <Panel title="YOUR MONEY AT A GLANCE" team>
         <div class={`fin-big ${headline.cls}`}>{headline.big}</div>
         <div class="dim" style={{ fontSize: '18px', margin: '2px 0 8px' }}>{headline.small}</div>

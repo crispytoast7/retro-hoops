@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { Burst } from './fx';
 import { TROPHIES, coachLevel, rankName } from '../core/org/progress';
 import { advance, PostGame } from '../core/season/flow';
 import type { BoxLine } from '../core/types';
@@ -47,6 +48,8 @@ export function PostGameScreen({ params }: { params: Record<string, any> }) {
   const periods = r.homeQ.map((_, i) => (i < 4 ? `Q${i + 1}` : `OT${i - 3}`));
   return (
     <div class="screen">
+      {post.levelUp ? <Burst text="LEVEL UP!" sub={`COACH LEVEL ${post.levelUp} · A PERK POINT TO SPEND`} />
+        : (post.playerLevelUps ?? []).some(id => (save.players[id] as { pts?: number } | undefined)?.pts) ? <Burst text="LEVEL UP!" sub={`${(post.playerLevelUps ?? []).filter(id => (save.players[id] as { pts?: number } | undefined)?.pts).map(id => save.players[id].name.split(' ').pop()?.toUpperCase()).join(', ')} · A POINT TO SPEND`} /> : null}
       <div class="topbar"><h1 class={post.won ? 'good' : 'bad'}>{post.won ? 'WIN' : 'LOSS'} · FINAL{r.ot ? ' (OT)' : ''}</h1></div>
       <div class="body">
         <Panel team>
@@ -93,7 +96,7 @@ export function PostGameScreen({ params }: { params: Record<string, any> }) {
               {(post.notes ?? []).map(n => <div class="item" style={{ minHeight: 0 }}><span class={n.good ? 'good' : 'bad'}>{n.text}</span></div>)}
               {(post.form ?? []).map(f => save.players[f.playerId] && (
                 <div class="item tap" style={{ minHeight: 0 }} onClick={() => nav('player', { id: f.playerId })}>
-                  <span class="grow">{short(save.players[f.playerId].name)} {f.up ? (f.form > 0 ? 'is heating up' : f.form === 0 ? 'is back to his usual self' : 'is coming around') : f.form < 0 ? 'has gone cold' : f.form === 0 ? 'has cooled off' : 'cools a little'}</span>
+                  <span class="grow">{short(save.players[f.playerId].name)} {f.up ? (f.form > 1 ? 'is red hot' : f.form > 0 ? 'is in form' : f.form === 0 ? 'is back to his usual self' : 'is coming around') : f.form < -1 ? 'is in a slump' : f.form < 0 ? 'is off form' : f.form === 0 ? 'is back to his usual self' : 'is a little less sharp'}</span>
                   {f.form !== 0 && <span class={`tag form ${f.form > 0 ? 'hot' : 'cold'}`}>{f.form > 0 ? '▲'.repeat(f.form) : '▼'.repeat(-f.form)} {FORM_NAME[f.form]}</span>}
                 </div>
               ))}

@@ -1,5 +1,6 @@
 // You won it all. Stop everything and celebrate.
 import { useEffect, useRef } from 'preact/hooks';
+import { Confetti } from './fx';
 import { setCrowd, sfx, stopCrowd } from '../audio/sfx';
 import { markTip } from '../core/org/progress';
 import type { Moment } from '../core/season/bracket';
@@ -71,6 +72,7 @@ export function ChampionScreen({ params }: { params: Record<string, any> }) {
 
   return (
     <div class="screen champ" style={{ '--c1': me.colors.primary, '--c2': me.colors.secondary } as any}>
+      <Confetti n={90} />
       <canvas class="champ-confetti" ref={confetti} />
       <div class="body" style={{ alignItems: 'center', textAlign: 'center' }}>
         <div class="champ-year">SEASON {save.year}</div>

@@ -1,4 +1,5 @@
 import { effLevel } from '../core/org/economy';
+import { Credits } from './fx';
 import { lotteryOdds, projectedPicks } from '../core/org/mockdraft';
 import type { Save } from '../core/types';
 import { useSave } from '../state/store';
@@ -47,7 +48,7 @@ export function ScoutingScreen(_p: { params: Record<string, any> }) {
   const pc = (v: number) => `${Math.round(v * 100)}%`;
 
   return (
-    <Screen title="Scouting" right={<div class="head gold" title="Credits">◉ {save.credits}</div>}>
+    <Screen title="Scouting" right={<Credits value={save.credits} team={save.teams[save.userTeamId].colors.primary} />}>
       <Panel team title="SCOUTING DEPARTMENT">
         <div class="row between"><span>Reports left this season</span><span class="head gold">{save.scoutPoints}</span></div>
         {picks.length > 0 && <div class="row between"><span>Projected pick{picks.length > 1 ? "s" : ""}</span><span class="head gold">{picks.map(pk => `#${pk.overall}`).join(' · ')}</span></div>}

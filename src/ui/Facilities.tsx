@@ -1,4 +1,5 @@
 import { TAP } from '../state/device';
+import { Credits } from './fx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { choresList, doChores } from '../core/org/chores';
@@ -51,7 +52,7 @@ export function FacilitiesScreen(_p: { params: Record<string, any> }) {
   };
 
   return (
-    <Screen title="Facilities" section="club" right={<div class="head gold">◉ {save.credits}</div>}>
+    <Screen title="Facilities" section="club" right={<Credits value={save.credits} team={save.teams[save.userTeamId].colors.primary} />}>
       <div class="clubview-wrap">
         <ClubView save={save} onPick={pick} />
         <div class="dim clubview-hint">{TAP} a building to see it. Every upgrade shows up here.</div>

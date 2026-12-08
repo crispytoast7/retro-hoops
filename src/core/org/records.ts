@@ -96,6 +96,9 @@ export function settleRecords(save: Save): string[] {
   return out;
 }
 
+/** A single-game record worth stopping the game for: below these the book is still filling up (a new league starts
+ *  with it empty), so the old mark is beaten quietly. */
+export const GAME_RECORD_FLOOR: Record<RecStat, number> = { pts: 35, reb: 16, ast: 13, tpm: 7, stl: 6, blk: 6 };
 /** For the game screen: what each of your players needs in this game to break a record, single-game ones included. */
 export function recordTargets(save: Save): { playerId: number; stat: RecStat; need: number; label: string }[] {
   const out: { playerId: number; stat: RecStat; need: number; label: string }[] = [];
@@ -103,7 +106,7 @@ export function recordTargets(save: Save): { playerId: number; stat: RecStat; ne
   const me = save.teams[save.userTeamId];
   for (const stat of STATS) {
     const rec = save.records[`game.${stat}`];
-    if (!rec || rec.value < 5) continue;
+    if (!rec || rec.value < GAME_RECORD_FLOOR[stat]) continue;
     for (const id of me.roster) if (rec.playerId !== id) out.push({ playerId: id, stat, need: rec.value + 1, label: 'CLUB SINGLE-GAME RECORD' });
   }
   return out;

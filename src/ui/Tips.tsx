@@ -1,5 +1,6 @@
 // Explainers and trophy pop-ups, shown over the hub and the offseason screens.
 import { pcText } from '../state/device';
+import { Confetti } from './fx';
 import { TROPHIES, markTip, nextTip, prog } from '../core/org/progress';
 import type { Tip } from '../core/org/progress';
 import { useEffect, useState } from 'preact/hooks';
@@ -21,6 +22,7 @@ export function ProgressHost({ route }: { route: string }) {
   if (fresh.length) {
     return (
       <Modal>
+        <Confetti n={40} />
         <h3>TROPHY{fresh.length > 1 ? 'S' : ''} UNLOCKED</h3>
         <div class="list">
           {fresh.map(id => { const t = TROPHIES.find(x => x.id === id)!; return (
