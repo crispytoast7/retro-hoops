@@ -98,7 +98,7 @@ export const WHATS_NEW: { id: string; text: string }[] = [
   { id: 'n_sim', text: 'Simming a game pays half the credits and half the XP. Play the ones that matter.' },
   { id: 'n_heat', text: 'The heat meter: score and stop them to heat up. ON FIRE makes your shooters deadly.' },
   { id: 'n_crunch', text: 'Close games go live in the last two minutes: you call every trip, at both ends.' },
-  { id: 'n_street', text: 'Streetball has its own tile on the team page: your best three, first to 11.' },
+  { id: 'n_street2', text: 'Once a summer, at training camp: a Streetball charity game on the Blacktop, first to 11.' },
   { id: 'n_look', text: 'Club > Look: pick your floor and your kits. More unlock as you win.' },
   { id: 'n_trades', text: 'Trades are easier: Sell, Buy, Offers and Free Agents, with a meter for every deal.' },
   { id: 'n_draft', text: 'A draft lottery for the worst clubs, and some prospects turn out to be steals or busts.' },

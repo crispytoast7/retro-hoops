@@ -35,11 +35,11 @@ import { holdTips } from './Tips';
 
 const TILES: [string, string, IconName][] = [
   ['roster', 'Roster', 'roster'], ['lineup', 'Lineup', 'lineup'], ['practice', 'Practice', 'practice'],
-  ['club', 'Club', 'club'], ['street', 'Streetball', 'street'], ['trades', 'Trades', 'trades'], ['scouting', 'Scouting', 'scouting'], ['league', 'League', 'league'],
+  ['club', 'Club', 'club'], ['trades', 'Trades', 'trades'], ['scouting', 'Scouting', 'scouting'], ['league', 'League', 'league'],
 ];
 /** The hub's two areas. Club holds facilities, staff and the coach; League holds standings, schedule, stats, news and history. */
 const GROUPS: [string, string[]][] = [
-  ['YOUR TEAM', ['roster', 'lineup', 'practice', 'club', 'street']],
+  ['YOUR TEAM', ['roster', 'lineup', 'practice', 'club']],
   ['AROUND THE LEAGUE', ['trades', 'scouting', 'league']],
 ];
 const EFFECT_LABEL: Record<Effect['k'], string> = {
@@ -381,7 +381,7 @@ export function HubScreen(_p: { params: Record<string, any> }) {
           {TILES.filter(t => names.includes(t[0])).map(([name, label, ico]) => {
               const sec = name === 'club' || name === 'league' ? name : null;
               const first = sec ? sectionStart(save, sec) : null;
-              const open = name === 'practice' || name === 'street' || (sec ? !!first : isUnlocked(save, name as Feature));
+              const open = name === 'practice' || (sec ? !!first : isUnlocked(save, name as Feature));
               // a section waits on whichever of its parts opens first; on its own, an area waits on itself
               const f = (sec === 'club' ? 'staff' : sec === 'league' ? 'standings' : name) as Feature;
               if (!open) return (

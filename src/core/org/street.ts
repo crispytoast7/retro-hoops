@@ -1,6 +1,6 @@
 // Streetball on the Blacktop: your best three against a crew of locals, make it, take it.
-// Buckets count one, deep shots two, first to eleven and you have to win by two. Any time for fun from
-// Practice; once a summer it is a charity game that pays the club.
+// Buckets count one, deep shots two, first to eleven and you have to win by two. It comes round once a
+// summer, at training camp, as a charity game that pays the club.
 import { ovr } from '../ratings';
 import type { Rng } from '../rng';
 import type { Player, Save } from '../types';
