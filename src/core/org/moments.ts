@@ -350,14 +350,16 @@ export function rollMoment(save: Save, rng: Rng): void {
   if (st.pending || st.count >= MOMENTS_PER_SEASON) return;
   const c = cal(save);
   let m: BigMoment | null = null;
-  // a player who wants out always gets his moment
-  m = demand(save);
-  if (!m && save.week === c.deadlineWeek) m = deadline(save, rng);
-  // an owner at the end of his patience does not wait his turn
-  if (!m && save.week >= 3) m = ultimatum(save);
-  // one thing a week at most: nothing more on a quiet week, or when an event is already waiting
   // a new coach gets a few games to settle in, and fewer of them in his first season
   const rookie = save.coach.seasons === 0;
+  // deadline day is the last chance to deal, so it always comes
+  if (save.week === c.deadlineWeek) m = deadline(save, rng);
+  // otherwise one thing a week at most: a locker-room event already waiting means no moment on top of it
+  if (!m && save.pendingEvent) return;
+  // a player who wants out gets his moment (once the season has had a few weeks)
+  if (!m) m = !rookie || save.week >= 4 ? demand(save) : null;
+  // an owner at the end of his patience does not wait his turn
+  if (!m && save.week >= 3) m = ultimatum(save);
   if (!m && save.week >= (rookie ? 4 : 2) && !quietWeek(save) && !save.pendingEvent && rng.chance(rookie ? 0.35 : 0.5)) {
     const options = [trash, extension, breakout, poach, feud, minutes, nightout, hurt, refs, vow, revenge, rumour, wantsout].map(f => f(save)).filter((x): x is BigMoment => !!x);
     if (options.length) m = rng.pick(options);
@@ -525,7 +527,7 @@ export function resolveMoment(save: Save, idx: number, rng?: Rng): MomentResult 
       st.done.push('rumour');
       if (idx === 0) { owner(5); fans(2); r = { text: '"I am not going anywhere." The city exhales.', good: true }; }
       else if (idx === 1) { save.coach.rep = clamp(save.coach.rep + 2, 0, 100); owner(-4); r = { text: 'Your silence says plenty. Your stock around the league goes up.', good: false }; }
-      else { save.credits += 5; owner(-7); r = { text: `${save.owner.name} signs the cheque without looking at you.`, good: true }; }
+      else { save.credits += 5; owner(-7); r = { text: `${save.owner.name} signs the check without looking at you.`, good: true }; }
       break;
     }
     case 'wantsout': {

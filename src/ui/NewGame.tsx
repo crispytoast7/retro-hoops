@@ -38,7 +38,7 @@ export function NewGameScreen(_p: { params: Record<string, any> }) {
             <div class="col grow">
               <Btn kind="small" onClick={() => setLook({ ...look, skin: (look.skin + 1) % 5 })}>Skin</Btn>
               <Btn kind="small" onClick={() => setLook({ ...look, hair: (look.hair + 1) % 6 })}>Hair</Btn>
-              <Btn kind="small" onClick={() => setLook({ ...look, hairColor: (look.hairColor + 1) % 5 })}>Hair colour</Btn>
+              <Btn kind="small" onClick={() => setLook({ ...look, hairColor: (look.hairColor + 1) % 5 })}>Hair color</Btn>
             </div>
           </div>
         </Panel>

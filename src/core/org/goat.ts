@@ -54,6 +54,8 @@ function note(save: Save, f: Facts, r: Reporter, rank: number): string {
 
 /** Publish a reporter's all-time top ten. Picks the reporter by rotation. */
 export function publishGoatList(save: Save, when: 'midseason' | 'summer'): GoatList | null {
+  // an all-time list needs some time behind it
+  if (save.year < 3) return null;
   const pool = Object.values(save.players).map(p => facts(save, p)).filter(f => f.gp >= 10);
   if (pool.length < 12) return null;
   const n = (save.year * 2 + (when === 'summer' ? 1 : 0)) % REPORTERS.length;

@@ -125,6 +125,11 @@ export function startCampDrill(save: Save, playerId: number): string | null {
   off.campDrills = (off.campDrills ?? 0) + 1;
   return null;
 }
+/** Backing out before the first shot gives the session back. */
+export function cancelCampDrill(save: Save): void {
+  const off = save.offseason;
+  if (off && (off.campDrills ?? 0) > 0) off.campDrills = (off.campDrills ?? 0) - 1;
+}
 /** XP for a session: every make counts, and a hot hand earns a bonus. */
 export const campDrillXp = (makes: number): number => makes * 12 + (makes >= CAMP_SHOTS ? 30 : makes >= CAMP_SHOTS - 1 ? 15 : 0);
 /** Pay out a finished session. Returns the XP given and the levels he gained. */

@@ -29,7 +29,7 @@ export const EVENTS: EventTemplate[] = [
         effects: [mo(5), tm(-6), ow(-2)],
         byTrait: { Lazy: { result: 'He takes this as a standing invitation.', effects: [mo(6), tm(-9), ow(-3)] } },
       },
-      { label: 'Fine him', result: 'A small cheque and a big lesson.', effects: [mo(-4), cr(2), tm(2)] },
+      { label: 'Fine him', result: 'A small check and a big lesson.', effects: [mo(-4), cr(2), tm(2)] },
     ],
   },
   {
@@ -192,7 +192,7 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'veteran_mentor', title: 'Vet Takes a Kid Under His Wing', subject: 'veteran',
-    text: '{player} offers to mentor the rookie class. He has a binder. It is a very large binder.',
+    text: '{player} offers to mentor the young players. He has a binder. It is a very large binder.',
     choices: [
       {
         label: 'Encourage it', result: 'The rookies learn, the vet feels needed.',
@@ -503,7 +503,7 @@ export const EVENTS: EventTemplate[] = [
   },
   {
     id: 'big_win_party', title: 'Victory Lap', subject: 'none',
-    text: 'After a big win the team wants a night out. {coach} is allowed to say yes. {coach} is also allowed to say no.',
+    text: 'After a big win the team wants a night out. It is your call.',
     choices: [
       { label: 'Allow it', result: 'Great vibes, a little bleary the next morning.', effects: [tm(8), ow(-2)] },
       { label: 'Team curfew, quiet celebration', result: 'Spirits dip but heads are clear.', effects: [tm(-2), rp(1), ow(2)] },

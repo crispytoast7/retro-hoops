@@ -50,7 +50,7 @@ export function HistoryScreen(_p: { params: Record<string, any> }) {
 
   return (
     <Screen title="History" section="league" team={me}>
-      <Tabs tabs={TABS} value={tab} onChange={setTab} labels={{ 'Hall of Fame': 'HoF' }} />
+      <Tabs tabs={TABS} value={tab} onChange={setTab} labels={{ 'Hall of Fame': 'HoF', Seasons: 'Years', Banners: 'Titles' }} />
 
       {tab === 'Seasons' && (save.history.length === 0
         ? <Panel><div class="dim">No seasons completed yet.</div></Panel>

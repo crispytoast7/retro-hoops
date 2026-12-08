@@ -27,7 +27,7 @@ export function offerObjectives(save: Save, gameId: number): Objective[] {
     { kind: 'win10', text: 'Win by 10 or more', reward: '+4 credits', n: 10 },
     { kind: 'threes', text: 'Make 3 threes yourself', reward: '+3 credits', n: 3 },
     { kind: 'dunks', text: 'Throw down 2 dunks yourself', reward: 'Fans +5', n: 2 },
-    { kind: 'perfect', text: 'Hit 4 dead-centre shots', reward: '+3 credits', n: 4 },
+    { kind: 'perfect', text: 'Hit 4 dead-center shots', reward: '+3 credits', n: 4 },
     { kind: 'hold', text: `Hold them under ${full ? 105 : 50} points`, reward: 'Owner +4', n: full ? 105 : 50 },
     { kind: 'clean', text: 'No turnovers in your key moments', reward: '+3 credits', n: 0 },
     { kind: 'oop', text: 'Finish an alley-oop', reward: 'Fans +4, +1 credit', n: 1 },

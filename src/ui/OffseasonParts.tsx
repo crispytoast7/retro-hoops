@@ -108,7 +108,7 @@ export function ProspectRow(p: { save: Save; player: Player; onClick?: () => voi
       <div class="col grow" style={{ gap: '4px' }}>
         <div class="row">
           <span class="tag pos">{pl.pos}</span>
-          <div class="grow nowrap"><NameLink id={pl.id} name={pl.name} /></div>
+          <div class="grow" style={{ minWidth: 0 }}><NameLink id={pl.id} name={pl.name} /></div>
           {p.mock && <span class={`tag ${p.mock.near ? 'gold' : ''}`} title="Where he is expected to go">#{p.mock.rank}</span>}
           {p.right}
           {v.known
@@ -150,7 +150,7 @@ export function ProspectBoard(p: { save: Save; ids: readonly number[]; onPick?: 
       <PosFilter value={pos} onChange={setPos} />
       <div class="row ox-chips">
         <span class="head dim">SORT</span>
-        <div class="grow"><Tabs tabs={(picks.length ? ['Range', 'Overall', 'Age'] : ['Overall', 'Age']) as ('Range' | 'Overall' | 'Age')[]} value={sort} onChange={setSort} labels={{ Range: 'Your range', Overall: 'Est. overall', Age: 'Youngest' }} /></div>
+        <div class="grow"><Tabs tabs={(picks.length ? ['Range', 'Overall', 'Age'] : ['Overall', 'Age']) as ('Range' | 'Overall' | 'Age')[]} value={sort} onChange={setSort} labels={{ Range: 'In range', Overall: 'Best', Age: 'Youngest' }} /></div>
       </div>
       <div class="panel list ox-list">
         {rows.length

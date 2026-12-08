@@ -321,7 +321,7 @@ export interface KitStyle { id: string; name: string; how: string; ok: (save: Sa
 export const KITS: KitStyle[] = [
   { id: 'home', name: 'Home', how: 'Yours from day one.', ok: () => true, colors: c => c },
   { id: 'white', name: 'Away Whites', how: 'Yours from day one.', ok: () => true, colors: c => ({ primary: '#f4f4f4', secondary: c.primary }) },
-  { id: 'swap', name: 'Colour Swap', how: 'Yours from day one.', ok: () => true, colors: c => ({ primary: c.secondary, secondary: c.primary }) },
+  { id: 'swap', name: 'Color Swap', how: 'Yours from day one.', ok: () => true, colors: c => ({ primary: c.secondary, secondary: c.primary }) },
   { id: 'throwback', name: 'Throwback', how: 'Reach coach level 4.', ok: s => coachLevel(s) >= 4, colors: () => ({ primary: '#efe3c2', secondary: '#7a3b1e' }) },
   { id: 'city', name: 'City Blackout', how: 'Beat your rival 3 times.', ok: s => rivalWins(s) >= 3, colors: c => ({ primary: '#1d1a24', secondary: c.secondary }) },
 ];

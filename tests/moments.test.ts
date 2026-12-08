@@ -176,7 +176,8 @@ describe('GOAT lists', () => {
     // collected as they are published: the news only keeps its latest 200 items
     const found = new Map<string, NonNullable<Save['news'][number]['list']>>();
     const collect = () => { for (const n of save.news) if (n.list && (n.list.kind ?? 'goat') === 'goat') found.set(n.text, n.list); };
-    for (let season = 0; season < 3; season++) {
+    // the lists start in season 3, once there is some history to rank
+    for (let season = 0; season < 5; season++) {
       const { takeJob } = await import('../src/core/org/people');
       for (let i = 0; i < 60 && save.phase !== 'offseason'; i++) {
         if (save.fired) takeJob(save, save.fired.offers[0], true);
@@ -198,5 +199,5 @@ describe('GOAT lists', () => {
       expect(l.rows[0].note.length).toBeGreaterThan(5);
     }
     expect(new Set(lists.map(l => l.by)).size).toBe(3);
-  }, 60000);
+  }, 150000);
 });

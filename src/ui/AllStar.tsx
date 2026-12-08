@@ -209,7 +209,7 @@ export function AllStarScreen(_p: { params: Record<string, any> }) {
         )}
       </div>
       <div class="ticker"><div class="lines"><div style={{ whiteSpace: 'normal' }}>
-        {stage === 'three' ? 'Dead centre is a bonus point. Make three in a row and every make after it is worth one more.'
+        {stage === 'three' ? 'Dead center is a bonus point. Make three in a row and every make after it is worth one more.'
           : stage === 'dunk' ? `${DESKTOP ? 'Press Space' : 'Tap'} on each beat: the green strip to jump, then as each ring closes. Only the easy-timing dunks flash green.`
             : 'The league stops for a weekend. The season picks up after it.'}
       </div></div></div>

@@ -261,7 +261,7 @@ export function evaluateTrade(save: Save, offer: TradeOffer, teamId: number): Tr
   const short = b.margin - b.score;
   let message: string;
   if (tax > 0 && tax >= short * 0.5) {
-    message = vary(["We don't do favours for our rivals. It'll cost you extra.", 'For you? The price just went up.', "Help our rivals? Only if you overpay."], offer);
+    message = vary(["We don't do favors for our rivals. It'll cost you extra.", 'For you? The price just went up.', "Help our rivals? Only if you overpay."], offer);
   } else if (b.sellsBest && team.strategy === 'contend' && b.mostlyPicks) {
     message = vary(["We're trying to win now. He's not going anywhere for picks.", "Picks don't help us this year. He stays."], offer);
   } else if (b.spaceCost > 0 && b.spaceCost >= short * 0.6) {

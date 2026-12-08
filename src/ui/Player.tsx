@@ -15,6 +15,7 @@ import { act, getSave, touch, useSave } from '../state/store';
 import { Trainer } from './Trainer';
 import { ceilingView, scoutCeiling } from '../core/org/economy';
 import { Btn, Meter, Panel, Screen, Sprite, Stars, avg, confirmDialog, fullName, money, pct, short, toast } from './kit';
+import { ProspectRow } from './OffseasonParts';
 import { back, nav, replace } from './router';
 
 const TRAIT_DESC: Record<Trait, string> = {
@@ -107,6 +108,10 @@ export function PlayerScreen({ params }: { params: Record<string, any> }) {
           <Btn kind="small primary" onClick={() => replace('player', { id: waiting[0].id })}>{short(waiting[0].name)} ›</Btn>
         </div>
       )}
+      {/* a prospect's page shows what the scouts know, and the Scout button, rather than nothing */}
+      {(prospect || save.draftClass.includes(p.id) || save.offseason?.prospects.includes(p.id)) && (
+        <Panel title="SCOUTING REPORT"><div class="list"><ProspectRow save={save} player={p} /></div></Panel>
+      )}
       {!prospect && (
         <Panel title={spending ? 'LEVEL UP' : 'RATINGS'}>
           {spending && (
@@ -138,7 +143,7 @@ export function PlayerScreen({ params }: { params: Record<string, any> }) {
         <div class="list">
           <div class="item"><div class="grow"><div>{p.trait}</div><div class="dim" style={{ fontSize: '16px' }}>{TRAIT_DESC[p.trait]}</div></div></div>
           {team && <div class="item"><Meter label="MORALE" value={p.morale} /></div>}
-          <div class="item"><span class="grow">Contract</span><span>{p.teamId !== null ? `${money(p.contract.salary)} · ${p.contract.years} yr${p.contract.years === 1 ? '' : 's'} left` : prospect ? 'Rookie deal when drafted' : `Asks about ${money(marketSalary(p))}`}</span></div>
+          <div class="item" style={{ gap: '8px' }}><span class="grow">Contract</span><span class="right">{p.teamId !== null ? `${money(p.contract.salary)} · ${p.contract.years} yr${p.contract.years === 1 ? '' : 's'} left` : prospect ? 'Rookie deal when drafted' : `Asks about ${money(marketSalary(p))}`}</span></div>
           {p.origin && <div class="item"><span class="grow">From</span><span>{p.origin}</span></div>}
           {p.draft && <div class="item"><span class="grow">Drafted</span><span>Season {p.draft.year}, round {p.draft.round}, pick {p.draft.pick} ({save.teams[p.draft.teamId].abbr})</span></div>}
           {p.awards.length > 0 && <div class="item"><span class="grow">Awards</span><span class="gold right">{p.awards.join(', ')}</span></div>}

@@ -393,7 +393,16 @@ export function HubScreen(_p: { params: Record<string, any> }) {
 
         <Panel title={sponsor ? 'SEASON GOALS' : "OWNER'S GOALS"}>
           <div class="list">
-            {save.owner.goals.map(gl => <div class="item"><span class="grow">{gl.text}</span>{gl.done ? <span class="tag good">MET</span> : gl.failed ? <span class="tag bad">MISSED</span> : null}</div>)}
+            {save.owner.goals.map(gl => {
+              // progress as the season goes, where there is something to count
+              const live = !gl.done && !gl.failed && save.phase !== 'offseason';
+              const wins = gl.kind === 'wins' && live ? `${me.record.w}/${gl.target}` : null;
+              const young = gl.kind === 'develop' && live ? me.lineup.some(id => save.players[id]?.age <= 23) : null;
+              return <div class="item"><span class="grow">{gl.text}</span>
+                {gl.done ? <span class="tag good">MET</span> : gl.failed ? <span class="tag bad">MISSED</span>
+                  : wins ? <span class={`tag ${me.record.w >= (gl.target ?? 0) ? 'good' : ''}`}>{wins}{me.record.w >= (gl.target ?? 0) ? ' ✓' : ''}</span>
+                  : young !== null ? <span class={`tag ${young ? 'good' : ''}`}>{young ? 'ON TRACK' : 'NOT YET'}</span> : null}</div>;
+            })}
             {sponsor && (() => { const [v, t] = sponsorProgress(save, sponsor); return (
               <div class="item"><div class="grow"><div>{sponsor.name}: {sponsor.text.toLowerCase()}</div><div class="dim" style={{ fontSize: '17px' }}>Sponsor deal · {sponsor.paid ? 'paid' : `${v}/${t}`}</div></div><span class={`tag ${sponsor.paid ? 'good' : 'gold'}`}>{sponsor.paid ? 'PAID' : `◉ +${sponsor.credits}`}</span></div>
             ); })()}

@@ -157,6 +157,8 @@ const DRILLS: [RatingKey, string, string][] = [
   ['def', 'Defensive bootcamp', 'Defense'], ['pas', 'Passing drills', 'Passing'], ['reb', 'Box-out drills', 'Rebounding'], ['spd', 'Speed work', 'Speed'],
 ];
 const last = (p: Player): string => shortName(p.name);
+/** A player as a plan names him: short name and position, so you know who is meant. */
+const who = (p: Player): string => `${shortName(p.name)} (${p.pos})`;
 interface Weighted { plan: Plan; w: number }
 
 function candidates(save: Save, rng: Rng): Weighted[] {
@@ -176,16 +178,16 @@ function candidates(save: Save, rng: Rng): Weighted[] {
     const open = DRILLS.filter(([k]) => p.ratings[k] < 97);
     // (a player with nothing left to train still uses up the roll, so the week's other plans come out the same)
     const d = rng.pick(open.length ? open : DRILLS);
-    if (open.length) add(3, { id: `drill_${d[0]}`, group: 'train', title: `${d[1]} with ${last(p)}`, effect: `${d[2]} +2 for good`, playerId: p.id, key: d[0] });
+    if (open.length) add(3, { id: `drill_${d[0]}`, group: 'train', title: `${d[1]} with ${who(p)}`, effect: `${d[2]} +2 for good`, playerId: p.id, key: d[0] });
   }
   if (bench.length >= 3) add(2, { id: 'scrimmage', group: 'train', title: 'Bench scrimmage', effect: `All ${bench.length} bench players gain 25 XP` });
   const vet = fit.filter(p => p.age >= 30).sort((a, b) => ovr(b) - ovr(a))[0];
   const kid = fit.filter(p => p.age <= 23 && p.potential < 97 && p.id !== vet?.id).sort((a, b) => b.potential - a.potential)[0];
-  if (vet && kid) add(2, { id: 'mentor', group: 'train', title: `${last(vet)} mentors ${last(kid)}`, effect: `${last(kid)}: 40 XP and a higher ceiling`, playerId: kid.id, otherId: vet.id });
+  if (vet && kid) add(2, { id: 'mentor', group: 'train', title: `${who(vet)} mentors ${who(kid)}`, effect: `${last(kid)}: 40 XP and a higher ceiling`, playerId: kid.id, otherId: vet.id });
   add(1.6, { id: 'twoaday', group: 'train', title: 'Two-a-day practices', effect: 'Starters gain 30 XP each. Morale -4, and someone may pick up a knock' });
   if (room.length) {
     const p = rng.pick(room);
-    add(1.4, { id: 'science', group: 'train', title: `Sports-science trial: ${last(p)}`, effect: '2 in 3: +4 to a rating. 1 in 3: he misses a week', playerId: p.id });
+    add(1.4, { id: 'science', group: 'train', title: `Sports-science trial: ${who(p)}`, effect: '2 in 3: +4 to a rating. 1 in 3: he misses a week', playerId: p.id });
   }
 
   // -- prep: an edge for this game only
@@ -201,17 +203,17 @@ function candidates(save: Save, rng: Rng): Weighted[] {
 
   // -- club: money, people, the long game
   const star = fit.slice().sort((a, b) => ovr(b) - ovr(a))[0];
-  if (star) add(2.2, { id: 'sponsorday', group: 'club', title: `Sponsor shoot with ${last(star)}`, effect: `+3 credits. ${last(star)}'s morale -6`, playerId: star.id });
+  if (star) add(2.2, { id: 'sponsorday', group: 'club', title: `Sponsor shoot with ${who(star)}`, effect: `+3 credits. ${last(star)}'s morale -6`, playerId: star.id });
   if (save.fans < 92) add(2, { id: 'fanday', group: 'club', title: 'Open practice for the fans', effect: 'Fan support +5' });
-  if (save.owner.approval < 85) add(save.owner.approval < 35 ? 4 : 1.6, { id: 'owner', group: 'club', title: `Lunch with ${save.owner.name}`, effect: 'Owner approval +5' });
+  if (save.owner.approval < 85) add(save.owner.approval < 35 ? 4 : 1.6, { id: 'owner', group: 'club', title: `Lunch with the owner, ${save.owner.name}`, effect: 'Owner approval +5' });
   if (save.credits >= 1) add(1.6, { id: 'dinner', group: 'club', title: 'Team dinner, on you', effect: 'Costs 1 credit. Team morale +7' });
   add(1.6, { id: 'media', group: 'club', title: `Sit down with the ${me.city} press`, effect: 'Reputation +3: better coordinators will listen' });
   add(1.6, { id: 'community', group: 'club', title: 'Community day', effect: 'Fan support +3, owner approval +2' });
   if (save.credits >= 2) add(1.5, { id: 'gear', group: 'club', title: 'New gear for everyone', effect: 'Costs 2 credits. Every player gains 15 XP' });
   const hurt = ps.filter(p => p.injury && p.injury.weeks >= 2 && p.injury.desc !== 'suspended').sort((a, b) => ovr(b) - ovr(a))[0];
-  if (hurt) add(starters.has(hurt.id) || ovr(hurt) >= 76 ? 5 : 2.5, { id: 'rehab', group: 'club', title: `Rehab focus: ${last(hurt)}`, effect: 'Back a week sooner', playerId: hurt.id });
+  if (hurt) add(starters.has(hurt.id) || ovr(hurt) >= 76 ? 5 : 2.5, { id: 'rehab', group: 'club', title: `Rehab focus: ${who(hurt)}`, effect: 'Back a week sooner', playerId: hurt.id });
   const sad = fit.filter(p => p.morale < 45).sort((a, b) => a.morale - b.morale)[0];
-  if (sad) add(4, { id: 'sitdown', group: 'club', title: `Sit down with ${last(sad)}`, effect: 'His morale +15', playerId: sad.id });
+  if (sad) add(4, { id: 'sitdown', group: 'club', title: `Sit down with ${who(sad)}`, effect: 'His morale +15', playerId: sad.id });
   if (g && g.homeId === me.id) add(2.2, { id: 'promo', group: 'club', title: 'Ticket promotion', effect: 'Double gate credits this game. Fans +2' });
   if (isUnlocked(save, 'scouting') && save.phase === 'regular' && save.draftClass.some(id => save.players[id]?.scouted === false)) add(1.8, { id: 'scout', group: 'club', title: 'Scouting trip', effect: '2 extra scouting reports' });
   if (isUnlocked(save, 'trades') && save.phase === 'regular' && save.week <= cal(save).deadlineWeek) add(1.3, { id: 'gem', group: 'club', title: 'Follow a tip from an old friend', effect: 'A young unknown with a high ceiling joins the free agents' });
@@ -334,7 +336,7 @@ export function doPlan(save: Save, id: string, rng: Rng): string | null {
       result = cold.length ? `Fresh legs. ${cold.map(last).join(', ')} look more like themselves.` : 'Fresh legs all round.';
       break;
     }
-    case 'sponsorday': save.credits += 3; if (p) p.morale = clamp(p.morale - 6, 0, 100); result = `The cheque cleared. ${p ? last(p) : 'Your star'} hated every minute.`; break;
+    case 'sponsorday': save.credits += 3; if (p) p.morale = clamp(p.morale - 6, 0, 100); result = `The check cleared. ${p ? last(p) : 'Your star'} hated every minute.`; break;
     case 'fanday': save.fans = clamp(save.fans + 5, 0, 100); result = 'The stands were full for a practice. The city is buzzing.'; break;
     case 'owner': save.owner.approval = clamp(save.owner.approval + 5, 0, 100); result = `${save.owner.name} left in a good mood.`; break;
     case 'dinner': if (save.credits < 1) return null; save.credits -= 1; moraleAll(save, 7); result = 'Good food, bad karaoke. The room is closer for it.'; break;

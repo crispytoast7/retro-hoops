@@ -2,7 +2,7 @@
 // and every one he makes is XP in his pocket.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
-import { CAMP_SHOTS, campDrillXp, finishCampDrill } from '../core/offseason/offseason';
+import { CAMP_SHOTS, campDrillXp, cancelCampDrill, finishCampDrill } from '../core/offseason/offseason';
 import { courtFor, myKit, perk } from '../core/org/progress';
 import type { Player, Save } from '../core/types';
 import { Arcade } from '../game/arcade';
@@ -93,6 +93,7 @@ export function CampDrill({ save, playerId, onClose }: { save: Save; playerId: n
               <div class="dim" style={{ fontSize: '17px' }}>Only his baskets count. 12 XP a make, {campDrillXp(CAMP_SHOTS) - 12 * CAMP_SHOTS} more for a perfect five.</div>
             </div>
             <Btn kind="primary big" onClick={() => { void run(); }}>Start</Btn>
+            <Btn onClick={() => { act(sv => cancelCampDrill(sv)); onClose(); }}>Back</Btn>
           </div>
         )}
         {state === 'done' && result && (

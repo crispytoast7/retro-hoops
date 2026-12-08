@@ -178,7 +178,7 @@ export function DraftStep({ save }: { save: Save }) {
               const mine = s.teamId === me.id;
               return (
                 <div class={`item ${mine ? 'sel' : ''}`} style={{ minHeight: '34px' }}>
-                  <span class="head dim" style={{ width: '62px' }}>R{s.round} #{s.pick}</span>
+                  <span class="head dim nowrap" style={{ width: '62px', flex: 'none' }}>R{s.round} #{s.pick}</span>
                   <span class="swatch" style={{ background: t.colors.primary }} />
                   <span class="grow nowrap">{t.city}</span>
                   {mine ? <span class="tag gold">YOU</span> : i === 0 ? <span class="tag">NOW</span> : null}
@@ -210,7 +210,8 @@ export function DraftStep({ save }: { save: Save }) {
           <h3>ROUND {slot.round}, PICK {slot.pick} · #{(slot.round - 1) * NUM_TEAMS + slot.pick} OVERALL</h3>
           <div class="list"><ProspectRow save={save} player={pickPlayer} /></div>
           <div class="row between"><span class="dim">Rookie deal</span><span class="gold">{dealText(rookieContract(slot.round, slot.pick).salary, rookieContract(slot.round, slot.pick).years)}</span></div>
-          <div class="row between"><span class="dim">Payroll · roster</span><span class="row" style={{ gap: '6px' }}>{money(payroll(save, me))} <CapTag status={capStatus(save, me)} /> {me.roster.length}/{ROSTER_MAX}</span></div>
+          <div class="row between"><span class="dim">Payroll</span><span class="row" style={{ gap: '6px' }}>{money(payroll(save, me))} <CapTag status={capStatus(save, me)} /></span></div>
+          <div class="row between"><span class="dim">Roster</span><span class="nowrap">{me.roster.length}/{ROSTER_MAX}</span></div>
           <div class="dim cap-note">A drafted player can always be signed to his rookie deal, whatever your payroll.</div>
           <div class="row">
             <Btn class="grow" onClick={() => setSel(null)}>Cancel</Btn>

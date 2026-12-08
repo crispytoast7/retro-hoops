@@ -74,7 +74,7 @@ export function Trainer({ save, player: p, mode, onDone }: { save: Save; player:
                 <div class="row" style={{ gap: '6px' }}>{RATING_NAMES[k]}{k === best && can && <span class="tag gold">BEST</span>}</div>
                 <div class="row" style={{ gap: '6px' }}><Stars v={v} /><span class="ox-prog" title="Progress to the next half star"><span style={{ width: `${Math.round(halfStarProgress(v) * 100)}%` }} /></span></div>
               </div>
-              {can && <span class={`tr-fx ${pv.ovr > 0 ? 'good' : 'dim'}`}>{pv.gain <= 0 ? '' : pv.ovr > 0 ? `OVR +${pv.ovr}` : `+${pv.gain}`}</span>}
+              {can && <span class={`tr-fx ${pv.ovr > 0 ? 'good' : 'dim'}`}>{pv.gain > 0 && pv.ovr > 0 ? `OVR +${pv.ovr}` : ''}</span>}
               {can && <Btn kind="small primary" disabled={off} silent onClick={() => tapIt(k)}>{mode === 'camp' ? `+ ◉${cost}` : `+${by}`}</Btn>}
             </div>
           );
