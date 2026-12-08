@@ -4,6 +4,26 @@ import type { Save } from '../core/types';
 import { migrate } from './persist';
 
 const TAG = '#moveSave=';
+/** The old address, where saves from before the move still sit in each browser. */
+export const OLD_SITE = 'https://crispytoast7.github.io/';
+const CHECKED = 'retro-hoops-oldcheck';
+
+/**
+ * On the new address with no save yet: look at the old address once, in case this browser played there.
+ * The page there sends the save back in the link, or comes straight back with #noOldSave.
+ * Returns true when it is on its way there (so nothing should render).
+ */
+export function checkOldSite(hasSave: boolean): boolean {
+  if (typeof location === 'undefined' || location.hostname !== 'retrohoops.austinf.me') return false;
+  try {
+    if (location.hash === '#noOldSave') { localStorage.setItem(CHECKED, '1'); history.replaceState(null, '', location.pathname + location.search); return false; }
+    if (hasSave || localStorage.getItem(CHECKED)) return false;
+    localStorage.setItem(CHECKED, '1');
+    if (localStorage.getItem(CHECKED) !== '1') return false; // storage blocked: never risk a loop
+  } catch { return false; }
+  location.replace(OLD_SITE + '?auto');
+  return true;
+}
 
 async function unzip(b64: string): Promise<string> {
   const bin = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));

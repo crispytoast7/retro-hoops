@@ -3,6 +3,7 @@ import type { Difficulty } from '../core/types';
 import { setMusic } from '../audio/music';
 import { setSound, sfx } from '../audio/sfx';
 import { PRIVACY, PRIVACY_UPDATED } from '../data/privacy';
+import { OLD_SITE } from '../state/moved';
 import { exportSave, getSave, hasSave, importSave, resetSave, touch, useSave } from '../state/store';
 import { DESKTOP } from '../state/device';
 import { isNative, setHaptics, shareFile } from '../state/native';
@@ -113,6 +114,9 @@ export function SettingsScreen(_p: { params: Record<string, any> }) {
           <input ref={file} type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={doImport} />
           {has && <Btn class="block" kind="danger" onClick={doReset}>Reset save</Btn>}
         </div>
+        {location.hostname === 'retrohoops.austinf.me' && (
+          <div class="dim" style={{ fontSize: '17px', marginTop: '8px' }}>Played at the old address (crispytoast7.github.io)? <span class="tap gold" onClick={() => { location.href = OLD_SITE; }}>Bring that save here</span></div>
+        )}
       </Panel>
       {!standalone && (
         <Panel title="INSTALL">
