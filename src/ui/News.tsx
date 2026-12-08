@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { touch, useSave } from '../state/store';
 import { Btn, Panel, Screen } from './kit';
 import { nav } from './router';
+import { newsLink } from './newslink';
 
 export function NewsScreen(_p: { params: Record<string, any> }) {
   const save = useSave();
@@ -27,15 +28,16 @@ export function NewsScreen(_p: { params: Record<string, any> }) {
       {groups.map(g => (
         <Panel title={g.head.toUpperCase()}>
           <div class="list">
-            {g.items.map(n => (
-              <div class="item" style={{ alignItems: 'flex-start' }}>
+            {g.items.map(n => { const l = n.list ? null : newsLink(save, n); return (
+              <div class={`item ${l ? 'tap' : ''}`} style={{ alignItems: 'flex-start' }} onClick={l ? () => nav(l.to, l.params) : undefined}>
                 <span class={`tag ${n.mine ? 'gold' : ''}`}>{n.kind.toUpperCase()}</span>
                 <div class="grow">
                   <div class={n.mine || n.list ? '' : 'dim'}>{(n.n ?? 0) > readAt && <span class="tag gold" style={{ marginRight: '4px' }}>NEW</span>}{n.text}</div>
                   {n.list && <Btn kind="small" class="goat-open" onClick={() => nav('rankings', { list: n.list })}>See the list</Btn>}
                 </div>
+                {l && <span class="dim">›</span>}
               </div>
-            ))}
+            ); })}
           </div>
         </Panel>
       ))}

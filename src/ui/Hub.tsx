@@ -22,6 +22,7 @@ import { PixelIcon } from './icons';
 import type { IconName } from './icons';
 import { Credits } from './fx';
 import { isUnread, unreadNews } from '../core/org/economy';
+import { newsLink } from './newslink';
 import { PlayerWho } from './BigMoment';
 import { doPlan, skipPlan, edgeFor, ensureWeek, quietWeek, honorNow, intel, pressure, needsWeek, plansOpen, signSponsor, sponsorOf, sponsorOffers, sponsorOpen, sponsorProgress, weekState } from '../core/org/week';
 import { ovr } from '../core/ratings';
@@ -366,8 +367,8 @@ export function HubScreen(_p: { params: Record<string, any> }) {
           <div class="list">
             {/* only what involves this club, and the stories big enough to matter to everyone */}
             {save.news.filter(n => (n.mine || n.list || n.big) && !n.text.startsWith('Your assistant')).slice(0, 3).map(n => (
-              <div class="item tap" style={{ minHeight: 0 }} onClick={() => nav('news')}>
-                <span class={`grow ${n.mine ? '' : 'dim'}`}>{n.text}</span>{isUnread(save, n) && <span class="tag gold">NEW</span>}
+              <div class="item tap" style={{ minHeight: 0 }} onClick={() => { const l = newsLink(save, n); if (l) nav(l.to, l.params); else nav('news'); }}>
+                <span class={`grow ${n.mine ? '' : 'dim'}`}>{n.text}</span>{isUnread(save, n) && <span class="tag gold">NEW</span>}<span class="dim">›</span>
               </div>
             ))}
           </div>
@@ -390,7 +391,7 @@ export function HubScreen(_p: { params: Record<string, any> }) {
                 </Btn>
               );
               return (
-                <Btn class="tile" onClick={() => nav(first ?? name)}>
+                <Btn class="tile" onClick={() => (name === 'trades' && save.tradeOffer ? nav('trades', { tab: 'Offers' }) : nav(first ?? name))}>
                   <span class="ico"><PixelIcon name={ico} team={me.colors.primary} /></span><span>{label}{name === 'trades' && save.tradeOffer ? <span class="badge">1</span> : null}{entry && entry.count > 0 ? <span class="badge">{entry.count > 9 ? '9+' : entry.count}</span> : null}</span>
                 </Btn>
               );
