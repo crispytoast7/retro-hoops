@@ -8,7 +8,7 @@ import { dunkMade } from '../core/org/allstar';
 import type { Player } from '../core/types';
 import { sfx } from '../audio/sfx';
 import { drawText } from './font';
-import { HOOP, PAL, RIM_Z, TOP, VIEW_H, W, drawBall, drawCrowd, drawHoop, drawPlayer, drawShadow, makeCourt } from './render';
+import { HOOP, PAL, RIM_Z, TOP, VIEW_H, W, armEnd, drawBall, drawCrowd, drawHoop, drawPlayer, drawShadow, makeCourt } from './render';
 import type { CourtDesign, Pose } from './render';
 
 export interface DunkTheme { paint: string; accent: string; banners: number; wood?: { wood: string; wood2: string; grain: string }; design?: CourtDesign }
@@ -80,10 +80,15 @@ export class DunkShow {
   private y0 = 0;                    // where he took off
   private jump: Beat = 0;
   private trick: Beat | undefined;
+  /** How each tap in the air went, in order (most dunks have one, between the legs has two). */
+  private tricks: Beat[] = [];
+  /** The alley-oop's pass, called for on the run: undefined until it is thrown. */
+  private lobbed: Beat | undefined;
   private slam: Beat = 0;
-  pending: ('trick' | 'slam')[] = [];
+  /** The taps still to come in the air: an index into the trick beats, or the slam. */
+  pending: (number | 'slam')[] = [];
   private slamAt = -1;
-  private failKind: 'short' | 'under' | 'clank' | 'drop' = 'clank';
+  private failKind: 'short' | 'under' | 'clank' | 'drop' | 'pass' = 'clank';
   private popups: Popup[] = [];
   private shake = 0;
   private flash = 0;
@@ -122,7 +127,7 @@ export class DunkShow {
   play(setup: DunkShowSetup): Promise<DunkShowResult> {
     this.s = setup;
     this.phase = 'ready'; this.t = 0; this.time = 0;
-    this.y = START_Y; this.v = 0; this.jump = 0; this.trick = undefined; this.slam = 0; this.slamAt = -1;
+    this.y = START_Y; this.v = 0; this.jump = 0; this.trick = undefined; this.tricks = []; this.lobbed = undefined; this.slam = 0; this.slamAt = -1;
     this.pending = []; this.popups = []; this.bursts = []; this.cards = [];
     this.shake = 0; this.flash = 0; this.kick = 0; this.glow = 0; this.freeze = 0;
     this.ball.free = false;
@@ -146,10 +151,31 @@ export class DunkShow {
   private get ringCue(): boolean { return this.ease >= 1.1; }
   /** Middle of the take-off strip. */
   get jumpY(): number { return this.style === 'line' ? 108 : this.style === 'over' ? 98 : 86; }
-  get airT(): number { return this.s.dunk.trick ? 2.1 : this.style === 'line' ? 1.95 : 1.6; }
-  get trickT(): number { return this.airT * (this.style === 'oop' ? 0.52 : this.style === 'over' ? 0.4 : 0.47); }
+  get airT(): number { return this.style === 'legs' ? 2.35 : this.s.dunk.trick ? 2.1 : this.style === 'line' ? 1.95 : 1.6; }
+  /** The taps in the air before the slam: when (share of the flight), what it is called, and where its ring closes (from his shoulders). */
+  get trickBeats(): { u: number; name: string; dx: number; dy: number; r: number }[] {
+    if (!this.s.dunk.trick) return [];
+    switch (this.style) {
+      case 'oop': return [{ u: 0.52, name: 'CATCH', dx: 5, dy: 27, r: 7 }];
+      case 'over': return [{ u: 0.4, name: 'CLEAR', dx: 0, dy: 12, r: 13 }];
+      // under the leg, then the other hand takes it
+      case 'legs': return [{ u: 0.34, name: 'UNDER', dx: 0, dy: 3, r: 10 }, { u: 0.6, name: 'SWAP', dx: 9, dy: 13, r: 10 }];
+      default: return [{ u: 0.47, name: 'TRICK', dx: 0, dy: 12, r: 13 }];
+    }
+  }
+  /** The catch on the alley-oop. */
+  get trickT(): number { return this.airT * (this.trickBeats[0]?.u ?? 0.47); }
+  private beatT(k: number | 'slam'): number { return k === 'slam' ? this.airT : this.airT * this.trickBeats[k].u; }
+  /** Where he calls for the lob on the run: well before the take-off strip. */
+  private get lobY(): number { return this.jumpY + 46; }
   private get peak(): number { return this.style === 'over' ? 30 : this.style === 'line' ? 26 : 24; }
-  private get trickName(): string { return this.style === 'oop' ? 'CATCH' : this.style === 'over' ? 'CLEAR' : 'TRICK'; }
+  /** Every tap of the dunk counts: one missed is a fumbled trick, otherwise their average. */
+  private combineTricks(): Beat {
+    const all = [...(this.lobbed !== undefined ? [this.lobbed] : []), ...this.tricks];
+    if (!all.length) return 0;
+    if (all.some(b => b === 0)) return 0;
+    return Math.round(all.reduce((a: number, b) => a + b, 0) / all.length) as Beat;
+  }
 
   // ---- input ---------------------------------------------------------------------------------
   private onDown = (e: PointerEvent): void => { e.preventDefault(); this.tap(); };
@@ -162,6 +188,15 @@ export class DunkShow {
   tap(): void {
     if (this.phase === 'replay') { if (this.t > 0.3) this.finish(); return; }
     if (this.phase === 'ready') { if (this.t > 0.25) { this.phase = 'run'; this.t = 0; this.v = 52; sfx.move(); } return; }
+    if (this.phase === 'run' && this.style === 'oop' && this.lobbed === undefined) {
+      // the alley-oop starts with a call for the ball: on the lob strip, or the pass goes astray
+      const b = this.rate(this.y - this.lobY, ZONE, this.zoneEase);
+      this.lobbed = b;
+      if (b === 0) { this.say(this.y > this.lobY ? 'TOO SOON: BAD PASS' : 'TOO LATE: BAD PASS', PAL.red, 120, this.y - 34); sfx.bad(); this.trick = 0; this.fail('pass'); return; }
+      this.say(b === 3 ? 'PERFECT LOB!' : b === 2 ? 'GOOD LOB' : 'WILD LOB', RATE_COLOR[b], MATE_WING.x - 20, MATE_WING.y - 34);
+      if (b === 3) sfx.perfect(); else sfx.good();
+      return;
+    }
     if (this.phase === 'run') {
       const b = this.rate(this.y - this.jumpY, ZONE, this.zoneEase);
       this.jump = b;
@@ -170,19 +205,19 @@ export class DunkShow {
       if (b === 3) sfx.perfect(); else sfx.good();
       sfx.whoosh();
       this.y0 = this.y; this.phase = 'air'; this.t = 0;
-      this.pending = this.s.dunk.trick ? ['trick', 'slam'] : ['slam'];
+      this.pending = [...this.trickBeats.map((_b, i) => i), 'slam'];
       return;
     }
     if (this.phase === 'air') {
       const next = this.pending[0];
-      if (!next || this.t < 0.22) return;
-      const at = next === 'trick' ? this.trickT : this.airT;
+      if (next === undefined || this.t < 0.22) return;
+      const at = this.beatT(next);
       if (this.t < at - this.ringLead * 0.9) return; // nothing to hit yet: a nervous tap is let go
       const b = this.rate(this.t - at, WIN);
       this.pending.shift();
       const d = this.dunker();
-      if (next === 'trick') {
-        this.trick = b;
+      if (next !== 'slam') {
+        this.tricks[next] = b; this.trick = this.combineTricks();
         this.say(b ? (this.style === 'oop' && b >= 2 ? 'CAUGHT IT!' : RATE_TEXT[b]) : this.style === 'oop' ? 'DROPPED IT' : this.style === 'over' ? 'CLIPPED HIM' : 'FUMBLED IT', RATE_COLOR[b], d.x, d.y - d.lift - 34);
         if (b === 3) sfx.perfect(); else if (b) sfx.good(); else sfx.bad();
         if (b === 0 && this.style === 'oop') { this.slam = 0; this.pending = []; this.fail('drop'); }
@@ -193,11 +228,12 @@ export class DunkShow {
       }
     }
   }
-  private fail(kind: 'short' | 'under' | 'clank' | 'drop'): void {
+  private fail(kind: 'short' | 'under' | 'clank' | 'drop' | 'pass'): void {
     const d = this.dunker();
     this.failKind = kind; this.phase = 'fail'; this.t = 0;
     this.ball.free = true;
     if (kind === 'clank') { this.ball.x = HOOP.x + 3; this.ball.y = HOOP.y; this.ball.z = RIM_Z + 2; this.ball.vx = (Math.random() < 0.5 ? -1 : 1) * 40; this.ball.vy = 46; this.ball.vz = 60; sfx.rim(); this.kick = 0.4; this.shake = 0.5; }
+    else if (kind === 'pass') { this.ball.x = MATE_WING.x - 6; this.ball.y = MATE_WING.y; this.ball.z = 22; this.ball.vx = this.lobbed === 0 && this.y > this.lobY ? -70 : 60; this.ball.vy = -55; this.ball.vz = 55; }
     else if (kind === 'drop') { this.ball.x = d.x + 8; this.ball.y = d.y; this.ball.z = d.lift + 18; this.ball.vx = 30; this.ball.vy = 34; this.ball.vz = 10; }
     else { this.ball.x = 124; this.ball.y = this.y; this.ball.z = 10; this.ball.vx = 0; this.ball.vy = kind === 'short' ? -60 : -20; this.ball.vz = kind === 'short' ? 70 : 20; this.y0 = this.y; }
     sfx.groan();
@@ -224,11 +260,12 @@ export class DunkShow {
   private dunker(): Actor {
     const p = this.s.player, J = this.s.colors.primary, T = this.s.colors.secondary;
     const base = { player: p, jersey: J, trim: T, x: 120 };
-    if (this.phase === 'ready') return { ...base, y: this.y, pose: 'dribble', lift: 0, up: true, face: 0 };
-    if (this.phase === 'run') return { ...base, y: this.y, pose: 'dribble', lift: 0, up: true, face: 0, run: this.time * (1.2 + this.v / 70) };
+    if (this.phase === 'ready') return { ...base, y: this.y, pose: this.style === 'oop' ? 'stand' : 'dribble', lift: 0, up: true, face: 0 };
+    if (this.phase === 'run') return { ...base, y: this.y, pose: this.style === 'oop' ? 'stand' : 'dribble', lift: 0, up: true, face: 0, run: this.time * (1.2 + this.v / 70), armsUp: this.style === 'oop' && this.lobbed !== undefined };
     if (this.phase === 'fail') {
       if (this.failKind === 'clank') { const d = clamp(this.t / 0.42, 0, 1); return { ...base, y: END_Y + 4 * d, pose: d < 1 ? 'jump' : 'stand', lift: lerp(this.peak, 0, d * d), up: false, face: 0, armsUp: d >= 1 }; }
       if (this.failKind === 'drop') { const u0 = this.trickT / this.airT, d = clamp(this.t / 0.5, 0, 1); return { ...base, y: lerp(this.dunkerY(u0), END_Y + 8, d), pose: d < 1 ? 'jump' : 'stand', lift: lerp(this.liftAt(u0), 0, d * d), up: true, face: 0 }; }
+      if (this.failKind === 'pass') return { ...base, y: this.y, pose: 'stand', lift: 0, up: true, face: 0, armsUp: this.t > 0.5 };
       // under: ran past the strip; short: jumped from too far out
       const k = clamp(this.t / 0.7, 0, 1);
       return { ...base, y: this.failKind === 'short' ? this.y0 - 28 * k : this.y, pose: k < 1 && this.failKind === 'short' ? 'jump' : 'stand', lift: this.failKind === 'short' ? 10 * Math.sin(k * Math.PI) : 0, up: true, face: 0, armsUp: k >= 1 };
@@ -271,8 +308,8 @@ export class DunkShow {
       case 'onehand': {
         // the tomahawk: the ball goes way up and back over the shoulder, he leans away, then hammers it
         const cock = hump(u, 0.12, 0.45, 0.78, 0.95);
-        a.hands = [atRim({ x: 124 + 5 * cock, y: sh - 8 - 14 * cock })]; a.offArm = 'up';
-        a.tilt = -0.22 * cock + 0.18 * hump(u, 0.8, 0.9, 0.97, 1);
+        a.hands = [atRim({ x: 124 + 2 * cock, y: sh - 8 - 5 * cock })]; a.offArm = 'up';
+        a.tilt = -0.14 * cock + 0.16 * hump(u, 0.8, 0.9, 0.97, 1);
         break;
       }
       case 'reverse': {
@@ -323,9 +360,9 @@ export class DunkShow {
       }
       case 'legs': {
         // the ball goes from one hand down under his legs to the other side, then up to the rim
-        const under = hump(u, 0.18, 0.36, 0.56, 0.72), pass = ramp(u, 0.26, 0.62);
+        const under = hump(u, 0.16, 0.34, 0.5, 0.62), pass = ramp(u, 0.24, 0.58);
         a.tuck = Math.round(2 + 4 * under);
-        a.hands = u < 0.7 ? [{ x: lerp(111, 130, pass), y: lerp(sh - 6, y - lift - 3, under) }] : [atRim({ x: 122, y: sh - 8 })];
+        a.hands = u < 0.66 ? [{ x: lerp(111, 129, pass), y: lerp(sh - 6, y - lift - 3, under) }] : [atRim({ x: 122, y: sh - 8 })];
         a.tilt = 0.22 * under * (pass < 0.5 ? -1 : 1);
         break;
       }
@@ -336,7 +373,9 @@ export class DunkShow {
   private held(a: Actor): { x: number; y: number; z: number } | null {
     if (this.ball.free || !a.hands?.length) return null;
     if (this.style === 'oop' && this.flying && !(this.trick && this.u >= this.trickT / this.airT)) return null;
-    const hx = a.hands.reduce((s, h) => s + h.x, 0) / a.hands.length, hy = a.hands.reduce((s, h) => s + h.y, 0) / a.hands.length;
+    // the sprite's arms stop short of a hand aimed too far, so the ball goes where the drawn hand ends
+    const hands = a.hands.map(h => armEnd({ ...a, hands: a.hands! }, h));
+    const hx = hands.reduce((s, h) => s + h.x, 0) / hands.length, hy = hands.reduce((s, h) => s + h.y, 0) / hands.length;
     return this.place(a, { x: hx + (a.hands.length > 1 ? 0 : 1), y: hy - 2, z: 0 });
   }
 
@@ -423,16 +462,17 @@ export class DunkShow {
     } else if (this.phase === 'run') {
       this.v = Math.min(96, this.v + 70 * dt);
       this.y -= this.v * dt;
+      if (this.style === 'oop' && this.lobbed === undefined && this.y < this.lobY - ZONE.late * this.zoneEase - 3) { this.lobbed = 0; this.trick = 0; this.say('NO LOB CALLED', PAL.red, 120, this.y - 34); sfx.bad(); this.fail('pass'); return; }
       if (this.y < this.jumpY - ZONE.late * this.zoneEase - 3) { this.jump = 0; this.say('TOO LATE', PAL.red, 120, this.y - 34); sfx.bad(); this.fail('under'); }
     } else if (this.phase === 'air') {
       const next = this.pending[0];
-      if (next) {
-        const at = next === 'trick' ? this.trickT : this.airT;
+      if (next !== undefined) {
+        const at = this.beatT(next);
         if (this.t > at + WIN.late * this.ease) {
           this.pending.shift();
           const d = this.dunker();
-          if (next === 'trick') {
-            this.trick = 0;
+          if (next !== 'slam') {
+            this.tricks[next] = 0; this.trick = 0;
             this.say(this.style === 'oop' ? 'DROPPED IT' : this.style === 'over' ? 'CLIPPED HIM' : 'FUMBLED IT', PAL.red, d.x, d.y - d.lift - 34); sfx.bad();
             if (this.style === 'oop') { this.slam = 0; this.pending = []; this.fail('drop'); return; }
           } else { this.slam = 0; this.say('TOO LATE', PAL.red, HOOP.x, RIM_Y - 14); this.fail('clank'); return; }
@@ -472,7 +512,7 @@ export class DunkShow {
   }
   private doSlam(): void {
     this.phase = 'slam'; this.t = 0;
-    const all = [this.jump, this.slam, ...(this.s.dunk.trick ? [this.trick ?? 0] : [])];
+    const all = [this.jump, this.slam, ...this.tricks, ...(this.lobbed !== undefined ? [this.lobbed] : [])];
     const flawless = all.every(b => b === 3);
     this.freeze = 0.16; this.shake = flawless ? 1.4 : 1; this.flash = flawless ? 1 : 0.6; this.kick = 1; this.glow = 1;
     sfx.dunk(); sfx.cheer(flawless);
@@ -505,7 +545,7 @@ export class DunkShow {
     // everyone on the floor, back to front, the basket in among them
     const d = this.dunker();
     const actors: Actor[] = [d];
-    if (this.style === 'oop') actors.push({ x: MATE_WING.x, y: MATE_WING.y, player: this.s.mate ?? this.s.player, pose: 'shoot', lift: 0, face: -1, armsUp: this.flying && this.u < 0.4, jersey: J, trim: T });
+    if (this.style === 'oop') actors.push({ x: MATE_WING.x, y: MATE_WING.y, player: this.s.mate ?? this.s.player, pose: 'shoot', lift: 0, face: -1, armsUp: (this.phase === 'run' && !!this.lobbed) || (this.flying && this.u < 0.25), jersey: J, trim: T });
     if (this.style === 'over') {
       const duck = this.flying ? hump(this.u, 0.1, 0.3, 0.55, 0.75) : 0;
       actors.push({ x: MATE_LANE.x, y: MATE_LANE.y + duck, player: this.s.mate ?? this.s.player, pose: 'defend', lift: 0, up: false, face: 0, jersey: J, trim: T });
@@ -518,14 +558,18 @@ export class DunkShow {
       if (a === d && this.flying) this.drawTrail(g, this.u);
       this.drawActor(g, a);
       if (a === d && this.flying) this.drawSpinLines(g, a, this.u);
-      if (a === d) { const b = this.held(a); if (b) drawBall(g, b.x, b.y, b.z); else if (this.phase === 'ready' || this.phase === 'run') drawBall(g, a.x + 6, a.y, 3 + Math.abs(Math.sin(this.time * 9)) * 7); }
+      if (a === d) { const b = this.held(a); if (b) drawBall(g, b.x, b.y, b.z); else if ((this.phase === 'ready' || this.phase === 'run') && this.style !== 'oop') drawBall(g, a.x + 6, a.y, 3 + Math.abs(Math.sin(this.time * 9)) * 7); }
     }
     if (!hoop) drawHoop(g, this.kick, this.shake * 0.7, this.time, this.glow);
-    // the lob, in the air on its own until he catches it
-    if (this.style === 'oop' && this.flying && !(this.trick && this.u >= this.trickT / this.airT)) {
-      const u0 = this.trickT / this.airT, k = clamp((this.u - 0.08) / (u0 - 0.08), 0, 1.15);
-      const tx = 125, ty = this.dunkerY(u0) - this.liftAt(u0) - 27;
-      drawBall(g, lerp(MATE_WING.x, tx, k), lerp(MATE_WING.y - 22, ty, k) - 30 * Math.sin(Math.min(1, k) * Math.PI), 0);
+    // the lob: in the teammate's hands until it is called for, then up on its own until he catches it
+    if (this.style === 'oop' && (this.phase === 'ready' || this.phase === 'run') && !this.lobbed) drawBall(g, MATE_WING.x - 7, MATE_WING.y - 1, 16);
+    const lobUp = this.style === 'oop' && ((this.phase === 'run' && !!this.lobbed) || (this.flying && !(this.trick && this.u >= this.trickT / this.airT)));
+    if (lobUp) {
+      // it climbs while he runs in, and comes down to the catch while he is in the air
+      const u0 = this.trickT / this.airT;
+      const k = this.phase === 'run' ? 0.4 * clamp((this.lobY - this.y) / (this.lobY - this.jumpY), 0, 1) : 0.4 + 0.6 * clamp(this.u / u0, 0, 1.15);
+      const ty = (this.phase === 'run' ? this.jumpY - 12 : this.dunkerY(u0)) - this.liftAt(u0) - 27;
+      drawBall(g, lerp(MATE_WING.x - 7, 125, k), lerp(MATE_WING.y - 22, ty, k) - 34 * Math.sin(Math.min(1, k) * Math.PI), 0);
     }
     if (this.ball.free) drawBall(g, this.ball.x, this.ball.y, this.ball.z);
     for (const b of this.bursts) { g.fillStyle = b.c; g.fillRect(Math.round(b.x), Math.round(b.y), 2, 2); }
@@ -541,19 +585,27 @@ export class DunkShow {
     g.globalAlpha = 0.8; g.fillStyle = PAL.white; g.fillRect(102, Math.round(y - ZONE.good * e), 36, Math.round(ZONE.good * e * 2));
     g.globalAlpha = 1; g.fillStyle = PAL.green; g.fillRect(102, Math.round(y - ZONE.perfect * e), 36, Math.round(ZONE.perfect * e * 2));
     if (Math.sin(this.time * 9) > 0 || this.phase === 'ready') drawText(g, 'JUMP', 146, y - 3, PAL.green, { outline: PAL.ink });
+    if (this.style === 'oop' && this.lobbed === undefined) {
+      // the strip to call for the lob, before the one to jump from
+      const ly = this.lobY;
+      g.globalAlpha = 0.55; g.fillStyle = '#ffa04d'; g.fillRect(102, Math.round(ly - ZONE.late * e), 36, Math.round(ZONE.late * e * 2));
+      g.globalAlpha = 0.8; g.fillStyle = PAL.white; g.fillRect(102, Math.round(ly - ZONE.good * e), 36, Math.round(ZONE.good * e * 2));
+      g.globalAlpha = 1; g.fillStyle = '#4dc3ff'; g.fillRect(102, Math.round(ly - ZONE.perfect * e), 36, Math.round(ZONE.perfect * e * 2));
+      if (Math.sin(this.time * 9) > 0 || this.phase === 'ready') drawText(g, 'LOB', 146, ly - 3, '#4dc3ff', { outline: PAL.ink });
+    }
   }
   /** The rings that close on the trick and on the rim. */
   private drawRings(g: CanvasRenderingContext2D): void {
     if (this.phase !== 'air') return;
     const next = this.pending[0];
-    if (!next) return;
-    const at = next === 'trick' ? this.trickT : this.airT, left = at - this.t;
+    if (next === undefined) return;
+    const at = this.beatT(next), left = at - this.t;
     const lead = this.ringLead;
     if (left > lead) return;
     let cx = HOOP.x, cy = RIM_Y + 1, target = 9;
-    if (next === 'trick') {
-      const u = at / this.airT, y = this.dunkerY(u), lift = this.liftAt(u);
-      cx = this.style === 'oop' ? 125 : 120; cy = y - lift - (this.style === 'oop' ? 27 : 12); target = this.style === 'oop' ? 7 : 13;
+    if (next !== 'slam') {
+      const tb = this.trickBeats[next], u = tb.u, y = this.dunkerY(u), lift = this.liftAt(u);
+      cx = 120 + tb.dx; cy = y - lift - tb.dy; target = tb.r;
     }
     const r = target + Math.max(0, left / lead) * 20;
     const col = !this.ringCue ? PAL.white : Math.abs(left) <= WIN.perfect * this.ease ? PAL.green : Math.abs(left) <= WIN.good * this.ease ? PAL.white : PAL.yellow;
@@ -589,10 +641,13 @@ export class DunkShow {
     drawText(c, this.s.dunk.name, W / 2, 8, PAL.yellow, { align: 'center', outline: PAL.ink });
     if (this.s.label) drawText(c, this.s.label, W / 2, 21, '#cfcaea', { align: 'center', outline: PAL.ink });
     // the beats of this dunk, lit as they come and coloured by how they went
-    const beats: [string, Beat | undefined, boolean][] = [['JUMP', this.phase === 'ready' || this.phase === 'run' ? undefined : this.jump, this.phase === 'run']];
-    if (this.s.dunk.trick) beats.push([this.trickName, this.trick, this.phase === 'air' && this.pending[0] === 'trick']);
+    const oop = this.style === 'oop', calling = oop && this.phase === 'run' && this.lobbed === undefined;
+    const beats: [string, Beat | undefined, boolean][] = [];
+    if (oop) beats.push(['LOB', this.lobbed, calling]);
+    beats.push(['JUMP', this.phase === 'ready' || this.phase === 'run' ? undefined : this.jump, this.phase === 'run' && !calling]);
+    this.trickBeats.forEach((tb, i) => beats.push([tb.name, this.tricks[i], this.phase === 'air' && this.pending[0] === i]));
     beats.push(['SLAM', this.phase === 'slam' || this.phase === 'replay' || this.phase === 'fail' || (this.phase === 'air' && !this.pending.includes('slam')) ? this.slam : undefined, this.phase === 'air' && this.pending[0] === 'slam']);
-    const bw = 64, x0 = W / 2 - (beats.length * bw) / 2, y = VIEW_H - 26;
+    const bw = beats.length > 3 ? 56 : 64, x0 = W / 2 - (beats.length * bw) / 2, y = VIEW_H - 26;
     beats.forEach(([name, b, live], i) => {
       const x = x0 + i * bw;
       c.fillStyle = 'rgba(11,10,20,0.85)'; c.fillRect(x + 2, y, bw - 4, 18);
@@ -600,8 +655,9 @@ export class DunkShow {
       drawText(c, name, x + bw / 2, y + 5, b !== undefined ? RATE_COLOR[b] : live && Math.sin(this.time * 10) > 0 ? PAL.yellow : '#cfcaea', { align: 'center', outline: PAL.ink });
     });
     const prompt = this.phase === 'ready' ? `${how} TO START YOUR RUN`
+      : calling ? `${how} ON THE BLUE STRIP FOR THE LOB`
       : this.phase === 'run' ? `${how} ON THE GREEN STRIP`
-      : this.phase === 'air' && this.pending[0] === 'trick' ? (this.style === 'oop' ? `${how} TO CATCH THE LOB` : `${how} WHEN THE RING CLOSES`)
+      : this.phase === 'air' && typeof this.pending[0] === 'number' ? (oop ? `${how} TO CATCH THE LOB` : `${how} WHEN THE RING CLOSES`)
       : this.phase === 'air' && this.pending[0] === 'slam' ? `${how} WHEN THE RING CLOSES ON THE RIM` : '';
     if (prompt) drawText(c, prompt, W / 2, VIEW_H - 42, PAL.white, { align: 'center', outline: PAL.ink });
     if (this.phase === 'replay') {

@@ -349,6 +349,18 @@ export function drawShadow(ctx: CanvasRenderingContext2D, x: number, yb: number,
   const sw = lift > 4 ? 3 : 5;
   ctx.fillRect(Math.round(x) - sw, Math.round(yb) - 1, sw * 2, 2); ctx.fillRect(Math.round(x) - sw + 1, Math.round(yb) + 1, sw * 2 - 2, 1);
 }
+/** Where a reaching arm really ends: arms stop 10 px from the shoulder, so a hand aimed further is drawn short of it.
+ *  For putting the ball in the hand that is drawn. Matches drawPlayer for a jumping player that is not running. */
+export function armEnd(o: { x: number; y: number; player: Player; lift: number; tuck?: number; hands: { x: number; y: number }[] }, h: { x: number; y: number }): { x: number; y: number } {
+  const x = Math.round(o.x), tall = o.player.look.height;
+  const legH = [5, 6, 8][tall] - (2 + (o.tuck ?? 0)), torsoH = [5, 6, 7][tall];
+  const sh = Math.round(o.y) - Math.round(o.lift) - 2 - legH - 3 - torsoH;
+  const minX = Math.min(...o.hands.map(k => k.x));
+  const side = o.hands.length >= 2 ? (h.x === minX ? -5 : 5) : h.x >= x ? 5 : -5;
+  const sx = x + side, sy = sh + 1;
+  const dx = h.x - sx, dy = h.y - sy, d = Math.hypot(dx, dy) || 1, L = Math.min(10, d);
+  return { x: sx + (dx / d) * L, y: sy + (dy / d) * L };
+}
 export function drawPlayer(ctx: CanvasRenderingContext2D, o: SpriteOpts): void {
   const x = Math.round(o.x), yb = Math.round(o.y);
   const pl = o.player;

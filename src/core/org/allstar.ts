@@ -26,11 +26,11 @@ export const DUNKS: DunkChoice[] = [
   { style: 'onehand', name: 'Tomahawk', blurb: 'Cocked back behind the head', perfect: 7.9, ease: 1.25, trick: false },
   { style: 'reverse', name: 'Reverse', blurb: 'Turns his back to the rim', perfect: 8.4, ease: 1.1, trick: true },
   { style: 'windmill', name: 'Windmill', blurb: 'The ball goes all the way round', perfect: 8.9, ease: 0.85, trick: true },
-  { style: 'oop', name: 'Alley-oop', blurb: 'A teammate lobs it from the wing: catch it at the top', perfect: 9.2, ease: 0.75, trick: true },
+  { style: 'oop', name: 'Alley-oop', blurb: 'Call for the lob on the run, catch it at the top', perfect: 9.2, ease: 0.68, trick: true },
   { style: 'spin', name: '360', blurb: 'A full turn in the air', perfect: 9.4, ease: 0.68, trick: true },
   { style: 'over', name: 'Over a teammate', blurb: 'Clears a teammate crouched in the lane', perfect: 9.6, ease: 0.62, trick: true },
   { style: 'line', name: 'From the free-throw line', blurb: 'Takes off from fifteen feet', perfect: 9.8, ease: 0.58, trick: false },
-  { style: 'legs', name: 'Between the legs', blurb: 'Under the leg and down', perfect: 10, ease: 0.5, trick: true },
+  { style: 'legs', name: 'Between the legs', blurb: 'Under the leg, into the other hand, down', perfect: 10, ease: 0.5, trick: true },
 ];
 /** A missed dunk still gets a (bad) score. */
 export const MISSED_DUNK = 5;
