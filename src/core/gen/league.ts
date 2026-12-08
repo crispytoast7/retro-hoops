@@ -129,10 +129,10 @@ export function genProspects(save: Save, rng: Rng): number[] {
     let h = Math.imul((p.id ^ salt) >>> 0, 2654435761) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0;
     if (i >= 16 && h % 100 < 9) room += 12 + (h >>> 8) % 9;
     p.potential = clamp(Math.round(o + room), o, 99);
-    // the scouts' ceiling is a read, not a promise: about one in seven busts well short of it, one in eight
-    // blows past it, the rest land close (drawn from the same hash, so the draft class itself is unchanged)
+    // the scouts' ceiling is a read, not a promise: about one in fourteen busts well short of it, about as
+    // many blow past it, the rest land close (drawn from the same hash, so the draft class itself is unchanged)
     const f = (h >>> 3) % 1000, k = (h >>> 13) % 10;
-    p.fate = f < 140 ? -(8 + k) : f < 265 ? 7 + Math.min(8, k) : ((h >>> 17) % 5) - 2;
+    p.fate = f < 72 ? -(8 + k) : f < 140 ? 7 + Math.min(8, k) : ((h >>> 17) % 5) - 2;
     p.scouted = false;
     const src = rng.next();
     p.origin = src < 0.68 ? rng.pick(COLLEGES) : src < 0.92 ? rng.pick(CLUBS) : rng.pick(DEV_TEAMS);

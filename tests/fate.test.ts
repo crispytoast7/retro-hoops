@@ -20,9 +20,9 @@ describe('busts and steals', () => {
       for (const id of save.draftClass) fates.push(save.players[id].fate!);
     }
     const busts = fates.filter(f => f <= -8).length / fates.length, steals = fates.filter(f => f >= 7).length / fates.length;
-    expect(busts).toBeGreaterThan(0.08); expect(busts).toBeLessThan(0.2);
-    expect(steals).toBeGreaterThan(0.07); expect(steals).toBeLessThan(0.19);
-    expect(fates.filter(f => Math.abs(f) <= 2).length / fates.length).toBeGreaterThan(0.6);
+    expect(busts).toBeGreaterThan(0.04); expect(busts).toBeLessThan(0.11);
+    expect(steals).toBeGreaterThan(0.04); expect(steals).toBeLessThan(0.11);
+    expect(fates.filter(f => Math.abs(f) <= 2).length / fates.length).toBeGreaterThan(0.8);
   });
 
   test('the surprise shows over two summers, then is gone', () => {
