@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { newLeague } from '../src/core/gen/league';
 import { chooseTeam } from '../src/core/offseason/offseason';
 import { doChores, scoutTargets } from '../src/core/org/chores';
-import { inRange, mockDraft, projectedPicks } from '../src/core/org/mockdraft';
+import { inRange, lotteryOdds, mockDraft, projectedPicks } from '../src/core/org/mockdraft';
 import { prog } from '../src/core/org/progress';
 import { Rng } from '../src/core/rng';
 import { CALENDARS, cal } from '../src/core/season/calendar';
@@ -49,5 +49,19 @@ describe('mock draft and scouting', () => {
     expect(targets.every(p => inRange(rank.get(p.id)!, picks))).toBe(true);
     doChores(save, 'scout');
     expect(save.scoutPoints).toBe(Math.max(0, 6 - targets.length));
+  });
+
+  test('lottery odds: the worst record has a quarter of the balls, and the odds add up', () => {
+    const save = mk();
+    save.teams.forEach((t, i) => { t.record.w = i; t.record.l = 15 - i; });
+    const all = save.teams.map(t => lotteryOdds(save, t.id));
+    const inIt = all.filter((o): o is { first: number; top3: number } => !!o);
+    expect(inIt.length).toBe(8);
+    expect(inIt.reduce((a, o) => a + o.first, 0)).toBeCloseTo(1, 6);
+    expect(inIt.reduce((a, o) => a + o.top3, 0)).toBeCloseTo(3, 6);
+    expect(lotteryOdds(save, save.teams[0].id)!.first).toBeCloseTo(0.25, 6);
+    expect(Math.max(...inIt.map(o => o.top3))).toBeLessThan(1);
+    // a playoff club is not in it
+    expect(lotteryOdds(save, save.teams[15].id)).toBeNull();
   });
 });

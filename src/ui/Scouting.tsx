@@ -1,5 +1,5 @@
 import { effLevel } from '../core/org/economy';
-import { projectedPicks } from '../core/org/mockdraft';
+import { lotteryOdds, projectedPicks } from '../core/org/mockdraft';
 import type { Save } from '../core/types';
 import { useSave } from '../state/store';
 import { Btn, Panel, Screen } from './kit';
@@ -43,15 +43,18 @@ export function ScoutingScreen(_p: { params: Record<string, any> }) {
   const level = effLevel(me.facilities.scouting);
   const known = ids.filter(id => save.players[id]?.scouted !== false).length;
   const picks = projectedPicks(save);
+  const odds = lotteryOdds(save);
+  const pc = (v: number) => `${Math.round(v * 100)}%`;
 
   return (
     <Screen title="Scouting" right={<div class="head gold" title="Credits">◉ {save.credits}</div>}>
       <Panel team title="SCOUTING DEPARTMENT">
         <div class="row between"><span>Reports left this season</span><span class="head gold">{save.scoutPoints}</span></div>
         {picks.length > 0 && <div class="row between"><span>Projected pick{picks.length > 1 ? "s" : ""}</span><span class="head gold">{picks.map(pk => `#${pk.overall}`).join(' · ')}</span></div>}
+        {odds && <div class="row between"><span>Lottery: chance at #1</span><span class="head gold">{pc(odds.first)}</span></div>}
+        {odds && <div class="row between"><span>Chance at a top-3 pick</span><span class="head gold">{pc(odds.top3)}</span></div>}
         <div class="dim" style={{ fontSize: '17px', marginTop: '4px' }}>
           {picks.length > 0 ? 'Reports keep until the draft; gold numbers should be there at your pick. A ceiling is the scouts\' read, not a promise.' : 'A report shows a prospect\'s true ratings and the scouts\' read on his ceiling.'}
-          {picks.some(pk => pk.lottery) ? ' The lottery could lift you into the top three.' : ''}
           {save.scoutPoints > 0 ? '' : ' Out of reports: each one costs 1 credit.'}
         </div>
         {ids.length > 0 && <div class="dim" style={{ fontSize: '17px', marginTop: '2px' }}>Scouted {known} of {ids.length}. A level {level} office reads the rest {level >= 4 ? 'closely' : level >= 2 ? 'fairly well' : 'roughly'}.</div>}
