@@ -63,3 +63,16 @@ export function Burst({ text, sub, color }: { text: string; sub?: string; color?
     </div>
   );
 }
+
+const still = (): boolean => { try { return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false; } catch { return false; } };
+/** A number that ticks up from zero when it first shows (a final score, a total). */
+export function CountUp({ value, ms = 700 }: { value: number; ms?: number }) {
+  const [shown, setShown] = useState(() => (still() ? value : 0));
+  useEffect(() => {
+    if (still()) { setShown(value); return; }
+    const steps = 14; let i = 0;
+    const t = setInterval(() => { i++; setShown(Math.round((value * i) / steps)); if (i >= steps) clearInterval(t); }, ms / steps);
+    return () => clearInterval(t);
+  }, [value]);
+  return <>{shown}</>;
+}

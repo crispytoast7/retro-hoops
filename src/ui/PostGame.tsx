@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { Burst } from './fx';
+import { Burst, CountUp } from './fx';
 import { TROPHIES, coachLevel, rankName } from '../core/org/progress';
 import { advance, PostGame } from '../core/season/flow';
 import type { BoxLine } from '../core/types';
@@ -50,14 +50,14 @@ export function PostGameScreen({ params }: { params: Record<string, any> }) {
     <div class="screen">
       {post.levelUp ? <Burst text="LEVEL UP!" sub={`COACH LEVEL ${post.levelUp} · A PERK POINT TO SPEND`} />
         : (post.playerLevelUps ?? []).some(id => (save.players[id] as { pts?: number } | undefined)?.pts) ? <Burst text="LEVEL UP!" sub={`${(post.playerLevelUps ?? []).filter(id => (save.players[id] as { pts?: number } | undefined)?.pts).map(id => save.players[id].name.split(' ').pop()?.toUpperCase()).join(', ')} · A POINT TO SPEND`} /> : null}
-      <div class="topbar"><h1 class={post.won ? 'good' : 'bad'}>{post.won ? 'WIN' : 'LOSS'} · FINAL{r.ot ? ' (OT)' : ''}</h1></div>
+      <div class="topbar"><h1 class={`resultpop ${post.won ? 'good' : 'bad'}`}>{post.won ? 'WIN' : 'LOSS'} · FINAL{r.ot ? ' (OT)' : ''}</h1></div>
       <div class="body">
         <Panel team>
           <table class="tbl">
             <thead><tr><th>TEAM</th>{periods.map(p => <th>{p}</th>)}<th>T</th></tr></thead>
             <tbody>
-              <tr class={!iAmHome ? 'me' : ''}><td>{away.abbr}</td>{r.awayQ.map(v => <td>{v}</td>)}<td><b>{r.awayScore}</b></td></tr>
-              <tr class={iAmHome ? 'me' : ''}><td>{home.abbr}</td>{r.homeQ.map(v => <td>{v}</td>)}<td><b>{r.homeScore}</b></td></tr>
+              <tr class={!iAmHome ? 'me' : ''}><td>{away.abbr}</td>{r.awayQ.map(v => <td>{v}</td>)}<td><b><CountUp value={r.awayScore} /></b></td></tr>
+              <tr class={iAmHome ? 'me' : ''}><td>{home.abbr}</td>{r.homeQ.map(v => <td>{v}</td>)}<td><b><CountUp value={r.homeScore} /></b></td></tr>
             </tbody>
           </table>
         </Panel>

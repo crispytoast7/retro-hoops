@@ -113,7 +113,7 @@ export function NewsScreen(_p: { params: Record<string, any> }) {
       </div>
       {view === 'paper' && (e ? (
         <>
-          <Paper save={save} e={e} readAt={readAt} />
+          <Paper key={`${e.year}-${e.week}`} save={save} e={e} readAt={readAt} />
           <div class="row between">
             <Btn kind="small" disabled={at >= eds.length - 1} onClick={() => setAt(at + 1)}>‹ Older</Btn>
             <span class="dim" style={{ fontSize: '17px' }}>{at === 0 ? 'Latest' : `${at} week${at === 1 ? '' : 's'} earlier`}</span>

@@ -337,7 +337,7 @@ function JobOffers({ save }: { save: Save }) {
   };
   return (
     <>
-      <Panel team title="THE PHONE IS RINGING">
+      <Panel team title="THE PHONE IS RINGING" class="ring">
         <div>{offers.length === 1 ? 'A club wants you' : `${offers.length} clubs want you`} as head coach. Your level, perks, credits and legacy come with you; your players and buildings stay here.</div>
       </Panel>
       {offers.map(o => {

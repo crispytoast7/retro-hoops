@@ -180,7 +180,7 @@ function LegacyPanels({ save }: { save: Save }) {
   return (
     <>
       <Panel team title={`COACH ${save.coach.name.toUpperCase()} · LEGACY`}>
-        <div class="row between" style={{ margin: '6px 0' }}><span class="head gold" style={{ fontSize: '14px' }}>{l.tier.toUpperCase()}</span><span class="dim">{l.pts} pts</span></div>
+        <div class="row between" style={{ margin: '6px 0' }}><span class="head gold tierpop" style={{ fontSize: '14px' }}>{l.tier.toUpperCase()}</span><span class="dim">{l.pts} pts</span></div>
         <Meter label="" value={l.pct} color="var(--gold)" text="" />
         <div class="dim" style={{ fontSize: '18px', marginTop: '4px' }}>{l.next ? `${l.next.need} more to ${l.next.name.toUpperCase()}` : 'The top of the profession.'}</div>
         <div style={{ fontSize: '18px', marginTop: '6px' }}>{TIERS.map((t, i) => <span class={t.name === l.tier ? 'gold' : 'dim'}>{i ? ' › ' : ''}{t.name}</span>)}</div>

@@ -535,3 +535,32 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .np-link { color: #8a4a00; text-decoration: underline; }
 .np-spot { display: flex; gap: 10px; align-items: center; background: #e2d6b5; padding: 6px; margin: 4px 0; font-size: 18px; }
 .np-num { width: 36px; height: 42px; flex: none; display: flex; align-items: center; justify-content: center; font-family: var(--head); font-size: 12px; border: 2px solid #1d1a2c; text-shadow: 1px 1px 0 #000; }
+
+/* more motion, all in pixel steps */
+.modal { animation: modalin .18s steps(4); }
+@keyframes modalin { from { transform: translateY(14px) scale(.92); opacity: 0; } to { transform: none; opacity: 1; } }
+.toast { animation: toastin .2s steps(4); }
+@keyframes toastin { from { transform: translate(-50%, 18px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+.inbox .item { animation: rowin .24s steps(4) both; }
+.inbox .item:nth-child(2) { animation-delay: .05s; } .inbox .item:nth-child(3) { animation-delay: .1s; } .inbox .item:nth-child(4) { animation-delay: .15s; }
+.inbox .item:nth-child(5) { animation-delay: .2s; } .inbox .item:nth-child(6) { animation-delay: .25s; }
+@keyframes rowin { from { transform: translateX(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.inbox .item:first-child .dot { animation: dotblink 1.4s steps(2) infinite; }
+@keyframes dotblink { 50% { background: var(--accent); } }
+.badge { display: inline-block; animation: badgepop .3s steps(3) both; }
+@keyframes badgepop { from { transform: scale(2); opacity: 0; } to { transform: none; opacity: 1; } }
+.meter .fill, .minibar i { transform-origin: left; animation: grow .5s steps(8) both; }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.btn.pulse:not(:disabled) { animation: playglow 1.6s steps(2) infinite; }
+@keyframes playglow { 50% { box-shadow: 0 4px 0 var(--edge), 0 0 0 3px var(--gold); } }
+.paper { animation: paperin .26s steps(4); }
+@keyframes paperin { from { transform: translateX(22px) rotate(1.5deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.np-new { animation: stamp .3s steps(3) both; }
+@keyframes stamp { from { transform: scale(2.2) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.np-score { animation: pop .3s steps(4) both; }
+.ring { animation: ring .5s steps(6) 3; }
+@keyframes ring { 0%, 100% { transform: none; } 20% { transform: translateX(-3px) rotate(-1deg); } 40% { transform: translateX(3px) rotate(1deg); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
+.tierpop, .resultpop { display: inline-block; animation: pop .35s steps(4) both; }
+@media (prefers-reduced-motion: reduce) {
+  .modal, .toast, .inbox .item, .inbox .dot, .badge, .meter .fill, .minibar i, .btn.pulse, .paper, .np-new, .np-score, .ring, .tierpop, .resultpop { animation: none !important; }
+}

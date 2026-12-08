@@ -273,7 +273,7 @@ export function HubScreen(_p: { params: Record<string, any> }) {
             {intelLine && <div class="intel">{intelLine}</div>}
             <div style={{ height: '10px' }} />
             <div class="row">
-              <Btn kind="primary big" class="grow" disabled={me.lineup.length < 5} onClick={() => go('play')}>Play</Btn>
+              <Btn kind="primary big" class="grow pulse" disabled={me.lineup.length < 5} onClick={() => go('play')}>Play</Btn>
               {careerGames(save) > 0 && <Btn class="simb" onClick={() => go('sim')}>Sim<small>½ pay</small></Btn>}
             </div>
             {seriesText && <div class="gold center" style={{ marginTop: '8px' }}>{seriesText} · best of {need * 2 - 1}</div>}
