@@ -53,7 +53,7 @@ export const gamesToUnlock = (save: Save, f: Feature): number => Math.max(0, UNL
 /** What a locked area is waiting for, in a sentence. */
 export function unlockHint(save: Save, f: Feature, label: string): string {
   switch (f) {
-    case 'coach': case 'look': return `${label} opens at coach level 2.`;
+    case 'coach': case 'look': { const n = gamesToUnlock(save, f); return `${label} opens at coach level 2, or after ${n} more game${n === 1 ? '' : 's'}.`; }
     case 'facilities': return `${label} opens when you have credits to spend.`;
     case 'scouting': return `${label} opens after the trade deadline, when you can see where you will pick.`;
     case 'history': return `${label} opens when your first season is over.`;
@@ -77,7 +77,7 @@ export interface Tip { id: string; title: string; text: string[]; go?: string; g
 // An area opens quietly unless there is something to do in it right now; then one short card says what.
 const FEATURE_TIPS: Record<Feature, Tip | null> = {
   roster: null, lineup: null, schedule: null, standings: null, stats: null, news: null, finances: null, look: null,
-  coach: { id: 'u_coach', title: 'Coach level 2', text: ['You have a perk point to spend. Perks change how you play and run the club.'], go: 'coach', goLabel: 'Spend it' },
+  coach: { id: 'u_coach', title: 'Your coach profile', text: ['Every coach level gives a perk point. Perks change how you play and run the club.'], go: 'coach', goLabel: 'Open Coach' },
   facilities: { id: 'u_facilities', title: 'Facilities', text: ['You have credits to spend. Upgrade a building: the Training Center or the Arena is a good start.'], go: 'facilities', goLabel: 'Open Facilities' },
   staff: { id: 'u_staff', title: 'Staff', text: ['Hire coordinators. Offense steadies your shot; defense helps the half you do not play.'], go: 'staff', goLabel: 'Open Staff' },
   trades: { id: 'u_trades', title: 'Trades', text: [`Other clubs will make offers now. Trades close after the deadline week.`], go: 'trades', goLabel: 'Open Trades' },
@@ -85,12 +85,7 @@ const FEATURE_TIPS: Record<Feature, Tip | null> = {
   history: null,
 };
 const STEP_TIPS: Record<string, Tip> = {
-  awards: { id: 'o_awards', title: 'The offseason', text: ['Six steps: awards, retirements, contracts, the draft, free agency, training camp.', 'First: how your season went.'] },
-  retirements: { id: 'o_retirements', title: 'Retirements', text: ['Everyone is a year older. The young improve, players past 30 fade.', 'Some retire. The greats go to the Hall of Fame.'] },
-  contracts: { id: 'o_contracts', title: 'Contracts', text: ['Re-sign the players you want to keep. The rest leave when you continue.', 'You may pass the salary cap for your own players, never the hard limit.'] },
-  draft: { id: 'o_draft', title: 'The draft', text: ['The worst teams pick first. On the clock? Tap a prospect.', 'Rookies are cheap. Scouted ones show their true ratings.'] },
-  freeAgency: { id: 'o_freeAgency', title: 'Free agency', text: ['Five days. Offer a salary and years.', 'You need cap room, and the best players sign on day one.'] },
-  camp: { id: 'o_camp', title: 'Training camp', text: ['Spend credits to train players: three sessions each.', 'Nobody trains past his ceiling.', 'Check your lineup, then start the season.'] },
+  awards: { id: 'o_awards', title: 'The offseason', text: ['Six steps: awards, retirements, contracts, the draft, free agency and training camp.'] },
 };
 const WELCOME: Tip = {
   id: 'welcome', title: 'Welcome, Coach',

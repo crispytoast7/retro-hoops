@@ -164,10 +164,11 @@ export function moraleTag(m: number) {
 }
 
 /** Hot or cold marker for one of the user's players. */
-export function FormTag({ player }: { player: Player }) {
+export function FormTag({ player, compact }: { player: Player; compact?: boolean }) {
   const f = formOf(player);
-  if (!f) return null;
-  return <span class={`tag form ${f > 0 ? 'hot' : 'cold'}`}>{f > 0 ? '▲'.repeat(f) : '▼'.repeat(-f)} {FORM_NAME[f]}</span>;
+  // form is about the weeks of a season: nothing to say in the summer
+  if (!f || (hasSave() && getSave().phase === 'offseason')) return null;
+  return <span class={`tag form ${f > 0 ? 'hot' : 'cold'}`} title={FORM_NAME[f]}>{f > 0 ? '▲'.repeat(f) : '▼'.repeat(-f)}{compact ? '' : ` ${FORM_NAME[f]}`}</span>;
 }
 
 /** A player's badge, as a small gold tag. Nothing for a player without one (or an unscouted prospect). */

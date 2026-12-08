@@ -4,7 +4,7 @@
 // and every score you make sets off a full run in the simulated play, with their shots going cold.
 
 export type HeatLevel = 0 | 1 | 2 | 3;
-export const HEAT_NAMES: Record<HeatLevel, string> = { 0: 'COLD', 1: 'WARM', 2: 'HEATING UP', 3: 'ON FIRE' };
+export const HEAT_NAMES: Record<HeatLevel, string> = { 0: 'STEADY', 1: 'WARM', 2: 'HEATING UP', 3: 'ON FIRE' };
 export const HEAT_COLOR: Record<HeatLevel, string> = { 0: '#8fa4c8', 1: '#ffd23c', 2: '#ffa04d', 3: '#ff5a3c' };
 /** What each level does, a line each, for the meter's explainer. */
 export const HEAT_HELP: [HeatLevel, string][] = [

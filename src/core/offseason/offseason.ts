@@ -171,7 +171,8 @@ export function beginOffseason(save: Save, rng: Rng): void {
   const fmvp = finalsMvp(save, champId, final);
   if (fmvp) awards.splice(mvp ? awards.indexOf(mvp) + 1 : 0, 0, fmvp);
   const awardRewards = payAwardRewards(save, awards);
-  for (const a of awards.filter(x => !x.award.startsWith('All-League')).slice(0, 7)) pushNews(save, 'award', headline(rng, 'award', { player: a.name, team: save.teams[a.teamId].name, award: a.award }), a.teamId === me.id, a.award === 'MVP');
+  // the papers wait for Awards Night: the stories run once the envelopes have been opened
+  const awardNews = awards.filter(x => !x.award.startsWith('All-League')).slice(0, 7).map(a => ({ text: headline(rng, 'award', { player: a.name, team: save.teams[a.teamId].name, award: a.award }), mine: a.teamId === me.id, big: a.award === 'MVP' }));
   const myFinish = playoffFinish(save, me.id);
   save.history.push({
     year: save.year, championId: champId, runnerUpId: runnerUp,
@@ -191,7 +192,7 @@ export function beginOffseason(save: Save, rng: Rng): void {
   publishGoatList(save, 'summer');
   save.phase = 'offseason';
   save.pendingEvent = null; save.tradeOffer = null;
-  save.offseason = { step: 'awards', draftOrder: [], draftIdx: 0, prospects: [], faDay: 1, userOffers: {}, retired: [], campSpent: 0, log, jobOffers: [], awardRewards };
+  save.offseason = { step: 'awards', draftOrder: [], draftIdx: 0, prospects: [], faDay: 1, userOffers: {}, retired: [], campSpent: 0, log, jobOffers: [], awardRewards, awardNews };
   if (!checkFired(save) && c.rep >= 40 && rng.chance(0.5)) {
     // a bigger club comes calling
     const better = save.teams.filter(t => t.id !== me.id && t.prestige > me.prestige + 8).sort((a, b) => b.prestige - a.prestige);
@@ -413,6 +414,8 @@ export function advanceOffseason(save: Save, rng: Rng): void {
   const off = save.offseason!;
   const next = STEPS[STEPS.indexOf(off.step) + 1];
   if (off.step === 'awards') {
+    for (const n of off.awardNews ?? []) pushNews(save, 'award', n.text, n.mine, n.big);
+    off.awardNews = [];
     archiveSeasons(save);
     off.log = [];
     ageAndRetire(save, rng);

@@ -23,12 +23,12 @@ const TITLE: Record<Step, string> = {
   draft: 'The Draft', freeAgency: 'Free Agency', camp: 'Training Camp',
 };
 const BLURB: Record<Step, string> = {
-  awards: 'The champions are crowned and the awards handed out. Here is how your season went.',
-  retirements: 'Veterans hang up their sneakers. Everyone else is a year older, and the summer changed their game.',
-  contracts: 'Decide who stays. You may go over the cap to re-sign your own players, but never past the hard limit. Anyone you do not re-sign leaves when you continue.',
-  draft: 'Two rounds. The eight teams that missed the playoffs draw for the top three picks; everyone else picks by record, worst first.',
-  freeAgency: `${FA_DAYS} days to sign free agents. Another team's player needs room under the cap; over it you have minimum deals.`,
-  camp: 'Last chance to train your players before the season tips off.',
+  awards: 'How your season went, and who won what.',
+  retirements: 'Everyone is a year older: the young grow, players fade from their late twenties, and some retire.',
+  contracts: 'Re-sign the players you want to keep. Anyone you do not leaves when you continue.',
+  draft: 'Two rounds, worst records first. A lottery decides the top three picks.',
+  freeAgency: `${FA_DAYS} days. Each day, every free agent signs the best offer he likes enough.`,
+  camp: 'Last chance to train your players before the season.',
 };
 export const FINISH: Record<SeasonHistory['userPlayoff'], string> = {
   champ: 'Champions!', F: 'Lost in the Championship', SF: 'Lost in the Conference Final',
@@ -60,7 +60,7 @@ export function OffseasonScreen(_p: { params: Record<string, any> }) {
   const advance = async () => {
     if (step === 'contracts') {
       const left = expiringPlayers(save).filter(p => !letGo.includes(p.id));
-      if (left.length && !(await confirmDialog(`${left.map(p => p.name).join(', ')} ${left.length === 1 ? 'has' : 'have'} not been re-signed and will leave as free agents. Continue?`, 'Let them go'))) return;
+      if (left.length && !(await confirmDialog(`${left.map(p => p.name).join(', ')} ${left.length === 1 ? 'has' : 'have'} not been re-signed and will leave as ${left.length === 1 ? 'a free agent' : 'free agents'}. Continue?`, left.length === 1 ? 'Let him go' : 'Let them go'))) return;
     }
     if (step === 'draft' && !draftDone(save)) { toast('The draft is still going.'); return; }
     if (step === 'freeAgency' && !faOver(save)) {
@@ -377,7 +377,6 @@ function RetirementsStep({ save }: { save: Save }) {
         );
       })}
       <Panel team title="SUMMER PROGRESS">
-        <div class="dim" style={{ fontSize: '18px', marginBottom: '6px' }}>Everyone is a year older. Young players with room to grow got better; veterans past 30 start to slip.</div>
         {(riser || faller) && (
           <div class="ox-callouts">
             {riser && (
@@ -465,7 +464,7 @@ function ContractsStep({ save, letGo, setLetGo }: { save: Save; letGo: number[];
     <>
       <Panel team title="EXPIRING CONTRACTS">
         <div class="dim" style={{ fontSize: '18px' }}>
-          Re-sign the players you want to keep at their asking price, for up to {MAX_CONTRACT_YEARS} years. <b class="gold">You may go over the {money(SALARY_CAP)} cap to keep your own players, but never past the {money(HARD_LIMIT)} hard limit.</b> Anyone you do not re-sign leaves for free agency when you continue: letting a player go needs no action.
+          <b class="gold">You may go over the {money(SALARY_CAP)} cap to keep your own players, but never past the {money(HARD_LIMIT)} hard limit.</b>
         </div>
         <div class="row between" style={{ marginTop: '8px' }}>
           <span>Payroll next season <b>{money(pay)}</b></span><CapTag status={status} />
@@ -476,7 +475,7 @@ function ContractsStep({ save, letGo, setLetGo }: { save: Save; letGo: number[];
           <div><h3>CAP SPACE</h3><div class={`head ${space >= MIN_SALARY ? 'good' : 'dim'}`}>{money(Math.max(0, space))}</div></div>
           <div><h3>UNDER CONTRACT</h3><div class="head">{signed.length}/{ROSTER_MAX}</div></div>
         </div>
-        <div class="dim cap-note" style={{ marginTop: '6px' }}>Room to re-sign is what is left under the hard limit. Cap space is what you could offer another team's free agent later: every player you re-sign uses it up.</div>
+        <div class="dim cap-note" style={{ marginTop: '6px' }}>Every player you re-sign uses up cap space you could offer free agents later.</div>
       </Panel>
 
       <div class="panel list ox-list">

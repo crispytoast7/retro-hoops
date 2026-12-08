@@ -43,7 +43,7 @@ export function RankingsScreen({ params }: { params: Record<string, any> }) {
     <Screen title={list.outlet} footer={done ? <Btn kind="primary" class="grow" onClick={back}>Done</Btn> : (
       <>
         <Btn onClick={() => { sfx.select(); setShown(n); }}>Show all</Btn>
-        <Btn kind="primary" class="grow" onClick={next}>{shown === n - 1 ? 'And number one is...' : `${TAP}: number ${n - shown}`}</Btn>
+        <Btn kind="primary" class="grow" onClick={next}>{shown === n - 1 ? 'And number one is...' : `Reveal number ${n - shown}`}</Btn>
       </>
     )}>
       <div class="panel rk-head">

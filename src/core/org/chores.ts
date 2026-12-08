@@ -5,7 +5,7 @@ import { POS_WEIGHTS, ovr } from '../ratings';
 import type { Player, RatingKey, Save } from '../types';
 import { FACILITY_KEYS, RATING_KEYS } from '../types';
 import { FACILITY_INFO, repairCost, repairFacility, scoutProspect } from './economy';
-import { isUnlocked } from './progress';
+import { isUnlocked, prog } from './progress';
 import { inRange, mockDraft, projectedPicks, scoutingTime } from './mockdraft';
 import { cal } from '../season/calendar';
 import { POINT_GAIN, atCeiling, pointsOf, readyToLevel, spendPoint } from './xp';
@@ -50,6 +50,8 @@ export function scoutTargets(save: Save): Player[] {
   return unscouted(save).filter(p => inRange(rank.get(p.id) ?? 99, picks)).sort((a, b) => near(a) - near(b));
 }
 
+const RATING_WORD: Record<RatingKey, string> = { sht: 'shooting', hnd: 'handles', pas: 'passing', spd: 'speed', fin: 'finishing', def: 'defense', reb: 'rebounding' };
+
 /** The jobs waiting right now, each one tap. */
 export function choresList(save: Save): Chore[] {
   if (save.phase === 'offseason') return [];
@@ -70,7 +72,7 @@ export function choresList(save: Save): Chore[] {
 }
 
 /** Do one chore, or all of them. Returns a line per thing done. */
-export function doChores(save: Save, only?: Chore['id']): string[] {
+export function doChores(save: Save, only?: Chore['id'], auto = false): string[] {
   const me = save.teams[save.userTeamId];
   const out: string[] = [];
   const want = (id: Chore['id']) => !only || only === id;
@@ -79,10 +81,11 @@ export function doChores(save: Save, only?: Chore['id']): string[] {
     const fix = facilitiesToFix(save).sort((a, b) => me.facilities[a].condition - me.facilities[b].condition);
     for (const k of fix) if (!repairFacility(save, k)) out.push(`${FACILITY_INFO[k].name} maintained`);
   }
-  if (want('level')) {
+  // level-ups wait for you until you have chosen one yourself: that is how you learn what they do
+  if (want('level') && (!auto || (prog(save).counters.train ?? 0) > 0)) {
     for (const p of readyToLevel(save)) {
       const ks = autoSpend(save, p.id);
-      if (ks.length) out.push(`${p.name}: ${ks.map(k => k.toUpperCase()).join(', ')} up`);
+      if (ks.length) out.push(`${p.name}: ${ks.map(k => RATING_WORD[k]).join(', ')} up`);
     }
   }
   if (want('lineup') && hurtStarters(save)) {

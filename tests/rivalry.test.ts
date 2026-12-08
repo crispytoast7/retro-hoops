@@ -22,7 +22,7 @@ describe('rivalry', () => {
     expect(rivalOf(save, save.userTeamId)).toBe(r.teamId);
     expect(rivalOf(save, r.teamId)).toBe(save.userTeamId);
     expect(isRivalGame(save, game(save, r.teamId))).toBe(true);
-    expect(heatLevel(r.heat)).toBe('WARM');
+    expect(heatLevel(r.heat)).toBe('SIMMERING');
     // reading it from a screen does not write anything
     expect(save.rivalry).toBeUndefined();
   });

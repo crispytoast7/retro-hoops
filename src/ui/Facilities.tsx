@@ -1,3 +1,4 @@
+import { TAP } from '../state/device';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
 import { choresList, doChores } from '../core/org/chores';
@@ -53,7 +54,7 @@ export function FacilitiesScreen(_p: { params: Record<string, any> }) {
     <Screen title="Facilities" section="club" right={<div class="head gold">◉ {save.credits}</div>}>
       <div class="clubview-wrap">
         <ClubView save={save} onPick={pick} />
-        <div class="dim clubview-hint">Tap a building to see it. Every upgrade shows up here.</div>
+        <div class="dim clubview-hint">{TAP} a building to see it. Every upgrade shows up here.</div>
       </div>
       {repair && (
         <div class="panel fac-maint">

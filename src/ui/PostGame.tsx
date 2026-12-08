@@ -63,7 +63,7 @@ export function PostGameScreen({ params }: { params: Record<string, any> }) {
             <div class="row tap" onClick={() => nav('player', { id: top.id })}>
               <Sprite player={top} team={topTeam} />
               <div class="grow"><div>{top.name} <span class="dim">{topTeam.abbr}</span></div>
-                <div class="gold">{topLine.pts} PTS · {topLine.orb + topLine.drb} REB · {topLine.ast} AST{topLine.stl + topLine.blk > 2 ? ` · ${topLine.stl + topLine.blk} STOCKS` : ''}</div></div>
+                <div class="gold">{topLine.pts} PTS · {topLine.orb + topLine.drb} REB · {topLine.ast} AST{topLine.stl > 1 ? ` · ${topLine.stl} STL` : ''}{topLine.blk > 1 ? ` · ${topLine.blk} BLK` : ''}</div></div>
             </div>
           </Panel>
         )}
@@ -77,7 +77,7 @@ export function PostGameScreen({ params }: { params: Record<string, any> }) {
         )}
         <Panel title="CREDITS EARNED">
           <div class="list">
-            {post.credits.map(c => <div class="item" style={{ minHeight: 0 }}><span class="grow">{c.label}</span><span class="gold">+{Math.round(c.amount * 10) / 10}</span></div>)}
+            {post.credits.map(c => <div class="item" style={{ minHeight: 0 }}><span class="grow">{c.label}</span><span class={c.amount < 0 ? 'bad' : 'gold'}>{c.amount < 0 ? '' : '+'}{Math.round(c.amount * 10) / 10}</span></div>)}
             <div class="item" style={{ minHeight: 0 }}><span class="grow head">PAID OUT</span><span class="head gold">◉ +{post.total}</span></div>
           </div>
         </Panel>

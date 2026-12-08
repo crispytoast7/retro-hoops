@@ -69,7 +69,7 @@ export const plansOpen = (save: Save): boolean => save.phase !== 'offseason' && 
 type Formed = Player & { form?: number };
 /** -2 (slump) to +2 (on fire). Only the user's players run hot and cold. */
 export const formOf = (p: Player): number => (p as Formed).form ?? 0;
-export const FORM_NAME: Record<string, string> = { '-2': 'SLUMP', '-1': 'COLD', 0: '', 1: 'HOT', 2: 'ON FIRE' };
+export const FORM_NAME: Record<string, string> = { '-2': 'SLUMP', '-1': 'OFF FORM', 0: '', 1: 'IN FORM', 2: 'RED HOT' };
 const setForm = (p: Player, v: number): void => { const f = clamp(Math.round(v), -2, 2); if (f === 0) delete (p as Formed).form; else (p as Formed).form = f; };
 /** Rating points per step of form. */
 export const FORM_RATING = 2;
@@ -196,7 +196,7 @@ function candidates(save: Save, rng: Rng): Weighted[] {
     add(2, { id: 'walk', group: 'prep', title: 'Late-game walkthrough', effect: 'You play two more key moments this game' });
     add(isRivalGame(save, g) ? 3 : 1.5, { id: 'guarantee', group: 'prep', title: 'Guarantee a win to the press', effect: 'Win: +4 credits, fans +4. Lose: owner -5, fans -3' });
     const cold = fit.filter(p => formOf(p) < 0).length;
-    add(cold >= 2 ? 3.5 : 1.2, { id: 'light', group: 'prep', title: 'Light week, fresh legs', effect: cold ? `Morale +4. Your ${cold === 1 ? 'cold player snaps' : `${cold} cold players snap`} out of it` : 'Team morale +4' });
+    add(cold >= 2 ? 3.5 : 1.2, { id: 'light', group: 'prep', title: 'Light week, fresh legs', effect: cold ? `Morale +4. Your ${cold === 1 ? 'player off form snaps' : `${cold} players off form snap`} out of it` : 'Team morale +4' });
   }
 
   // -- club: money, people, the long game
@@ -286,21 +286,21 @@ export function doPlan(save: Save, id: string, rng: Rng): string | null {
     result = `${p.name}: ${RATING_NAME[plan.key]} ${before} to ${p.ratings[plan.key]}.`;
   } else switch (plan.id) {
     case 'scrimmage': {
-      const up = bench.filter(b => grantXp(save, b, 25) > 0);
-      result = `The bench went at it hard.${up.length ? ` ${up.map(last).join(', ')} leveled up.` : ''}`;
+      const up = bench.filter(b => grantXp(save, b, 25) > 0 && !atCeiling(b));
+      result = `The bench went at it hard.${up.length ? ` ${up.map(last).join(', ')} earned a level-up point.` : ''}`;
       break;
     }
     case 'mentor': {
       if (!p) return null;
       p.potential = clamp(p.potential + 1, 0, 99);
-      const up = grantXp(save, p, 40) > 0;
-      result = `${last(p)} soaked it all up. His ceiling is higher${up ? ', and he leveled up' : ''}.`;
+      const up = grantXp(save, p, 40) > 0 && !atCeiling(p);
+      result = `${last(p)} soaked it all up. His ceiling is higher${up ? ', and he earned a level-up point' : ''}.`;
       break;
     }
     case 'twoaday': {
-      const up = starters.filter(s => grantXp(save, s, 30) > 0);
+      const up = starters.filter(s => grantXp(save, s, 30) > 0 && !atCeiling(s));
       moraleAll(save, -4);
-      result = `Hard yards.${up.length ? ` ${up.map(last).join(', ')} leveled up.` : ''}`;
+      result = `Hard yards.${up.length ? ` ${up.map(last).join(', ')} earned a level-up point.` : ''}`;
       if (starters.length && rng.chance(0.16)) {
         const v = rng.pick(starters);
         v.injury = { weeks: 1, desc: 'minor knock' };
@@ -343,8 +343,8 @@ export function doPlan(save: Save, id: string, rng: Rng): string | null {
     case 'gear': {
       if (save.credits < 2) return null;
       save.credits -= 2;
-      const up = me.roster.map(x => save.players[x]).filter(x => grantXp(save, x, 15) > 0);
-      result = `New shoes, new mood.${up.length ? ` ${up.map(last).join(', ')} leveled up.` : ''}`;
+      const up = me.roster.map(x => save.players[x]).filter(x => grantXp(save, x, 15) > 0 && !atCeiling(x));
+      result = `New shoes, new mood.${up.length ? ` ${up.map(last).join(', ')} earned a level-up point.` : ''}`;
       break;
     }
     case 'rehab': {
@@ -455,7 +455,7 @@ export function notePerformance(save: Save, result: GameResult): void {
     const score = gameScore(l);
     if (w.potw && score <= w.potw.score) continue;
     const reb = l.orb + l.drb;
-    const text = `${l.pts} pts` + (reb >= 8 ? `, ${reb} reb` : '') + (l.ast >= 7 ? `, ${l.ast} ast` : '') + (l.stl + l.blk >= 5 ? `, ${l.stl + l.blk} stocks` : '');
+    const text = `${l.pts} pts` + (reb >= 8 ? `, ${reb} reb` : '') + (l.ast >= 7 ? `, ${l.ast} ast` : '') + (l.stl >= 3 ? `, ${l.stl} steals` : '') + (l.blk >= 3 ? `, ${l.blk} blocks` : '');
     w.potw = { playerId: l.playerId, score, text };
   }
 }

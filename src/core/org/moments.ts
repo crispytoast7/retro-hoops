@@ -10,7 +10,7 @@ import { askingContract } from '../gm/value';
 import { executeTrade, deadlineOffers, validateTrade } from '../gm/trade';
 import type { TradeOffer } from '../gm/trade';
 import { fixLineup } from '../lineup';
-import { clamp, ovr, round1 } from '../ratings';
+import { clamp, ovr, round1, stars } from '../ratings';
 import { Rng } from '../rng';
 import { cal } from '../season/calendar';
 import { userGame } from '../season/schedule';
@@ -75,7 +75,7 @@ const name = (p: Player) => shortName(p.name);
 const pickWords = (pk: DraftPick, save: Save) => `${pk.round === 1 ? '1st' : '2nd'}-round pick, Season ${pk.year}${pk.origTeamId !== save.userTeamId ? ` (${save.teams[pk.origTeamId].abbr})` : ''}`;
 /** What a deadline offer gives the user, in a few words. */
 export function offerWords(save: Save, o: TradeOffer): string {
-  const bits = [...o.aGives.players.map(id => { const p = save.players[id]; return `${p.pos} ${p.name} (${ovr(p)})`; }), ...o.aGives.picks.map(pk => pickWords(pk, save))];
+  const bits = [...o.aGives.players.map(id => { const p = save.players[id]; return `${p.pos} ${p.name} (${String(stars(ovr(p))).replace('.5', '½')}★)`; }), ...o.aGives.picks.map(pk => pickWords(pk, save))];
   return bits.join(' + ') || 'nothing';
 }
 

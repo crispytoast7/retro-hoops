@@ -311,6 +311,8 @@ export interface OffseasonState {
   step: OffseasonStep;
   /** Draft order as team ids (2 rounds, 32 entries) and index of the pick on the clock. */
   draftOrder: { teamId: number; round: 1 | 2; pick: number }[];
+  /** Award stories held back until Awards Night is over. */
+  awardNews?: { text: string; mine: boolean; big: boolean }[];
   draftIdx: number;
   /** Prospect player ids still on the board. */
   prospects: number[];

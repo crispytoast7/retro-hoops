@@ -460,3 +460,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 /* the announcer's caption, like a TV lower third */
 .tvcaption { position: absolute; left: 0; right: 0; bottom: 8px; background: rgba(11,10,20,.88); border-top: 2px solid var(--gold); padding: 5px 8px; font-family: var(--head); font-size: 11px; line-height: 1.4; color: #fff; text-align: center; pointer-events: none; animation: pop .3s steps(4); }
 .livetag { font-size: 9px; padding: 1px 4px; margin-left: 4px; vertical-align: middle; }
+
+/* trade cards: on a phone the two sides stack, so names are never cut */
+@media (max-width: 480px) {
+  .tc-cols { grid-template-columns: 1fr; }
+  .tc-arrow { padding-top: 0; text-align: center; transform: rotate(90deg); }
+}
+.tc-p .nowrap { white-space: normal; }

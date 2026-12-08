@@ -1,3 +1,4 @@
+import { TAP } from '../state/device';
 import { useState } from 'preact/hooks';
 import type { Player, Save, StatLine } from '../core/types';
 import { useSave } from '../state/store';
@@ -57,7 +58,7 @@ export function StatsScreen(_p: { params: Record<string, any> }) {
               </tbody>
             </table>
           </div>
-          <div class="dim">Tap a column to sort. Per-game averages.</div>
+          <div class="dim">{TAP} a column to sort. Per-game averages. The table scrolls sideways.</div>
         </Panel>
       )}
       {tab === 'Leaders' && (() => {

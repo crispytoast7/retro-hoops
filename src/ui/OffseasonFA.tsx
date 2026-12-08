@@ -86,7 +86,7 @@ export function FreeAgencyStep({ save }: { save: Save }) {
         <div class="dim" style={{ fontSize: '18px', marginTop: '6px' }}>
           {over
             ? 'The market has closed for the summer. Continue to training camp. Anyone still unsigned can be signed during the season.'
-            : `${TAP} a player to make an offer. Each day, every free agent takes the best offer he likes enough. They are picky early and take the best real offer on the last day.`}
+            : `${TAP} a player to make an offer.`}
         </div>
       </Panel>
 

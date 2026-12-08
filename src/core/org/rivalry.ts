@@ -31,9 +31,9 @@ export function rivalry(save: Save): Rivalry {
 }
 export const rivalId = (save: Save): number => peekRivalry(save).teamId;
 
-export type HeatLevel = 'COLD' | 'WARM' | 'HOT' | 'BLOOD FEUD';
-export const heatLevel = (heat: number): HeatLevel => (heat >= 75 ? 'BLOOD FEUD' : heat >= 50 ? 'HOT' : heat >= 25 ? 'WARM' : 'COLD');
-export const HEAT_CLASS: Record<HeatLevel, string> = { COLD: 'dim', WARM: 'gold', HOT: 'warn', 'BLOOD FEUD': 'bad' };
+export type HeatLevel = 'CALM' | 'SIMMERING' | 'HEATED' | 'BLOOD FEUD';
+export const heatLevel = (heat: number): HeatLevel => (heat >= 75 ? 'BLOOD FEUD' : heat >= 50 ? 'HEATED' : heat >= 25 ? 'SIMMERING' : 'CALM');
+export const HEAT_CLASS: Record<HeatLevel, string> = { CALM: 'dim', SIMMERING: 'gold', HEATED: 'warn', 'BLOOD FEUD': 'bad' };
 
 /** All-time record against a club. */
 export const headToHead = (save: Save, teamId: number): { w: number; l: number } => peekRivalry(save).h2h[teamId] ?? { w: 0, l: 0 };
@@ -46,7 +46,7 @@ export function h2hText(save: Save, teamId: number): string {
 /** What winning or losing the rivalry game is worth to the fans: more the hotter it runs. */
 export function rivalStakes(save: Save): { win: number; lose: number } {
   const lv = heatLevel(peekRivalry(save).heat);
-  return lv === 'BLOOD FEUD' ? { win: 5, lose: -4 } : lv === 'HOT' ? { win: 4, lose: -3 } : { win: 3, lose: -2 };
+  return lv === 'BLOOD FEUD' ? { win: 5, lose: -4 } : lv === 'HEATED' ? { win: 4, lose: -3 } : { win: 3, lose: -2 };
 }
 
 /** After every game the user plays: the record, and the heat with the rival or a grudge with anyone else. */

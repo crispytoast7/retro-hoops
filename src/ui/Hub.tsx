@@ -26,7 +26,7 @@ import { teamRatings } from '../core/sim/engine';
 import type { Effect, Save } from '../core/types';
 import { sfx } from '../audio/sfx';
 import { act, touch, useSave } from '../state/store';
-import { BadgeTag, Btn, Meter, Modal, Panel, Stars, fullName, money, recordStr, short, teamStarCount, toast, sectionStart } from './kit';
+import { BadgeTag, Btn, confirmDialog, Meter, Modal, Panel, Stars, fullName, money, recordStr, short, teamStarCount, toast, sectionStart } from './kit';
 import { nav, replace, reset } from './router';
 import { holdTips } from './Tips';
 
@@ -295,7 +295,7 @@ export function HubScreen(_p: { params: Record<string, any> }) {
             {(weekGames.length > 1 || need > 1) && <><div style={{ height: '8px' }} /><Btn kind="small block" onClick={() => go('week')}>{save.phase === 'playoffs' ? (need > 1 ? 'Sim the rest of the series' : 'Sim the rest of the round') : 'Sim the rest of the week'}</Btn></>}
           </Panel>
         ) : (
-          <Panel team title={save.phase === 'playoffs' ? 'PLAYOFFS' : 'BYE'}>
+          <Panel team title={save.phase === 'playoffs' ? 'PLAYOFFS' : gamesInWeek(save, save.week).some(x => x.played && (x.homeId === me.id || x.awayId === me.id)) ? `WEEK ${save.week}` : 'BYE'}>
             <div>{save.phase === 'playoffs' ? (save.playoffs?.series.some(x => x.round === save.week - REG_WEEKS && (x.highId === me.id || x.lowId === me.id)) ? 'Your series is decided. The rest of the round plays out.' : 'Your season is over. The playoffs go on without you.') : openGames ? 'Your games this week are done.' : 'No game this week.'}</div>
             <div style={{ height: '8px' }} />
             <Btn kind="primary block" onClick={simWeek}>{save.phase === 'playoffs' ? `Sim ${round}` : 'Finish Week'}</Btn>
@@ -352,12 +352,12 @@ export function HubScreen(_p: { params: Record<string, any> }) {
             </div>
           </Panel>
         )}
-        {chores.length === 0 && people.length === 0 && save.settings.assistant !== false && save.phase !== 'offseason' && <div class="dim center" style={{ fontSize: '17px' }}>Your assistant is handling the chores. <span class="tap gold" onClick={() => touch(s => { s.settings.assistant = false; })}>Turn off</span></div>}
+        {chores.length === 0 && people.length === 0 && save.settings.assistant !== false && save.phase !== 'offseason' && <div class="dim center" style={{ fontSize: '17px', overflowWrap: 'anywhere' }}>Your assistant GM is handling the chores. <span class="tap gold nowrap" onClick={async () => { if (await confirmDialog('Turn off your assistant GM? Maintenance, level-ups and scouting will wait for you.', 'Turn off')) touch(s => { s.settings.assistant = false; }); }}>Turn off</span></div>}
 
         <Panel title="YOUR HEADLINES">
           <div class="list">
             {/* only what involves this club, and the stories big enough to matter to everyone */}
-            {save.news.filter(n => n.mine || n.list || n.big).slice(0, 3).map(n => (
+            {save.news.filter(n => (n.mine || n.list || n.big) && !n.text.startsWith('Your assistant')).slice(0, 3).map(n => (
               <div class="item tap" style={{ minHeight: 0 }} onClick={() => nav('news')}>
                 <span class={`grow ${n.mine ? '' : 'dim'}`}>{n.text}</span>{isUnread(save, n) && <span class="tag gold">NEW</span>}
               </div>
@@ -383,7 +383,7 @@ export function HubScreen(_p: { params: Record<string, any> }) {
               );
               return (
                 <Btn class="tile" onClick={() => nav(first ?? name)}>
-                  <span class="ico">{ico}</span><span>{label}{name === 'trades' && save.tradeOffer ? <span class="badge">1</span> : null}{name === 'club' && perkPoints(save) > 0 ? <span class="badge">{perkPoints(save)}</span> : null}{name === 'league' && unreadNews(save) > 0 ? <span class="badge">{Math.min(9, unreadNews(save))}</span> : null}</span>
+                  <span class="ico">{ico}</span><span>{label}{name === 'trades' && save.tradeOffer ? <span class="badge">1</span> : null}{name === 'club' && perkPoints(save) > 0 ? <span class="badge">{perkPoints(save)}</span> : null}{name === 'league' && unreadNews(save) > 0 ? <span class="badge">{unreadNews(save) > 9 ? '9+' : unreadNews(save)}</span> : null}</span>
                 </Btn>
               );
             })}
