@@ -1,3 +1,4 @@
+import { HallScreen } from './Hall';
 import { AllStarScreen } from './AllStar';
 import { useEffect, useState } from 'preact/hooks';
 import { kickMusic, setTrack } from '../audio/music';
@@ -45,7 +46,7 @@ const SCREENS: Record<string, ScreenFn> = {
   trades: TradesScreen, standings: StandingsScreen, schedule: ScheduleScreen, stats: StatsScreen,
   history: HistoryScreen, news: NewsScreen, rankings: RankingsScreen, game: GameScreen, postgame: PostGameScreen,
   offseason: OffseasonScreen, scouting: ScoutingScreen, settings: SettingsScreen, fired: FiredScreen, coach: CoachScreen, look: LookScreen, street: StreetScreen, practice: PracticeScreen, allstar: AllStarScreen,
-  bracket: BracketScreen, champion: ChampionScreen,
+  bracket: BracketScreen, champion: ChampionScreen, hall: HallScreen,
 };
 
 function WithSave(p: { C: ScreenFn; params: Record<string, any>; route: string }) {

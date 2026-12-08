@@ -4,12 +4,14 @@ import { FA_DAYS, HARD_LIMIT, MAX_CONTRACT_YEARS, MIN_SALARY, ROSTER_MAX, ROSTER
 import { askingContract } from '../core/gm/value';
 import { advanceOffseason, draftDone, expiringPlayers, faNextDay, faOver, resignPlayer } from '../core/offseason/offseason';
 import { payroll, signingPath, statusOf } from '../core/org/finance';
-import { takeJob } from '../core/org/people';
+import { acceptOffer, offerExpectation, stayPut } from '../core/org/jobs';
+import type { JobOffer } from '../core/org/jobs';
+import { teamStrength } from '../core/gm/value';
 import { ovr } from '../core/ratings';
 import type { OffseasonStep, Player, Save, SeasonHistory } from '../core/types';
 import { sfx } from '../audio/sfx';
 import { act, touch, useSave } from '../state/store';
-import { Btn, Jersey, Meter, Panel, PlayerRow, Screen, Sprite, Stars, confirmDialog, fullName, money, moraleTag, toast } from './kit';
+import { Btn, Jersey, Meter, Panel, PlayerRow, Screen, Sprite, Stars, confirmDialog, fullName, money, moraleTag, teamStarCount, toast } from './kit';
 import { CampStep } from './OffseasonCamp';
 import { DraftStep } from './OffseasonDraft';
 import { FreeAgencyStep } from './OffseasonFA';
@@ -279,17 +281,10 @@ function AwardsStep({ save }: { save: Save }) {
   if (!h) return <Panel><div class="dim">No season to review.</div></Panel>;
   const mine = save.teams[h.userTeamId];
   const goals = off.log.filter(l => l.startsWith('MET:') || l.startsWith('MISSED:'));
-  const offers = (off.jobOffers ?? []).filter(id => id !== save.userTeamId && save.teams[id]);
-
-  const take = async (teamId: number) => {
-    const t = save.teams[teamId];
-    if (!(await confirmDialog(`Leave the ${fullName(save.teams[save.userTeamId])} for the ${fullName(t)}? You take over their offseason from here: contracts, the draft and free agency.`, 'Take the job'))) return;
-    act(s => { takeJob(s, teamId, false); if (s.offseason) s.offseason.jobOffers = []; });
-    toast(`Welcome to ${t.city}, coach!`, true);
-  };
 
   return (
     <>
+      <JobOffers save={save} />
       <TeamBanner save={save} teamId={h.championId} label={`SEASON ${h.year} CHAMPIONS`} big />
       <TeamBanner save={save} teamId={h.runnerUpId} label="RUNNER-UP" />
 
@@ -316,25 +311,65 @@ function AwardsStep({ save }: { save: Save }) {
         <Meter label="OWNER APPROVAL" value={save.owner.approval} />
       </Panel>
 
-      {offers.map(id => {
-        const t = save.teams[id];
-        const last = t.history[t.history.length - 1];
+    </>
+  );
+}
+
+// ---- job offers ----------------------------------------------------------------------
+/** This summer's offers: from the saved list, or (older saves) from the bare club ids. */
+function offersOf(save: Save): JobOffer[] {
+  const off = save.offseason!, me = save.teams[save.userTeamId];
+  if (off.offers) return off.offers.filter(o => o.teamId !== me.id && save.teams[o.teamId]);
+  return (off.jobOffers ?? []).filter(id => id !== me.id && save.teams[id])
+    .map(id => ({ teamId: id, kind: save.teams[id].prestige > me.prestige ? 'bigger' : 'rebuild', bonus: 0, pitch: '' }));
+}
+const FINISH_SHORT: Record<string, string> = { none: 'missed the playoffs', R1: 'out in round one', SF: 'lost in the semis', F: 'lost in the final', champ: 'champions' };
+/** The phone ringing: each club, what it has, what it expects, and the choice to stay. */
+function JobOffers({ save }: { save: Save }) {
+  const offers = offersOf(save);
+  if (!offers.length) return null;
+  const me = save.teams[save.userTeamId];
+  const take = async (o: JobOffer) => {
+    const t = save.teams[o.teamId];
+    if (!(await confirmDialog(`Leave the ${fullName(me)} for the ${fullName(t)}? You take over their offseason from here: contracts, the draft and free agency.`, 'Take the job'))) return;
+    act(s => acceptOffer(s, o));
+    toast(`Welcome to ${t.city}, coach!`, true);
+  };
+  return (
+    <>
+      <Panel team title="THE PHONE IS RINGING">
+        <div>{offers.length === 1 ? 'A club wants you' : `${offers.length} clubs want you`} as head coach. Your level, perks, credits and legacy come with you; your players and buildings stay here.</div>
+      </Panel>
+      {offers.map(o => {
+        const t = save.teams[o.teamId], last = t.history[t.history.length - 1];
+        const star = t.roster.map(id => save.players[id]).filter(Boolean).sort((a, b) => ovr(b) - ovr(a))[0];
         return (
-          <Panel team title="JOB OFFER (OPTIONAL)">
+          <Panel>
             <div class="row">
               <span class="swatch" style={{ background: t.colors.primary, boxShadow: `4px 0 0 ${t.colors.secondary}`, marginRight: '4px' }} />
               <div class="grow">
                 <div class="nowrap">{fullName(t)}</div>
-                <div class="row dim ox-sub">{last && <span>{last.w}-{last.l} last season</span>}<span class="row" style={{ gap: '4px' }}>Prestige <Stars n={Math.max(0.5, Math.round(t.prestige / 10) / 2)} /></span></div>
+                {last && <div class="dim" style={{ fontSize: '18px' }}>{last.w}-{last.l} · {FINISH_SHORT[last.playoff]}</div>}
               </div>
+              <span class={`tag ${o.kind === 'bigger' ? 'gold' : 'good'}`}>{o.kind === 'bigger' ? 'BIGGER CLUB' : 'REBUILD'}</span>
             </div>
-            <div class="dim" style={{ fontSize: '18px', margin: '6px 0' }}>{t.prestige > save.teams[save.userTeamId].prestige + 8
-              ? 'A bigger club wants you as head coach. You do not have to answer: the offer lapses when you continue.'
-              : 'A NEW CHALLENGE: you have won it all here. This club, one of the weakest in the league, asks whether you could do it again. Your coach level, perks and credits come with you. You do not have to answer.'}</div>
-            <Btn kind="primary" class="block" onClick={() => { void take(id); }}>Take the job</Btn>
+            <div class="row" style={{ gap: '6px', margin: '6px 0 2px', fontSize: '19px', flexWrap: 'wrap' }}>
+              <Stars n={teamStarCount(teamStrength(save, t))} /><span>roster</span>
+              {star && <><span class="dim">· star:</span><NameLink id={star.id} name={star.name} /><Stars v={ovr(star)} /></>}
+            </div>
+            <div class="dim" style={{ fontSize: '18px' }}>{offerExpectation(o)}</div>
+            {o.bonus > 0 && <div class="gold" style={{ fontSize: '19px' }}>Signing bonus: ◉ +{o.bonus} credits</div>}
+            {o.pitch && <div class="dim" style={{ fontSize: '18px' }}>"{o.pitch}"</div>}
+            <div style={{ height: '6px' }} />
+            <Btn kind="primary" class="block" onClick={() => { void take(o); }}>Take the job</Btn>
           </Panel>
         );
       })}
+      <Panel>
+        <div class="head">STAY WITH THE {me.name.toUpperCase()}</div>
+        <div class="dim" style={{ fontSize: '18px', margin: '4px 0 6px' }}>Loyalty: owner +5, fans +3.</div>
+        <Btn class="block" onClick={() => { act(s => stayPut(s)); sfx.select(); toast('You are staying.', true); }}>Stay</Btn>
+      </Panel>
     </>
   );
 }

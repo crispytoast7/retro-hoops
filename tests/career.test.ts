@@ -1,0 +1,70 @@
+import { describe, expect, test } from 'vitest';
+import { newLeague } from '../src/core/gen/league';
+import { chooseTeam } from '../src/core/offseason/offseason';
+import { acceptOffer, makeJobOffers, stayPut } from '../src/core/org/jobs';
+import { MILESTONES, addToHall, hallEntry, legacyOf, newMilestones } from '../src/core/org/legacy';
+import { Rng } from '../src/core/rng';
+import type { Save } from '../src/core/types';
+
+function mk(seed = 3): Save {
+  const save = newLeague({ seed, coachName: 'T', coachLook: { skin: 0, hair: 0, hairColor: 0 }, settings: { sound: false, difficulty: 'normal', haptics: false } });
+  chooseTeam(save, 2, new Rng(save.rng));
+  return save;
+}
+
+describe('job offers', () => {
+  test('rare: never after a missed playoffs, at most two, and most good summers nobody calls', () => {
+    const save = mk();
+    save.coach.rep = 70;
+    const rng = new Rng(11);
+    expect(Array.from({ length: 200 }, () => makeJobOffers(save, rng, 'none')).every(o => o.length === 0)).toBe(true);
+    for (const finish of ['R1', 'F', 'champ'] as const) {
+      const runs = Array.from({ length: 400 }, () => makeJobOffers(save, rng, finish));
+      expect(runs.every(o => o.length <= 2)).toBe(true);
+      const any = runs.filter(o => o.length).length / runs.length;
+      expect(any, finish).toBeLessThan(0.5);
+      expect(any, finish).toBeGreaterThan(0.05);
+      for (const o of runs.flat()) { expect(o.teamId).not.toBe(save.userTeamId); if (o.kind === 'rebuild') expect(o.bonus).toBeGreaterThanOrEqual(6); }
+    }
+  });
+  test('taking one moves you with the bonus; staying pleases the owner', () => {
+    const save = mk();
+    save.phase = 'offseason';
+    save.offseason = { step: 'awards', draftOrder: [], draftIdx: 0, prospects: [], faDay: 1, userOffers: {}, retired: [], campSpent: 0, log: [], offers: [{ teamId: 5, kind: 'rebuild', bonus: 8, pitch: '' }] } as Save['offseason'];
+    const owner = save.owner.approval;
+    stayPut(save);
+    expect(save.owner.approval).toBe(Math.min(100, owner + 5));
+    expect(save.offseason!.offers).toEqual([]);
+    const credits = save.credits;
+    acceptOffer(save, { teamId: 5, kind: 'rebuild', bonus: 8, pitch: '' });
+    expect(save.userTeamId).toBe(5);
+    expect(save.credits).toBe(credits + 8);
+    expect(save.coach.stops.length).toBe(2);
+  });
+});
+
+describe('legacy', () => {
+  test('a new coach is Unknown; wins, titles and milestones lift him, and each milestone is announced once', () => {
+    const save = mk();
+    expect(legacyOf(save).tier).toBe('Unknown');
+    expect(newMilestones(save)).toEqual([]);
+    save.coach.w = 120; save.coach.playoffW = 12; save.coach.titles = 1; save.coach.stops[0].titles = 1;
+    const l = legacyOf(save);
+    expect(l.pts).toBeGreaterThan(250);
+    expect(['Respected', 'Elite']).toContain(l.tier);
+    const fresh = newMilestones(save).map(m => m.id);
+    expect(fresh).toEqual(expect.arrayContaining(['win1', 'po1', 'w100', 'champ']));
+    expect(newMilestones(save)).toEqual([]);
+    expect(MILESTONES.length).toBeGreaterThanOrEqual(12);
+  });
+  test('the Hall keeps one entry per career, best first', () => {
+    const a = mk(3), b = mk(4);
+    a.coach.w = 50; b.coach.w = 10; b.createdAt = a.createdAt + 1;
+    let hall = addToHall([], hallEntry(a));
+    hall = addToHall(hall, hallEntry(b));
+    a.coach.w = 60;
+    hall = addToHall(hall, hallEntry(a));
+    expect(hall.length).toBe(2);
+    expect(hall[0].w).toBe(60);
+  });
+});

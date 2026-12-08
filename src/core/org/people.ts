@@ -114,7 +114,9 @@ export function takeJob(save: Save, teamId: number, firedFromLast: boolean): voi
   const c = save.coach;
   const stop = c.stops[c.stops.length - 1];
   if (stop && stop.to === null) stop.to = save.year;
-  c.stops.push({ teamId, from: save.year, to: null, w: 0, l: 0, titles: 0 });
+  // one of the league's three weakest rosters when he walks in: the kind of job a turnaround is made of
+  const low = save.teams.filter(t => t.id !== teamId).filter(t => teamStrength(save, t) < teamStrength(save, save.teams[teamId])).length < 3;
+  c.stops.push({ teamId, from: save.year, to: null, w: 0, l: 0, titles: 0, low, ...(firedFromLast ? { afterFire: true } : {}) });
   if (firedFromLast) { c.fired++; c.rep = clamp(c.rep - 8, 0, 100); }
   save.userTeamId = teamId;
   // a new club brings its own rival

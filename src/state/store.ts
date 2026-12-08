@@ -9,6 +9,7 @@ import { setMusic } from '../audio/music';
 import { setSound } from '../audio/sfx';
 import { askPersistent, loadStored, migrate, store } from './persist';
 import { movedSave } from './moved';
+import { enshrine } from './hall';
 
 let save: Save | null = null;
 let version = 0;
@@ -67,6 +68,8 @@ export async function boot(): Promise<boolean> {
   return save !== null;
 }
 export function startLeague(opts: NewGameOpts): Save {
+  // the career this replaces goes to the Hall of Coaches
+  enshrine(save);
   save = newLeague(opts);
   notify();
   return save;
@@ -77,6 +80,7 @@ export function pickTeam(teamId: number): void {
   void flush();
 }
 export async function resetSave(): Promise<void> {
+  enshrine(save);
   save = null;
   await store(null);
   notify();

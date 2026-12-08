@@ -265,7 +265,8 @@ export interface CoachCareer {
   rep: number;
   w: number; l: number; playoffW: number; playoffL: number;
   titles: number; seasons: number; fired: number;
-  stops: { teamId: number; from: number; to: number | null; w: number; l: number; titles: number }[];
+  /** `low`: the club was among the league's weakest when he took over; `afterFire`: the first job after a sacking. */
+  stops: { teamId: number; from: number; to: number | null; w: number; l: number; titles: number; low?: boolean; afterFire?: boolean }[];
   look: { skin: number; hair: number; hairColor: number };
 }
 
@@ -328,6 +329,8 @@ export interface OffseasonState {
   /** Log lines shown on the step screens. */
   log: string[];
   jobOffers?: number[];
+  /** This summer's job offers, with what each club brings (newer saves; older ones only have the ids). */
+  offers?: import('./org/jobs').JobOffer[];
   /** What the club was paid for awards won by the user's players this season. */
   awardRewards?: { award: string; playerId: number; credits: number; fans: number }[];
   /** The awards ceremony has been watched (or skipped). */

@@ -1,4 +1,5 @@
 // Playing games, advancing weeks, playoffs.
+import { noteLegacy } from '../org/legacy';
 import { GAME_RECORD_FLOOR, settleRecords } from '../org/records';
 import { noteMeeting, noteSeries, rivalStakes, simFight } from '../org/rivalry';
 import { allStarPending, allStarWeek, finishAllStar, openAllStar } from '../org/allstar';
@@ -205,6 +206,7 @@ export function finishUserGame(save: Save, g: ScheduledGame, result: GameResult,
     notes.push({ text: `Sponsor target met: ${sponsor.text}.`, good: true });
     pushNews(save, 'team', `${sponsor.name} pay the ${me.name} a ${bonus}-credit bonus.`, true);
   }
+  noteLegacy(save);
   return { gameId: g.id, won, credits, total, topPerformer: result.topPerformer, playoff: !!g.playoff, ...gp, playerLevelUps, playerCashed, objective: done, form, notes };
 }
 

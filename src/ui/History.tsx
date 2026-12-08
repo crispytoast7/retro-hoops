@@ -2,7 +2,10 @@ import { useState } from 'preact/hooks';
 import type { Save, StatLine } from '../core/types';
 import { useSave } from '../state/store';
 import { nav } from './router';
-import { Jersey, Meter, Panel, Screen, Tabs, avg, fullName } from './kit';
+import { Btn, Jersey, Meter, Panel, Screen, Tabs, avg, confirmDialog, fullName } from './kit';
+import { MILESTONES, TIERS, legacyOf } from '../core/org/legacy';
+import { resetSave } from '../state/store';
+import { reset } from './router';
 
 const TABS = ['Seasons', 'Banners', 'Records', 'Hall of Fame', 'Coach'] as const;
 type Tab = typeof TABS[number];
@@ -42,10 +45,10 @@ function SeasonRow({ save, h }: { save: Save; h: Save['history'][number] }) {
 
 const tot = (s: StatLine, k: 'pts' | 'ast') => s[k];
 
-export function HistoryScreen(_p: { params: Record<string, any> }) {
+export function HistoryScreen(p: { params: Record<string, any> }) {
   const save = useSave();
   const me = save.teams[save.userTeamId];
-  const [tab, setTab] = useState<Tab>('Seasons');
+  const [tab, setTab] = useState<Tab>(TABS.includes(p.params.tab) ? p.params.tab : 'Seasons');
   const c = save.coach;
 
   return (
@@ -130,6 +133,7 @@ export function HistoryScreen(_p: { params: Record<string, any> }) {
 
       {tab === 'Coach' && (
         <>
+          <LegacyPanels save={save} />
           <Panel title={c.name.toUpperCase()}>
             <Meter label="REPUTATION" value={c.rep} text={`${Math.round(c.rep)}/100`} />
             <div class="list" style={{ marginTop: '8px' }}>
@@ -158,5 +162,43 @@ export function HistoryScreen(_p: { params: Record<string, any> }) {
         </>
       )}
     </Screen>
+  );
+}
+
+/** The coach's legacy: his rank and how far to the next, then the milestones, the next one marked. */
+function LegacyPanels({ save }: { save: Save }) {
+  const l = legacyOf(save);
+  const done = MILESTONES.filter(m => m.done(save));
+  const next = MILESTONES.find(m => !m.done(save));
+  const retire = async () => {
+    if (!(await confirmDialog(`Retire Coach ${save.coach.name}? The career goes into the Hall of Coaches and this save ends. Export it first from Settings if you might want it back.`, 'Retire'))) return;
+    // leave this page first: it cannot draw without a save
+    reset('hall');
+    await resetSave();
+  };
+  return (
+    <>
+      <Panel team title={`COACH ${save.coach.name.toUpperCase()} · LEGACY`}>
+        <div class="row between" style={{ margin: '6px 0' }}><span class="head gold" style={{ fontSize: '14px' }}>{l.tier.toUpperCase()}</span><span class="dim">{l.pts} pts</span></div>
+        <Meter label="" value={l.pct} color="var(--gold)" text="" />
+        <div class="dim" style={{ fontSize: '18px', marginTop: '4px' }}>{l.next ? `${l.next.need} more to ${l.next.name.toUpperCase()}` : 'The top of the profession.'}</div>
+        <div style={{ fontSize: '18px', marginTop: '6px' }}>{TIERS.map((t, i) => <span class={t.name === l.tier ? 'gold' : 'dim'}>{i ? ' › ' : ''}{t.name}</span>)}</div>
+        <div class="dim" style={{ fontSize: '17px', marginTop: '6px' }}>Wins, playoff wins, titles and milestones all count.</div>
+      </Panel>
+      <Panel title={`MILESTONES · ${done.length} / ${MILESTONES.length}`}>
+        <div class="list">
+          {MILESTONES.map(m => {
+            const ok = m.done(save), isNext = m === next;
+            return <div class="item" style={{ minHeight: '34px' }}><span class={`tag ${ok ? 'good' : isNext ? 'gold' : ''}`}>{ok ? '✓' : isNext ? 'NEXT' : '·'}</span><span class={`grow ${ok || isNext ? '' : 'dim'}`}>{m.text}</span><span class="dim">+{m.pts}</span></div>;
+          })}
+        </div>
+      </Panel>
+      {save.phase === 'offseason' && (
+        <Panel title="RETIRE">
+          <div class="dim" style={{ fontSize: '18px', marginBottom: '6px' }}>Hang it up: this career goes into the Hall of Coaches.</div>
+          <Btn kind="small block" onClick={() => { void retire(); }}>Retire</Btn>
+        </Panel>
+      )}
+    </>
   );
 }

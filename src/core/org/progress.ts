@@ -102,6 +102,8 @@ export const WHATS_NEW: { id: string; text: string }[] = [
   { id: 'n_look', text: 'Club > Look: pick your floor and your kits. More unlock as you win.' },
   { id: 'n_trades', text: 'Trades are easier: Sell, Buy, Offers and Free Agents, with a meter for every deal.' },
   { id: 'n_draft', text: 'A draft lottery for the worst clubs, and some prospects turn out to be steals or busts.' },
+  { id: 'n_legacy', text: 'Your coach has a legacy now: milestones and a rank, under History > Coach.' },
+  { id: 'n_jobs', text: 'Now and then, after a good season, another club calls. You can always stay.' },
   { id: 'n_events', text: 'Locker-room choices now show what they do, and the risky ones can really cost you.' },
 ];
 const WHATS_NEW_TIP = 'whatsnew';

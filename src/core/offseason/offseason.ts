@@ -1,4 +1,6 @@
 // Offseason: awards, retirements, contracts, draft, free agency, training camp, new season.
+import { makeJobOffers } from '../org/jobs';
+import { noteLegacy } from '../org/legacy';
 import { announceBadges } from '../badges';
 import { FA_DAYS, MIN_SALARY, ROSTER_MAX, ROSTER_MIN } from '../constants';
 import { genFreeAgents, genProspects, genStaffPool, shortName } from '../gen/league';
@@ -192,22 +194,15 @@ export function beginOffseason(save: Save, rng: Rng): void {
   else if (myFinish === 'SF') bumpRep(save, 3);
   else if (myFinish === 'R1') bumpRep(save, 1);
   else if (me.record.w < me.record.l) bumpRep(save, -3);
+  noteLegacy(save);
   const log = evaluateGoals(save);
   updateSeasonRecords(save);
   publishGoatList(save, 'summer');
   save.phase = 'offseason';
   save.pendingEvent = null; save.tradeOffer = null;
   save.offseason = { step: 'awards', draftOrder: [], draftIdx: 0, prospects: [], faDay: 1, userOffers: {}, retired: [], campSpent: 0, log, jobOffers: [], awardRewards, awardNews };
-  if (!checkFired(save) && c.rep >= 40 && rng.chance(0.5)) {
-    // a bigger club comes calling
-    const better = save.teams.filter(t => t.id !== me.id && t.prestige > me.prestige + 8).sort((a, b) => b.prestige - a.prestige);
-    if (better.length) save.offseason.jobOffers = [rng.pick(better.slice(0, 3)).id];
-  }
-  if (myFinish === 'champ' && !save.fired) {
-    // nothing left to prove here: the worst club in the league asks whether you could do it again
-    const bottom = save.teams.filter(t => t.id !== me.id).sort((x, y) => teamStrength(save, x) - teamStrength(save, y))[0];
-    if (bottom && !save.offseason.jobOffers!.includes(bottom.id)) save.offseason.jobOffers!.push(bottom.id);
-  }
+  // now and then, after a good season, another club calls (rare: most summers nobody does)
+  if (!checkFired(save)) save.offseason.offers = makeJobOffers(save, rng, myFinish);
 }
 
 function archiveSeasons(save: Save): void {
@@ -523,7 +518,7 @@ export const worstTeam = (save: Save): Team => save.teams.slice().sort((x, y) =>
 export function chooseTeam(save: Save, teamId: number, rng: Rng): void {
   save.userTeamId = teamId;
   startChallenge(save);
-  save.coach.stops = [{ teamId, from: 1, to: null, w: 0, l: 0, titles: 0 }];
+  save.coach.stops = [{ teamId, from: 1, to: null, w: 0, l: 0, titles: 0, low: true }];
   save.fans = clamp(Math.round(35 + save.teams[teamId].prestige * 0.3), 20, 75);
   save.schedule = genSchedule(save, rng);
   updateStrategies(save);
