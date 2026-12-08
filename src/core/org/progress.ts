@@ -2,6 +2,7 @@
 import { clamp, ovr } from '../ratings';
 import type { GameResult, Save } from '../types';
 import { FACILITY_KEYS } from '../types';
+import { cal } from '../season/calendar';
 
 // ---- storage -------------------------------------------------------------------------
 export interface Progress {
@@ -32,31 +33,56 @@ export function prog(save: Save): Progress {
 export type Feature =
   | 'roster' | 'lineup' | 'schedule' | 'standings' | 'stats' | 'news' | 'coach'
   | 'facilities' | 'staff' | 'finances' | 'trades' | 'scouting' | 'history' | 'look';
-/** Career games needed before each area of the hub opens. */
+/** Career games after which each area opens anyway (a backstop: most open sooner, the first time they are any use). */
 export const UNLOCK_AT: Record<Feature, number> = {
   roster: 0, lineup: 0, schedule: 0, standings: 0,
-  stats: 1, news: 1, coach: 2, look: 2, facilities: 2, staff: 3, finances: 4, trades: 5, scouting: 6, history: 8,
+  stats: 1, news: 1, staff: 3, finances: 4, trades: 4, coach: 5, look: 5, facilities: 5, scouting: 999, history: 999,
+};
+/** The moment an area becomes useful: perks once there is a point to spend, buildings once you can pay for one,
+ *  scouting once your draft range is taking shape, history once there is a season to look back on. */
+const USEFUL: Partial<Record<Feature, (s: Save) => boolean>> = {
+  coach: s => coachLevel(s) >= 2,
+  look: s => coachLevel(s) >= 2,
+  facilities: s => careerGames(s) >= 2 && s.credits >= 8,
+  scouting: s => s.phase !== 'regular' || s.week > cal(s).deadlineWeek,
 };
 export const careerGames = (save: Save): number => save.coach.w + save.coach.l + save.coach.playoffW + save.coach.playoffL;
 export const isUnlocked = (save: Save, f: Feature): boolean =>
-  save.coach.seasons > 0 || save.phase === 'offseason' || careerGames(save) >= UNLOCK_AT[f];
+  save.coach.seasons > 0 || save.phase === 'offseason' || careerGames(save) >= UNLOCK_AT[f] || (careerGames(save) >= 1 && !!USEFUL[f]?.(save));
 export const gamesToUnlock = (save: Save, f: Feature): number => Math.max(0, UNLOCK_AT[f] - careerGames(save));
+/** What a locked area is waiting for, in a sentence. */
+export function unlockHint(save: Save, f: Feature, label: string): string {
+  switch (f) {
+    case 'coach': case 'look': return `${label} opens at coach level 2.`;
+    case 'facilities': return `${label} opens when you have credits to spend.`;
+    case 'scouting': return `${label} opens after the trade deadline, when you can see where you will pick.`;
+    case 'history': return `${label} opens when your first season is over.`;
+    default: { const n = gamesToUnlock(save, f); return `${label} opens after ${n} more game${n === 1 ? '' : 's'}.`; }
+  }
+}
+/** The same, in a word or two for a locked tile. */
+export function unlockShort(save: Save, f: Feature): string {
+  switch (f) {
+    case 'coach': case 'look': return 'LEVEL 2';
+    case 'facilities': return 'SOON';
+    case 'scouting': return 'DEADLINE';
+    case 'history': return 'SEASON END';
+    default: { const n = gamesToUnlock(save, f); return `${n} GAME${n === 1 ? '' : 'S'}`; }
+  }
+}
 
 // ---- explainers ----------------------------------------------------------------------
 /** `pages`: show one line at a time with a Next button, so nothing is a wall of text. */
 export interface Tip { id: string; title: string; text: string[]; go?: string; goLabel?: string; pages?: boolean }
+// An area opens quietly unless there is something to do in it right now; then one short card says what.
 const FEATURE_TIPS: Record<Feature, Tip | null> = {
-  roster: null, lineup: null, schedule: null, standings: null,
-  stats: { id: 'u_stats', title: 'Stats & News unlocked', text: ['Box scores, league leaders and what is happening around the league.'], go: 'stats', goLabel: 'Open Stats' },
-  news: null,
-  coach: { id: 'u_coach', title: 'Coach profile unlocked', text: ['Games earn you coach XP. Every level gives a perk point.', 'Trophies pay credits and unlock new courts and kits.'], go: 'coach', goLabel: 'Open Coach' },
-  look: null,
-  facilities: { id: 'u_facilities', title: 'Facilities unlocked', text: ['Spend credits (the gold coin) on six buildings.', 'They wear down. The TO DO list has a one-tap Maintain button.'], go: 'facilities', goLabel: 'Open Facilities' },
-  staff: { id: 'u_staff', title: 'Staff unlocked', text: ['Hire two coordinators: offense steadies your shot, defense helps the simulated half.', 'Locker-room moments start now. Your choices matter.'], go: 'staff', goLabel: 'Open Staff' },
-  finances: { id: 'u_finances', title: 'Finances unlocked', text: ['Your payroll has to fit under the salary cap.', 'Players in their last year leave next summer unless you re-sign them.'], go: 'finances', goLabel: 'Open Finances' },
-  trades: { id: 'u_trades', title: 'Trades & Free Agents unlocked', text: ['Shop a player to see real offers, or propose your own deal.', 'Free agents can be signed any time you have cap room.'], go: 'trades', goLabel: 'Open Trades' },
-  scouting: { id: 'u_scouting', title: 'Scouting unlocked', text: ['Next summer\'s draft class is out there.', 'A scouting report shows a prospect\'s true ratings and his ceiling.'], go: 'scouting', goLabel: 'Open Scouting' },
-  history: { id: 'u_history', title: 'History unlocked', text: ['Champions, awards, records and the Hall of Fame.'], go: 'history', goLabel: 'Open History' },
+  roster: null, lineup: null, schedule: null, standings: null, stats: null, news: null, finances: null, look: null,
+  coach: { id: 'u_coach', title: 'Coach level 2', text: ['You have a perk point to spend. Perks change how you play and run the club.'], go: 'coach', goLabel: 'Spend it' },
+  facilities: { id: 'u_facilities', title: 'Facilities', text: ['You have credits to spend. Upgrade a building: the Training Center or the Arena is a good start.'], go: 'facilities', goLabel: 'Open Facilities' },
+  staff: { id: 'u_staff', title: 'Staff', text: ['Hire coordinators. Offense steadies your shot; defense helps the half you do not play.'], go: 'staff', goLabel: 'Open Staff' },
+  trades: { id: 'u_trades', title: 'Trades', text: [`Other clubs will make offers now. Trades close after the deadline week.`], go: 'trades', goLabel: 'Open Trades' },
+  scouting: { id: 'u_scouting', title: 'Scouting', text: ['You can see where you will pick now. Scout the prospects who should be there.'], go: 'scouting', goLabel: 'Open Scouting' },
+  history: null,
 };
 const STEP_TIPS: Record<string, Tip> = {
   awards: { id: 'o_awards', title: 'The offseason', text: ['Six steps: awards, retirements, contracts, the draft, free agency, training camp.', 'First: how your season went.'] },
@@ -67,18 +93,8 @@ const STEP_TIPS: Record<string, Tip> = {
   camp: { id: 'o_camp', title: 'Training camp', text: ['Spend credits to train players: three sessions each.', 'Nobody trains past his ceiling.', 'Check your lineup, then start the season.'] },
 };
 const WELCOME: Tip = {
-  id: 'welcome', title: 'Welcome, Coach', pages: true,
-  text: ['This is the worst team in the league. Your job: build a champion.',
-    'You play the big moments of every game yourself. Score, and your team goes on a run.',
-    'The owner is patient. You cannot be fired this season.',
-    'More of the club opens up as you play. Now press PLAY for your first game.'],
-};
-const WEEK_TIP: Tip = {
-  id: 'week', title: 'Your week', pages: true,
-  text: ['Before every game you get one move. Pick one of three.',
-    'You are asked when you press Play, so you cannot miss it.',
-    'Players run hot and cold. A hot player plays above his ratings.',
-    'Chores wait in the TO DO list. One tap does them all.'],
+  id: 'welcome', title: 'Welcome, Coach',
+  text: ['You play the big moments of every game. Press PLAY for your first one.'],
 };
 /** A brand-new coach has to finish the controls tutorial before anything else. */
 export const tutorialNeeded = (save: Save): boolean =>
@@ -93,7 +109,6 @@ export function nextTip(save: Save): Tip | null {
     if (t && !seen.includes(t.id)) return t;
     return null;
   }
-  if (careerGames(save) >= 1 && !seen.includes(WEEK_TIP.id)) return WEEK_TIP;
   for (const f of Object.keys(FEATURE_TIPS) as Feature[]) {
     const t = FEATURE_TIPS[f];
     if (t && !seen.includes(t.id) && isUnlocked(save, f)) {

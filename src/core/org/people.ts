@@ -153,7 +153,8 @@ function subjectFor(save: Save, t: EventTemplate, rng: Rng): Player | null | und
   return pool.length ? rng.pick(pool) : undefined;
 }
 export function rollEvent(save: Save, rng: Rng): void {
-  if (save.pendingEvent || !rng.chance(0.38)) return;
+  // fewer of these in a coach's first season, while everything else is new too
+  if (save.pendingEvent || !rng.chance(save.coach.seasons === 0 ? 0.25 : 0.38)) return;
   const opts = rng.shuffle(EVENTS.filter(e => !save.seenEvents.includes(e.id)));
   for (const t of opts) {
     const subj = subjectFor(save, t, rng);

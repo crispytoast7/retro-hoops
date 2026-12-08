@@ -42,11 +42,11 @@ describe('coach progression', () => {
     expect(PERKS.reduce((s, p) => s + p.max, 0)).toBeGreaterThan(MAX_LEVEL - 1);
   });
 
-  test('the hub opens up over the first games, with one explainer at a time', () => {
+  test('the hub opens up as things become useful, with one short card at a time', () => {
     const { save, rng } = mk();
     expect(isUnlocked(save, 'roster')).toBe(true);
     expect(isUnlocked(save, 'trades')).toBe(false);
-    expect(gamesToUnlock(save, 'trades')).toBe(5);
+    expect(gamesToUnlock(save, 'trades')).toBe(4);
     // a brand-new coach does the controls tutorial before anything is explained
     expect(tutorialNeeded(save)).toBe(true);
     expect(nextTip(save)).toBeNull();
@@ -54,18 +54,32 @@ describe('coach progression', () => {
     expect(tutorialNeeded(save)).toBe(false);
     const welcome = nextTip(save)!;
     expect(welcome.id).toBe('welcome');
-    // nothing is a wall of text: short lines, a few of them
-    expect(welcome.text.every(t => t.length <= 90)).toBe(true);
+    // one card, one line: then the first game
+    expect(welcome.text.length).toBe(1);
     markTip(save, 'welcome');
     expect(nextTip(save)).toBeNull();
     const seen: string[] = [];
+    const deadline = CALENDARS.full.deadlineWeek;
+    let scoutWeek = 0;
     for (let i = 0; i < 9; i++) {
       save.pendingEvent = null;
       advance(save, rng, 'simGame');
-      for (let t = nextTip(save); t; t = nextTip(save)) { seen.push(t.id); expect(t.text.length).toBeLessThanOrEqual(4); expect(t.text.every(x => x.length <= 90)).toBe(true); markTip(save, t.id); }
+      let cards = 0;
+      for (let t = nextTip(save); t; t = nextTip(save)) {
+        seen.push(t.id); cards++;
+        expect(t.text.length).toBe(1); expect(t.text[0].length).toBeLessThanOrEqual(100);
+        if (t.id === 'u_scouting') scoutWeek = save.week;
+        markTip(save, t.id);
+      }
+      expect(cards).toBeLessThanOrEqual(2);
     }
     expect(isUnlocked(save, 'trades')).toBe(true);
-    expect(seen).toEqual(['week', 'u_stats', 'u_coach', 'u_facilities', 'u_staff', 'u_finances', 'u_trades', 'u_scouting', 'u_history']);
+    // nothing is introduced before there is something to do with it
+    expect(seen).not.toContain('u_stats');
+    expect(seen).not.toContain('u_history');
+    expect(isUnlocked(save, 'history')).toBe(false);
+    expect(seen).toEqual(expect.arrayContaining(['u_staff', 'u_trades']));
+    expect(scoutWeek === 0 || scoutWeek > deadline).toBe(true);
     expect(save.tradeOffer === null || isUnlocked(save, 'trades')).toBe(true);
   });
 

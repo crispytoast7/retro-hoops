@@ -7,7 +7,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { SALARY_CAP } from '../core/constants';
 import { capStatus, payroll } from '../core/org/finance';
 import { EventOutcome, currentEvent, eventText, resolveEvent, teamMorale } from '../core/org/people';
-import { Feature, checklist, gamesToUnlock, isUnlocked, perkPoints, rankName, tutorialNeeded, xpBar, prog } from '../core/org/progress';
+import { Feature, checklist, isUnlocked, unlockHint, unlockShort, perkPoints, rankName, tutorialNeeded, xpBar, prog } from '../core/org/progress';
 import { cal, ROUND_NAMES, seriesNeed } from '../core/season/calendar';
 import { advance, playoffsUnsettled, settlePlayoffs } from '../core/season/flow';
 import { gamesInWeek, userGame, userGamesInWeek } from '../core/season/schedule';
@@ -223,13 +223,13 @@ export function HubScreen(_p: { params: Record<string, any> }) {
         <Btn kind="small" onClick={() => nav('settings')}>⚙</Btn>
       </div>
       <div class="body">
-        <ClubView save={save} compact onPick={() => isUnlocked(save, 'facilities') ? nav('facilities') : toast(`Facilities unlock after ${gamesToUnlock(save, 'facilities')} more game${gamesToUnlock(save, 'facilities') === 1 ? '' : 's'}.`)} />
+        <ClubView save={save} compact onPick={() => isUnlocked(save, 'facilities') ? nav('facilities') : toast(unlockHint(save, 'facilities', 'Facilities'))} />
         <div class="panel row" style={{ gap: '10px' }}>
           <Meter label="OWNER" value={save.owner.approval} onClick={() => setExplain('owner')} />
           <Meter label="FANS" value={save.fans} onClick={() => setExplain('fans')} />
           <Meter label="MORALE" value={teamMorale(save, me)} onClick={() => setExplain('morale')} />
         </div>
-        <div class="panel row tap" style={{ gap: '10px', padding: '6px 10px' }} onClick={() => isUnlocked(save, 'coach') ? nav('coach') : toast('The coach profile unlocks after 2 games.')}>
+        <div class="panel row tap" style={{ gap: '10px', padding: '6px 10px' }} onClick={() => isUnlocked(save, 'coach') ? nav('coach') : toast(unlockHint(save, 'coach', 'Your coach profile'))}>
           <span class="head gold" style={{ whiteSpace: 'nowrap' }}>LV {xp.level}</span>
           <Meter label={rankName(xp.level).toUpperCase()} value={xp.pct} color="var(--gold)" text={xp.need ? `${xp.into}/${xp.need} XP` : 'MAX'} />
         </div>
@@ -360,10 +360,11 @@ export function HubScreen(_p: { params: Record<string, any> }) {
               const sec = name === 'club' || name === 'league' ? name : null;
               const first = sec ? sectionStart(save, sec) : null;
               const open = name === 'practice' || (sec ? !!first : isUnlocked(save, name as Feature));
-              const left = open ? 0 : gamesToUnlock(save, (sec === 'club' ? 'coach' : sec === 'league' ? 'standings' : name) as Feature);
+              // a section waits on whichever of its parts opens first; on its own, an area waits on itself
+              const f = (sec === 'club' ? 'staff' : sec === 'league' ? 'standings' : name) as Feature;
               if (!open) return (
-                <Btn class="tile locked" onClick={() => toast(`${label} unlocks after ${left} more game${left === 1 ? '' : 's'}.`)} silent>
-                  <span class="ico">▣</span><span>{label}</span><span class="dim" style={{ fontSize: '7px' }}>{left} GAME{left === 1 ? '' : 'S'}</span>
+                <Btn class="tile locked" onClick={() => toast(unlockHint(save, f, label))} silent>
+                  <span class="ico">▣</span><span>{label}</span><span class="dim" style={{ fontSize: '7px' }}>{unlockShort(save, f)}</span>
                 </Btn>
               );
               return (

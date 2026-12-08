@@ -356,7 +356,9 @@ export function rollMoment(save: Save, rng: Rng): void {
   // an owner at the end of his patience does not wait his turn
   if (!m && save.week >= 3) m = ultimatum(save);
   // one thing a week at most: nothing more on a quiet week, or when an event is already waiting
-  if (!m && save.week >= 2 && !quietWeek(save) && !save.pendingEvent && rng.chance(0.5)) {
+  // a new coach gets a few games to settle in, and fewer of them in his first season
+  const rookie = save.coach.seasons === 0;
+  if (!m && save.week >= (rookie ? 4 : 2) && !quietWeek(save) && !save.pendingEvent && rng.chance(rookie ? 0.35 : 0.5)) {
     const options = [trash, extension, breakout, poach, feud, minutes, nightout, hurt, refs, vow, revenge, rumour, wantsout].map(f => f(save)).filter((x): x is BigMoment => !!x);
     if (options.length) m = rng.pick(options);
   }

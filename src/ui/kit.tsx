@@ -11,7 +11,7 @@ import type { Player, Save, Team } from '../core/types';
 import { drawPlayer } from '../game/render';
 import { back, replace, route } from './router';
 import { getSave, hasSave } from '../state/store';
-import { gamesToUnlock, isUnlocked } from '../core/org/progress';
+import { isUnlocked, unlockHint } from '../core/org/progress';
 import type { Feature } from '../core/org/progress';
 
 export const money = (v: number): string => `$${v.toFixed(1)}M`;
@@ -45,7 +45,7 @@ function SectionTabs({ section }: { section: Section }) {
         return (
           <Btn kind="small" class={`${name === cur ? 'on' : ''} ${open ? '' : 'locked'}`} silent onClick={() => {
             if (name === cur) return;
-            if (!open && save) { const n = gamesToUnlock(save, name as Feature); toast(`${label} unlocks after ${n} more game${n === 1 ? '' : 's'}.`); return; }
+            if (!open && save) { toast(unlockHint(save, name as Feature, label)); return; }
             sfx.click(); replace(name);
           }}>{label}</Btn>
         );

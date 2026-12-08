@@ -666,6 +666,10 @@ describe('people', () => {
   test('rollEvent eventually produces an event for the user', () => {
     const { save } = mk();
     const rng = new Rng(99);
+    // a first-season coach gets fewer of them
+    let rookie = 0;
+    for (let i = 0; i < 200; i++) { save.pendingEvent = null; save.seenEvents = []; rollEvent(save, rng); if (save.pendingEvent) rookie++; }
+    save.coach.seasons = 1;
     let seen = 0;
     for (let i = 0; i < 80; i++) {
       save.pendingEvent = null; save.seenEvents = [];
@@ -678,6 +682,7 @@ describe('people', () => {
       }
     }
     expect(seen).toBeGreaterThan(20);
+    expect(rookie / 200).toBeLessThan(seen / 80);
     // never overwrites a pending event
     save.pendingEvent = { templateId: 'x', playerId: null };
     rollEvent(save, rng);
