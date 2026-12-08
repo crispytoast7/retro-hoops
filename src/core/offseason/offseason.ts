@@ -19,7 +19,7 @@ import type { OffseasonStep, Player, PlayoffSeries, Save, SeasonHistory, StatLin
 import { grantXp } from '../org/xp';
 import { startChallenge } from '../org/progress';
 import { publishGoatList } from '../org/goat';
-import { draftLookback } from '../org/draftlook';
+import { draftLookback, revealFate } from '../org/draftlook';
 import { retireJersey } from '../org/jerseys';
 import { rivalrySeasonTurn } from '../org/rivalry';
 import { legendsApply } from '../org/legends';
@@ -220,13 +220,14 @@ function ageAndRetire(save: Save, rng: Rng): void {
     const training = effLevel(team.facilities.training);
     for (const id of team.roster) {
       const p = save.players[id], before = ovr(p);
+      revealFate(save, p);
       progressPlayer(p, rng, training, clamp(minutesOf(p), 0, 1));
       if (team.id === save.userTeamId) (off.progress ??= []).push({ playerId: id, before, after: ovr(p) });
     }
   }
   for (const id of [...save.freeAgents, ...save.draftClass]) {
     const p = save.players[id];
-    if (!save.draftClass.includes(id)) progressPlayer(p, rng, 1, 0.2);
+    if (!save.draftClass.includes(id)) { revealFate(save, p); progressPlayer(p, rng, 1, 0.2); }
   }
   for (const id in save.players) { const p = save.players[id]; if (!p.retired && !save.draftClass.includes(p.id)) p.age++; }
   // retirements

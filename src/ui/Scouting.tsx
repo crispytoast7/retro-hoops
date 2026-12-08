@@ -50,7 +50,7 @@ export function ScoutingScreen(_p: { params: Record<string, any> }) {
         <div class="row between"><span>Reports left this season</span><span class="head gold">{save.scoutPoints}</span></div>
         {picks.length > 0 && <div class="row between"><span>Projected pick{picks.length > 1 ? "s" : ""}</span><span class="head gold">{picks.map(pk => `#${pk.overall}`).join(' · ')}</span></div>}
         <div class="dim" style={{ fontSize: '17px', marginTop: '4px' }}>
-          {picks.length > 0 ? 'Reports keep until the draft. Gold numbers should still be there when you pick.' : 'A report shows a prospect\'s true ratings and ceiling.'}
+          {picks.length > 0 ? 'Reports keep until the draft; gold numbers should be there at your pick. A ceiling is the scouts\' read, not a promise.' : 'A report shows a prospect\'s true ratings and the scouts\' read on his ceiling.'}
           {picks.some(pk => pk.lottery) ? ' The lottery could lift you into the top three.' : ''}
           {save.scoutPoints > 0 ? '' : ' Out of reports: each one costs 1 credit.'}
         </div>

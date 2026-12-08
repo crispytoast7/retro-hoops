@@ -47,6 +47,11 @@ export interface Player {
   ratings: Ratings;
   /** Hidden ceiling for overall (1-100). */
   potential: number;
+  /** A prospect's surprise, hidden from everyone: how far his real ceiling is from the one the scouts see
+   *  (busts below, steals above). It shows over his first two summers, then is gone. */
+  fate?: number;
+  /** Half the surprise has shown already. */
+  fateHalf?: boolean;
   trait: Trait;
   /** 0-100 */
   morale: number;

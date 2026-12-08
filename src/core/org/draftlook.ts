@@ -1,6 +1,6 @@
 // Looking back at a draft: grading a club's class on draft night, and calling out the steals and the
 // busts once a class has had a few seasons to show what it is.
-import { ovr, stars } from '../ratings';
+import { clamp, ovr, stars } from '../ratings';
 import type { Player, Save } from '../types';
 import { NUM_TEAMS } from '../constants';
 import { pushNews } from './economy';
@@ -53,4 +53,26 @@ export function draftLookback(save: Save): void {
       pushNews(save, 'draft', text, mine, mine);
     }
   }
+}
+
+/**
+ * A young player's surprise shows over his first two summers: half after his first season, the rest after his
+ * second. A big one makes the news: the bust everyone saw coming too late, the steal nobody saw at all.
+ * Call before he develops for the summer, so the new ceiling is the one he grows toward.
+ */
+export function revealFate(save: Save, p: Player): void {
+  if (p.fate === undefined || p.retired || save.draftClass.includes(p.id)) return;
+  const second = !!p.fateHalf;
+  const part = second ? p.fate : Math.trunc(p.fate / 2);
+  // a bust's ceiling falls, but never below what he already is
+  p.potential = clamp(p.potential + part, Math.min(ovr(p), p.potential), 99);
+  if (!second) { p.fate -= part; p.fateHalf = true; return; }
+  delete p.fate; delete p.fateHalf;
+  // the big ones make the news: always for your own players, and for first-round picks around the league
+  const mine = p.teamId === save.userTeamId;
+  if (!mine && !(p.draft && p.draft.round === 1)) return;
+  const team = p.teamId !== null ? save.teams[p.teamId] : null;
+  const who = `${p.name}${team ? ` (${team.name})` : ''}`;
+  if (part >= 4) pushNews(save, 'draft', `${who} has blown past what the scouts saw: he looks like a ${starWords(p.potential)} talent now.`, mine, mine);
+  else if (part <= -4) pushNews(save, 'draft', `${who} has stalled. The ceiling the scouts saw is not there: ${starWords(p.potential)} at best now.`, mine, mine);
 }
