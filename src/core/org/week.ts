@@ -210,7 +210,7 @@ function candidates(save: Save, rng: Rng): Weighted[] {
   add(1.6, { id: 'media', group: 'club', title: `Sit down with the ${me.city} press`, effect: 'Reputation +3: better coordinators will listen' });
   add(1.6, { id: 'community', group: 'club', title: 'Community day', effect: 'Fan support +3, owner approval +2' });
   if (save.credits >= 2) add(1.5, { id: 'gear', group: 'club', title: 'New gear for everyone', effect: 'Costs 2 credits. Every player gains 15 XP' });
-  const hurt = ps.filter(p => p.injury && p.injury.weeks >= 2 && p.injury.desc !== 'suspended').sort((a, b) => ovr(b) - ovr(a))[0];
+  const hurt = ps.filter(p => p.injury && p.injury.weeks >= 2 && p.injury.desc !== 'suspended' && p.injury.desc !== 'resting').sort((a, b) => ovr(b) - ovr(a))[0];
   if (hurt) add(starters.has(hurt.id) || ovr(hurt) >= 76 ? 5 : 2.5, { id: 'rehab', group: 'club', title: `Rehab focus: ${who(hurt)}`, effect: 'Back a week sooner', playerId: hurt.id });
   const sad = fit.filter(p => p.morale < 45).sort((a, b) => a.morale - b.morale)[0];
   if (sad) add(4, { id: 'sitdown', group: 'club', title: `Sit down with ${who(sad)}`, effect: 'His morale +15', playerId: sad.id });

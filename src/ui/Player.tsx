@@ -86,7 +86,7 @@ export function PlayerScreen({ params }: { params: Record<string, any> }) {
             })()}
             <div class="dim nowrap">{team ? fullName(team) : p.retired ? 'Retired' : prospect || save.draftClass.includes(p.id) ? 'Draft prospect' : 'Free agent'}</div>
             {mine && formOf(p) !== 0 && <div class={formOf(p) > 0 ? 'accent' : ''} style={formOf(p) < 0 ? { color: '#7fc4ff' } : undefined}>{formOf(p) > 0 ? '▲'.repeat(formOf(p)) : '▼'.repeat(-formOf(p))} {FORM_NAME[formOf(p)]}: playing {Math.abs(formOf(p)) * FORM_RATING} points {formOf(p) > 0 ? 'above' : 'below'} his ratings</div>}
-            {p.injury && <div class="bad">{p.injury.desc === 'suspended' ? 'Suspended' : `Injured: ${p.injury.desc}`}, {p.injury.weeks} wk</div>}
+            {p.injury && <div class="bad">{p.injury.desc === 'suspended' ? 'Suspended' : p.injury.desc === 'resting' ? 'Resting' : `Injured: ${p.injury.desc}`}, {p.injury.weeks} wk</div>}
             {save.tradeDemands.includes(p.id) && <div class="bad">Has asked for a trade</div>}
           </div>
         </div>

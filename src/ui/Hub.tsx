@@ -6,8 +6,8 @@ import { pcText } from '../state/device';
 import { useEffect, useState } from 'preact/hooks';
 import { SALARY_CAP } from '../core/constants';
 import { capStatus, payroll } from '../core/org/finance';
-import { EventOutcome, currentEvent, eventText, resolveEvent, teamMorale } from '../core/org/people';
-import { Feature, checklist, isUnlocked, unlockHint, unlockShort, perkPoints, rankName, tutorialNeeded, xpBar, prog } from '../core/org/progress';
+import { EventOutcome, currentEvent, effectLine, eventText, resolveEvent, teamMorale } from '../core/org/people';
+import { Feature, careerGames, checklist, isUnlocked, unlockHint, unlockShort, perkPoints, rankName, tutorialNeeded, xpBar, prog } from '../core/org/progress';
 import { cal, ROUND_NAMES, seriesNeed } from '../core/season/calendar';
 import { advance, playoffsUnsettled, settlePlayoffs } from '../core/season/flow';
 import { gamesInWeek, userGame, userGamesInWeek } from '../core/season/schedule';
@@ -44,7 +44,7 @@ const GROUPS: [string, string[]][] = [
 ];
 const EFFECT_LABEL: Record<Effect['k'], string> = {
   morale: 'Player morale', teamMorale: 'Team morale', fans: 'Fans', owner: 'Owner', credits: 'Credits', rep: 'Reputation',
-  injury: 'Out (weeks)', suspend: 'Suspended (weeks)', tradeDemand: 'Wants a trade: will not re-sign',
+  injury: 'Out (weeks)', suspend: 'Suspended (weeks)', rest: 'Sits (weeks)', tradeDemand: 'Wants a trade: will not re-sign',
 };
 
 function EventModal({ save }: { save: Save }) {
@@ -57,7 +57,7 @@ function EventModal({ save }: { save: Save }) {
         <h2>RESULT</h2>
         <div>{out.result}</div>
         <div class="row wrap">
-          {out.effects.map(e => <span class={`tag ${e.k === 'tradeDemand' || e.k === 'injury' || e.k === 'suspend' || e.v < 0 ? 'bad' : 'good'}`}>{EFFECT_LABEL[e.k]}{e.k === 'tradeDemand' ? '' : ` ${e.v > 0 && e.k !== 'injury' && e.k !== 'suspend' ? '+' : ''}${e.v}`}</span>)}
+          {out.effects.map(e => <span class={`tag ${e.k === 'tradeDemand' || e.k === 'injury' || e.k === 'suspend' || e.k === 'rest' || e.v < 0 ? 'bad' : 'good'}`}>{EFFECT_LABEL[e.k]}{e.k === 'tradeDemand' ? '' : ` ${e.v > 0 && e.k !== 'injury' && e.k !== 'suspend' && e.k !== 'rest' ? '+' : ''}${e.v}`}</span>)}
         </div>
         <Btn kind="primary" onClick={() => { holdTips(false); setOut(null); touch(); }}>OK</Btn>
       </Modal>
@@ -71,7 +71,12 @@ function EventModal({ save }: { save: Save }) {
       {subject && <PlayerWho save={save} p={subject} />}
       <div>{eventText(save, t!.text)}</div>
       <div class="col">
-        {t!.choices.map((c, i) => <Btn class="block" onClick={() => { holdTips(true); const o = act(s => resolveEvent(s, i)); sfx.select(); if (o) setOut(o); else holdTips(false); }}>{eventText(save, c.label)}</Btn>)}
+        {t!.choices.map((c, i) => (
+          <Btn class="opt" onClick={() => { holdTips(true); const o = act((s, rng) => resolveEvent(s, i, rng)); sfx.select(); if (o) setOut(o); else holdTips(false); }}>
+            <span>{eventText(save, c.label)}</span>
+            <span class="fx">{effectLine(c.effects)}</span>
+          </Btn>
+        ))}
       </div>
     </Modal>
   );
@@ -289,13 +294,13 @@ export function HubScreen(_p: { params: Record<string, any> }) {
             <div style={{ height: '10px' }} />
             <div class="row">
               <Btn kind="primary big" class="grow" disabled={me.lineup.length < 5} onClick={() => go('play')}>Play</Btn>
-              <Btn onClick={() => go('sim')}>Sim</Btn>
+              {careerGames(save) > 0 && <Btn onClick={() => go('sim')}>Sim</Btn>}
             </div>
-            <div class="dim center" style={{ marginTop: '6px', fontSize: '17px' }}>A simmed game pays half.</div>
+            {careerGames(save) > 0 && <div class="center" style={{ marginTop: '6px', fontSize: '17px' }}><span class="bad">Sim = half pay:</span> <span class="dim">half the credits and XP of playing it.</span></div>}
             {planWaiting && <div class="gold center" style={{ marginTop: '6px', fontSize: '18px' }}>Make your move for the week first ▼</div>}
             {seriesText && <div class="gold center" style={{ marginTop: '8px' }}>{seriesText} · best of {need * 2 - 1}</div>}
             {save.phase === 'playoffs' && <><div style={{ height: '8px' }} /><Btn kind="small block" onClick={() => nav('bracket')}>View the bracket</Btn></>}
-            {(weekGames.length > 1 || need > 1) && <><div style={{ height: '8px' }} /><Btn kind="small block" onClick={() => go('week')}>{save.phase === 'playoffs' ? (need > 1 ? 'Sim the rest of the series' : 'Sim the rest of the round') : 'Sim the rest of the week'}</Btn></>}
+            {(weekGames.length > 1 || need > 1) && <><div style={{ height: '8px' }} /><Btn kind="small block" onClick={() => go('week')}>{save.phase === 'playoffs' ? (need > 1 ? 'Sim the rest of the series' : 'Sim the rest of the round') : 'Sim the rest of the week'} · half pay</Btn></>}
           </Panel>
         ) : (
           <Panel team title={save.phase === 'playoffs' ? 'PLAYOFFS' : gamesInWeek(save, save.week).some(x => x.played && (x.homeId === me.id || x.awayId === me.id)) ? `WEEK ${save.week}` : 'BYE'}>

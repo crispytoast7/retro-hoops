@@ -226,8 +226,10 @@ export type EffectKind =
   | 'fans' | 'owner' | 'credits' | 'rep'
   | 'injury'      // featured player injured for v weeks
   | 'suspend'     // featured player unavailable for v weeks
+  | 'rest'        // featured player sits for v weeks by your choice (benched, resting)
   | 'tradeDemand';// featured player asks out (v ignored)
-export interface Effect { k: EffectKind; v: number }
+/** `p`: the chance it happens (an injury risk); without it, it always does. */
+export interface Effect { k: EffectKind; v: number; p?: number }
 
 export interface EventChoice {
   label: string;

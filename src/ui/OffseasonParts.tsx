@@ -64,7 +64,7 @@ export function PlayerLine(p: { save: Save; player: Player; onClick?: () => void
       <div class="grow">
         <div class="nowrap">
           <NameLink id={pl.id} name={pl.name} />
-          {pl.injury && <span class="badge">{pl.injury.desc === 'suspended' ? 'SUS' : 'INJ'} {pl.injury.weeks}W</span>}
+          {pl.injury && <span class="badge">{pl.injury.desc === 'suspended' ? 'SUS' : pl.injury.desc === 'resting' ? 'REST' : 'INJ'} {pl.injury.weeks}W</span>}
           {p.note}
         </div>
         <div class="row dim ox-sub"><Stars v={ovr(pl)} /><span class="nowrap">{heightOf(pl)}</span><span class="nowrap">Age {pl.age}</span>{p.sub}</div>

@@ -87,6 +87,24 @@ const FEATURE_TIPS: Record<Feature, Tip | null> = {
 const STEP_TIPS: Record<string, Tip> = {
   awards: { id: 'o_awards', title: 'The offseason', text: ['Six steps: awards, retirements, contracts, the draft, free agency and training camp.'] },
 };
+/** After the first game, once: simming exists, and what it costs. */
+const SIM_TIP: Tip = { id: 'u_sim', title: 'Short on time?', text: ['You can Sim a game instead of playing it, but a simmed game pays half the credits and half the XP.'] };
+/**
+ * What's new, for coaches who were already playing when it arrived. A new coach never sees these (they meet
+ * each thing as it comes up); everyone else gets the ones they have not seen, once, a line at a time.
+ * Add a line here whenever a new feature or explainer ships.
+ */
+export const WHATS_NEW: { id: string; text: string }[] = [
+  { id: 'n_sim', text: 'Simming a game pays half the credits and half the XP. Play the ones that matter.' },
+  { id: 'n_heat', text: 'The heat meter: score and stop them to heat up. ON FIRE makes your shooters deadly.' },
+  { id: 'n_crunch', text: 'Close games go live in the last two minutes: you call every trip, at both ends.' },
+  { id: 'n_street', text: 'Streetball has its own tile on the team page: your best three, first to 11.' },
+  { id: 'n_look', text: 'Club > Look: pick your floor and your kits. More unlock as you win.' },
+  { id: 'n_trades', text: 'Trades are easier: Sell, Buy, Offers and Free Agents, with a meter for every deal.' },
+  { id: 'n_draft', text: 'A draft lottery for the worst clubs, and some prospects turn out to be steals or busts.' },
+  { id: 'n_events', text: 'Locker-room choices now show what they do, and the risky ones can really cost you.' },
+];
+const WHATS_NEW_TIP = 'whatsnew';
 const WELCOME: Tip = {
   id: 'welcome', title: 'Welcome, Coach',
   text: ['You play the big moments of every game. Press PLAY for your first one.'],
@@ -99,11 +117,14 @@ export function nextTip(save: Save): Tip | null {
   const seen = prog(save).seen;
   if (tutorialNeeded(save)) return null; // the tutorial comes first
   if (!seen.includes('welcome')) return WELCOME;
+  const fresh = WHATS_NEW.filter(n => !seen.includes(n.id));
+  if (fresh.length) return { id: WHATS_NEW_TIP, title: "What's new", text: fresh.map(n => n.text), pages: true };
   if (save.phase === 'offseason' && save.offseason) {
     const t = STEP_TIPS[save.offseason.step];
     if (t && !seen.includes(t.id)) return t;
     return null;
   }
+  if (careerGames(save) >= 1 && save.phase !== 'offseason' && !seen.includes(SIM_TIP.id)) return SIM_TIP;
   for (const f of Object.keys(FEATURE_TIPS) as Feature[]) {
     const t = FEATURE_TIPS[f];
     if (t && !seen.includes(t.id) && isUnlocked(save, f)) {
@@ -114,7 +135,13 @@ export function nextTip(save: Save): Tip | null {
   }
   return null;
 }
-export function markTip(save: Save, id: string): void { const s = prog(save).seen; if (!s.includes(id)) s.push(id); }
+export function markTip(save: Save, id: string): void {
+  const s = prog(save).seen;
+  // a new coach meets everything as it comes, so the what's-new list is already old news; and once
+  // read, it is read (the sim line in it covers the sim card too)
+  const also = id === 'welcome' || id === WHATS_NEW_TIP ? [...WHATS_NEW.map(n => n.id), ...(id === WHATS_NEW_TIP ? [SIM_TIP.id] : [])] : [];
+  for (const x of [id, ...also]) if (x !== WHATS_NEW_TIP && !s.includes(x)) s.push(x);
+}
 
 // ---- adaptive difficulty ---------------------------------------------------------------
 /** Share of key moments the game steers you toward scoring in. */

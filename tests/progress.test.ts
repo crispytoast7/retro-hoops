@@ -4,7 +4,7 @@ import { chooseTeam } from '../src/core/offseason/offseason';
 import {
   adaptChallenge, challenge,
   COURTS, KITS, MAX_LEVEL, PERKS, courtFor, kitChoice, myKit, TROPHIES, buyPerk, checkTrophies, coachLevel, courtStyle, gamesToUnlock, isUnlocked,
-  levelOf, markTip, nextTip, perk, perkPoints, prog, resignDiscount, tutorialNeeded, xpFor,
+  levelOf, markTip, nextTip, WHATS_NEW, perk, perkPoints, prog, resignDiscount, tutorialNeeded, xpFor,
 } from '../src/core/org/progress';
 import { Rng } from '../src/core/rng';
 import { CALENDARS } from '../src/core/season/calendar';
@@ -78,9 +78,29 @@ describe('coach progression', () => {
     expect(seen).not.toContain('u_stats');
     expect(seen).not.toContain('u_history');
     expect(isUnlocked(save, 'history')).toBe(false);
-    expect(seen).toEqual(expect.arrayContaining(['u_staff', 'u_trades']));
+    expect(seen).toEqual(expect.arrayContaining(['u_sim', 'u_staff', 'u_trades']));
+    // the sim card comes after the first game, never before it, and a new coach never gets the what's-new list
+    expect(seen.indexOf('u_sim')).toBe(0);
+    expect(seen).not.toContain('whatsnew');
     expect(scoutWeek === 0 || scoutWeek > deadline).toBe(true);
     expect(save.tradeOffer === null || isUnlocked(save, 'trades')).toBe(true);
+  });
+
+  test("a coach who was already playing gets what's new once, a line at a time", () => {
+    const { save } = mk();
+    markTip(save, 'practice_done');
+    // an older save: welcomed long ago, before any of the list existed
+    prog(save).seen.push('welcome');
+    const t = nextTip(save)!;
+    expect(t.id).toBe('whatsnew');
+    expect(t.pages).toBe(true);
+    expect(t.text.length).toBe(WHATS_NEW.length);
+    for (const line of t.text) expect(line.length).toBeLessThanOrEqual(110);
+    markTip(save, t.id);
+    expect(nextTip(save)?.id).not.toBe('whatsnew');
+    // and the next new thing reaches him on its own
+    WHATS_NEW.push({ id: 'n_test', text: 'Something new.' });
+    try { expect(nextTip(save)!.text).toEqual(['Something new.']); } finally { WHATS_NEW.pop(); }
   });
 
   test('trophies pay out once', () => {

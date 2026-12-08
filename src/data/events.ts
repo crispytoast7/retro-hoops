@@ -7,7 +7,8 @@ const fa = (v: number): Effect => ({ k: 'fans', v });
 const ow = (v: number): Effect => ({ k: 'owner', v });
 const cr = (v: number): Effect => ({ k: 'credits', v });
 const rp = (v: number): Effect => ({ k: 'rep', v });
-const inj = (v: number): Effect => ({ k: 'injury', v });
+const inj = (v: number, p?: number): Effect => (p == null ? { k: 'injury', v } : { k: 'injury', v, p });
+const rest = (v: number): Effect => ({ k: 'rest', v });
 const sus = (v: number): Effect => ({ k: 'suspend', v });
 const trd: Effect = { k: 'tradeDemand', v: 0 };
 
@@ -18,10 +19,10 @@ export const EVENTS: EventTemplate[] = [
     choices: [
       {
         label: 'Bench him next game', result: 'The message lands. The locker room nods, the star sulks.',
-        effects: [mo(-8), tm(5), ow(2)],
+        effects: [rest(1), mo(-8), tm(5), ow(2)],
         byTrait: {
-          Diva: { result: 'He takes it as a personal insult and hints at leaving.', effects: [mo(-12), tm(2), trd] },
-          'Hard Worker': { result: 'He apologizes and stays late all week.', effects: [mo(2), tm(6), ow(2)] },
+          Diva: { result: 'He takes it as a personal insult and hints at leaving.', effects: [rest(1), mo(-12), tm(2), trd] },
+          'Hard Worker': { result: 'He apologizes and stays late all week.', effects: [rest(1), mo(2), tm(6), ow(2)] },
         },
       },
       {
@@ -160,8 +161,8 @@ export const EVENTS: EventTemplate[] = [
     choices: [
       {
         label: 'Give him a night off', result: 'He returns rested and sheepish.',
-        effects: [mo(6), tm(-2)],
-        byTrait: { 'Hard Worker': { result: 'He hates sitting but admits it helped.', effects: [mo(3), tm(1)] } },
+        effects: [rest(1), mo(6), tm(-2)],
+        byTrait: { 'Hard Worker': { result: 'He hates sitting but admits it helped.', effects: [rest(1), mo(3), tm(1)] } },
       },
       {
         label: 'Challenge him', result: 'It is a gamble, as these always are.',
@@ -279,11 +280,11 @@ export const EVENTS: EventTemplate[] = [
     choices: [
       {
         label: 'Play him', result: 'He gives you everything. The knee has opinions.',
-        effects: [mo(5), fa(3), inj(1)],
-        byTrait: { 'Hard Worker': { result: 'He grits through it and plays brilliantly.', effects: [mo(8), fa(4)] }, Hothead: { result: 'He forces a play and goes down in a heap.', effects: [mo(-3), inj(2)] } },
+        effects: [mo(5), fa(3), inj(3, 1 / 3)],
+        byTrait: { 'Hard Worker': { result: 'He grits through it and plays brilliantly.', effects: [mo(8), fa(4), inj(3, 1 / 5)] }, Hothead: { result: 'He forces every play, and the trainer winces each time he lands.', effects: [mo(-3), inj(3, 1 / 2)] } },
       },
-      { label: 'Rest him', result: 'Safe call. He pouts anyway.', effects: [mo(-5), tm(2), ow(1)] },
-      { label: 'Limit his minutes', result: 'A compromise nobody asked for.', effects: [mo(1), tm(1)] },
+      { label: 'Rest him', result: 'Safe call. He pouts anyway.', effects: [rest(1), mo(-5), tm(2), ow(1)] },
+      { label: 'Limit his minutes', result: 'A compromise nobody asked for.', effects: [mo(1), tm(1), inj(2, 1 / 6)] },
     ],
   },
   {
@@ -437,11 +438,11 @@ export const EVENTS: EventTemplate[] = [
     id: 'doc_vs_player', title: 'Medical Advice', subject: 'any',
     text: 'The team doctor wants {player} to sit out a week "just to be sure". {player} says he feels great, which is what they all say.',
     choices: [
-      { label: 'Follow the doctor', result: 'Cautious, sensible, boring.', effects: [mo(-4), ow(2), tm(1)] },
+      { label: 'Follow the doctor', result: 'Cautious, sensible, boring.', effects: [rest(1), mo(-4), ow(2), tm(1)] },
       {
         label: 'Let him play', result: 'He plays hard. Nobody is thrilled with the risk.',
-        effects: [mo(6), fa(2), inj(1)],
-        byTrait: { 'Hard Worker': { result: 'He plays well and stays healthy.', effects: [mo(7), fa(3)] } },
+        effects: [mo(6), fa(2), inj(3, 1 / 3)],
+        byTrait: { 'Hard Worker': { result: 'He plays hard, and he looks after himself.', effects: [mo(7), fa(3), inj(3, 1 / 5)] } },
       },
       { label: 'Get a second opinion', result: 'It costs a bit but settles the room.', effects: [cr(-2), mo(2), ow(1)] },
     ],
@@ -615,10 +616,10 @@ export const EVENTS: EventTemplate[] = [
     choices: [
       {
         label: 'Give him a rest week', result: 'He bounces back with a smile.',
-        effects: [mo(7), tm(-1)],
-        byTrait: { 'Hard Worker': { result: 'He feels guilty about resting but admits he needed it.', effects: [mo(5), tm(1)] } },
+        effects: [rest(1), mo(7), tm(-1)],
+        byTrait: { 'Hard Worker': { result: 'He feels guilty about resting but admits he needed it.', effects: [rest(1), mo(5), tm(1)] } },
       },
-      { label: 'Push through', result: 'He powers through, barely.', effects: [mo(-5), tm(2), ow(1)] },
+      { label: 'Push through', result: 'He powers through, barely.', effects: [mo(-5), tm(2), ow(1), inj(2, 1 / 5)] },
       { label: 'Pair him with a veteran', result: 'The vet takes him under his arm.', effects: [mo(4), tm(3)] },
     ],
   },

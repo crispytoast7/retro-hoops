@@ -184,7 +184,7 @@ export function PlayerRow(p: { save: Save; player: Player; onClick?: () => void;
     <div class={`item ${p.onClick ? 'tap' : ''} ${p.sel ? 'sel' : ''}`} onClick={p.onClick}>
       <span class="tag pos">{pl.pos}</span>
       <div class="grow">
-        <div class="nowrap">{pl.scouted !== false && isStar(pl) && <span class="gold" title="Star player">★ </span>}{pl.name}{pl.teamId === p.save.userTeamId && pointsOf(pl) > 0 && !atCeiling(pl) && <span class="badge" style={{ background: 'var(--gold)', color: '#1a0d04' }}>LEVEL UP</span>}{pl.injury && <span class="badge">{pl.injury.desc === 'suspended' ? 'SUS' : 'INJ'} {pl.injury.weeks}W</span>}{p.save.captainId === pl.id && <span class="tag gold" style={{ marginLeft: '4px' }}>C</span>}</div>
+        <div class="nowrap">{pl.scouted !== false && isStar(pl) && <span class="gold" title="Star player">★ </span>}{pl.name}{pl.teamId === p.save.userTeamId && pointsOf(pl) > 0 && !atCeiling(pl) && <span class="badge" style={{ background: 'var(--gold)', color: '#1a0d04' }}>LEVEL UP</span>}{pl.injury && <span class="badge">{pl.injury.desc === 'suspended' ? 'SUS' : pl.injury.desc === 'resting' ? 'REST' : 'INJ'} {pl.injury.weeks}W</span>}{p.save.captainId === pl.id && <span class="tag gold" style={{ marginLeft: '4px' }}>C</span>}</div>
         <div class="row dim" style={{ gap: '2px 6px', fontSize: '17px', flexWrap: 'wrap' }}><Stars v={ovr(pl)} /><span class="nowrap">{heightOf(pl)}</span><span class="nowrap">Age {pl.age}</span><BadgeTag player={pl} />{pl.teamId === p.save.userTeamId && <FormTag player={pl} />}{p.note}</div>
       </div>
       {p.right}

@@ -179,16 +179,47 @@ export const currentEvent = (save: Save): EventTemplate | null =>
   save.pendingEvent ? EVENTS.find(e => e.id === save.pendingEvent!.templateId) ?? null : null;
 
 export interface EventOutcome { result: string; effects: Effect[] }
-export function resolveEvent(save: Save, choiceIdx: number): EventOutcome | null {
+/** What a choice will do, in a short line for its button: "Sits this week · morale -4 · owner +2 · 1 in 3: hurt 3 weeks". */
+export function effectLine(effects: Effect[]): string {
+  const sign = (v: number) => (v > 0 ? `+${v}` : `${v}`);
+  const weeks = (n: number) => (n === 1 ? 'this week' : `${n} weeks`);
+  const odds = (p: number) => `1 in ${Math.round(1 / p)}`;
+  const parts = effects.filter(e => e.k === 'tradeDemand' || e.v !== 0).map(e => {
+    switch (e.k) {
+      case 'rest': return `Sits ${weeks(e.v)}`;
+      case 'suspend': return `Suspended ${weeks(e.v)}`;
+      case 'injury': return e.p != null && e.p < 1 ? `${odds(e.p)}: hurt, out ${e.v} week${e.v === 1 ? '' : 's'}` : `Out ${weeks(e.v)}`;
+      case 'morale': return `morale ${sign(e.v)}`;
+      case 'teamMorale': return `team ${sign(e.v)}`;
+      case 'fans': return `fans ${sign(e.v)}`;
+      case 'owner': return `owner ${sign(e.v)}`;
+      case 'credits': return `credits ${sign(e.v)}`;
+      case 'rep': return `reputation ${sign(e.v)}`;
+      case 'tradeDemand': return 'asks for a trade';
+    }
+  });
+  const line = parts.join(' · ');
+  return line.charAt(0).toUpperCase() + line.slice(1);
+}
+/** Play out a choice. Risks are rolled here, and only what really happened comes back. */
+export function resolveEvent(save: Save, choiceIdx: number, rng?: Rng): EventOutcome | null {
   const ev = save.pendingEvent, t = currentEvent(save);
   if (!ev || !t) { save.pendingEvent = null; return null; }
   const choice: EventChoice = t.choices[choiceIdx];
   const p = ev.playerId != null ? save.players[ev.playerId] : null;
   const alt = p && choice.byTrait ? choice.byTrait[p.trait] : undefined;
-  const result = eventText(save, alt ? alt.result : choice.result);
-  const effects = (alt ? alt.effects : choice.effects).filter(e => e.k === 'tradeDemand' || e.v !== 0);
+  let result = eventText(save, alt ? alt.result : choice.result);
+  const planned = (alt ? alt.effects : choice.effects).filter(e => e.k === 'tradeDemand' || e.v !== 0);
+  const effects: Effect[] = [];
   const team = save.teams[save.userTeamId];
-  for (const e of effects) {
+  for (const e of planned) {
+    if (e.p != null && e.p < 1) {
+      // a risk: roll it, and say how it went
+      const hit = rng ? rng.chance(e.p) : false;
+      if (p) result += hit ? ` Then it goes: ${shortName(p.name)} is out ${e.v} week${e.v === 1 ? '' : 's'}.` : ` ${shortName(p.name)} gets through it fine.`;
+      if (!hit) continue;
+    }
+    effects.push({ k: e.k, v: e.v });
     switch (e.k) {
       case 'morale': if (p) bumpMorale(p, e.v); break;
       case 'teamMorale': for (const id of team.roster) bumpMorale(save.players[id], e.v); break;
@@ -196,8 +227,12 @@ export function resolveEvent(save: Save, choiceIdx: number): EventOutcome | null
       case 'owner': bumpOwner(save, e.v); break;
       case 'credits': save.credits = Math.max(0, save.credits + e.v); break;
       case 'rep': bumpRep(save, e.v); break;
-      case 'injury': if (p) { p.injury = { weeks: e.v, desc: 'minor knock' }; fixLineup(save, team); } break;
+      case 'injury': if (p) {
+        p.injury = { weeks: e.v, desc: 'sore knee' }; fixLineup(save, team);
+        pushNews(save, 'injury', `${p.name} gets hurt after playing through it and will miss ${e.v} week${e.v === 1 ? '' : 's'}.`, true);
+      } break;
       case 'suspend': if (p) { p.injury = { weeks: e.v, desc: 'suspended' }; fixLineup(save, team); } break;
+      case 'rest': if (p && !p.injury) { p.injury = { weeks: e.v, desc: 'resting' }; fixLineup(save, team); } break;
       case 'tradeDemand': if (p && !save.tradeDemands.includes(p.id)) save.tradeDemands.push(p.id); break;
     }
   }
@@ -231,8 +266,9 @@ export function healWeek(save: Save, rng: Rng): void {
       if (p.injury.fresh) { delete p.injury.fresh; continue; }
       p.injury.weeks--;
       if (p.injury.weeks <= 0) {
+        const sat = p.injury.desc === 'resting' || p.injury.desc === 'suspended';
         p.injury = null;
-        if (team.id === save.userTeamId) pushNews(save, 'injury', headline(rng, 'returnInjury', { player: shortName(p.name), team: team.name }), true);
+        if (team.id === save.userTeamId && !sat) pushNews(save, 'injury', headline(rng, 'returnInjury', { player: shortName(p.name), team: team.name }), true);
       }
     }
   }

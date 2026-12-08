@@ -17,7 +17,7 @@ import {
 import { capSpace, capStatus, limitSpace, matchLimit, maxOffer, payroll, signingPath, statusOf } from '../src/core/org/finance';
 import { prog } from '../src/core/org/progress';
 import {
-  afterUserGame, checkFired, evaluateGoals, healWeek, progressPlayer, resolveEvent, rollEvent, rollInjuries, setOwnerGoals, takeJob,
+  afterUserGame, checkFired, effectLine, evaluateGoals, healWeek, progressPlayer, resolveEvent, rollEvent, rollInjuries, setOwnerGoals, takeJob,
 } from '../src/core/org/people';
 import { movePlayer, releasePlayer, signPlayer } from '../src/core/org/roster';
 import { POS_WEIGHTS, careerStats, emptyStats, overallOf, stars } from '../src/core/ratings';
@@ -718,6 +718,30 @@ describe('people', () => {
         }
       });
     }
+  });
+
+  test('a choice does what its button says: a rest sits him, a risk is a real risk', () => {
+    const { save } = mk();
+    const t = me(save);
+    const p = save.players[t.lineup[0]];
+    const tpl = EVENTS.find(e => e.id === 'doc_vs_player')!;
+    expect(effectLine(tpl.choices[0].effects)).toMatch(/^Sits this week/);
+    expect(effectLine(tpl.choices[1].effects)).toMatch(/1 in 3: hurt, out 3 weeks/);
+    p.trait = 'Loyal'; p.injury = null;
+    save.pendingEvent = { templateId: tpl.id, playerId: p.id, oppId: 0 };
+    resolveEvent(save, 0, new Rng(1));
+    expect((p as Player).injury?.desc).toBe('resting');
+    expect(t.lineup).not.toContain(p.id);
+    // letting him play: hurt about a third of the time, and the result says which
+    let hurt = 0;
+    for (let i = 0; i < 300; i++) {
+      p.injury = null; fixLineup(save, t);
+      save.pendingEvent = { templateId: tpl.id, playerId: p.id, oppId: 0 };
+      const out = resolveEvent(save, 1, new Rng(i + 1))!;
+      if (p.injury) { hurt++; expect(out.result).toMatch(/out 3 weeks/); expect(out.effects.some(e => e.k === 'injury')).toBe(true); }
+      else { expect(out.result).toMatch(/fine/); expect(out.effects.some(e => e.k === 'injury')).toBe(false); }
+    }
+    expect(hurt).toBeGreaterThan(60); expect(hurt).toBeLessThan(140);
   });
 
   test('resolveEvent with no pending event returns null', () => {
