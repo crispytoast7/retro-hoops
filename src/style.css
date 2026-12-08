@@ -501,3 +501,18 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
   .tile, .screen, .coinspin, .floatup, .burst-box { animation: none !important; }
   .conf, .star { display: none; }
 }
+
+/* the team page, slimmed: one list of what is waiting, a grid of tiles, a thin status strip */
+.inbox .item { min-height: 0; padding: 7px 0; gap: 8px; }
+.inbox .dot { width: 8px; height: 8px; background: var(--gold); flex: none; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.grid4 .tile { min-height: 58px; font-size: 7px; padding: 7px 2px; position: relative; }
+.grid4 .tile:nth-child(2) { animation-delay: .04s; } .grid4 .tile:nth-child(3) { animation-delay: .08s; } .grid4 .tile:nth-child(4) { animation-delay: .12s; }
+.grid4 .tile:nth-child(5) { animation-delay: .16s; } .grid4 .tile:nth-child(6) { animation-delay: .2s; } .grid4 .tile:nth-child(7) { animation-delay: .24s; }
+.tilebadge { position: absolute; top: -6px; right: -4px; margin: 0; }
+.strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 8px 10px; }
+.strip .mini { font-size: 16px; color: var(--dim); }
+.strip .mini b { color: var(--ink); font-weight: 400; }
+.minibar { height: 6px; background: var(--edge); margin-top: 2px; } .minibar i { display: block; height: 100%; }
+.strip .goals { grid-column: 1 / -1; font-size: 17px; border-top: 1px dashed var(--line); padding-top: 5px; }
+.btn.simb { flex-direction: column; gap: 3px; } .btn.simb small { font-family: var(--body); font-size: 15px; color: var(--bad); text-transform: none; }
