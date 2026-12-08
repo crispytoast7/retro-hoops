@@ -29,7 +29,7 @@ import { teamRatings } from '../core/sim/engine';
 import type { Effect, Save } from '../core/types';
 import { sfx } from '../audio/sfx';
 import { act, touch, useSave } from '../state/store';
-import { BadgeTag, Btn, confirmDialog, Meter, Modal, Panel, Stars, fullName, money, recordStr, short, teamStarCount, toast, sectionStart } from './kit';
+import { BadgeTag, Btn, confirmDialog, Meter, Modal, Panel, Stars, fullName, money, recordStr, short, teamStarCount, toast, sectionEntry } from './kit';
 import { nav, replace, reset } from './router';
 import { holdTips } from './Tips';
 
@@ -380,7 +380,7 @@ export function HubScreen(_p: { params: Record<string, any> }) {
             <div class="grid3">
           {TILES.filter(t => names.includes(t[0])).map(([name, label, ico]) => {
               const sec = name === 'club' || name === 'league' ? name : null;
-              const first = sec ? sectionStart(save, sec) : null;
+              const entry = sec ? sectionEntry(save, sec) : null, first = entry?.to ?? null;
               const open = name === 'practice' || (sec ? !!first : isUnlocked(save, name as Feature));
               // a section waits on whichever of its parts opens first; on its own, an area waits on itself
               const f = (sec === 'club' ? 'staff' : sec === 'league' ? 'standings' : name) as Feature;
@@ -391,7 +391,7 @@ export function HubScreen(_p: { params: Record<string, any> }) {
               );
               return (
                 <Btn class="tile" onClick={() => nav(first ?? name)}>
-                  <span class="ico"><PixelIcon name={ico} team={me.colors.primary} /></span><span>{label}{name === 'trades' && save.tradeOffer ? <span class="badge">1</span> : null}{name === 'club' && perkPoints(save) > 0 ? <span class="badge">{perkPoints(save)}</span> : null}{name === 'league' && unreadNews(save) > 0 ? <span class="badge">{unreadNews(save) > 9 ? '9+' : unreadNews(save)}</span> : null}</span>
+                  <span class="ico"><PixelIcon name={ico} team={me.colors.primary} /></span><span>{label}{name === 'trades' && save.tradeOffer ? <span class="badge">1</span> : null}{entry && entry.count > 0 ? <span class="badge">{entry.count > 9 ? '9+' : entry.count}</span> : null}</span>
                 </Btn>
               );
             })}

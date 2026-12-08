@@ -11,7 +11,8 @@ import type { Player, Save, Team } from '../core/types';
 import { drawPlayer } from '../game/render';
 import { back, replace, route } from './router';
 import { getSave, hasSave } from '../state/store';
-import { isUnlocked, unlockHint } from '../core/org/progress';
+import { isUnlocked, perkPoints, unlockHint } from '../core/org/progress';
+import { unreadNews } from '../core/org/economy';
 import type { Feature } from '../core/org/progress';
 
 export const money = (v: number): string => `$${v.toFixed(1)}M`;
@@ -36,18 +37,27 @@ export const SECTIONS = {
 export type Section = keyof typeof SECTIONS;
 /** The first tab of a section that is open yet. */
 export const sectionStart = (save: Save, s: Section): string | null => SECTIONS[s].tabs.map(t => t[0]).find(n => isUnlocked(save, n as Feature)) ?? null;
+/** What is waiting on a tab, as a number for its badge: new stories on News, perk points on Coach. */
+export const tabCount = (save: Save, tab: string): number =>
+  tab === 'news' ? unreadNews(save) : tab === 'coach' ? Math.max(0, perkPoints(save)) : 0;
+/** Where a section's tile should take you: the tab its badge is counting, if there is one; else the first open tab. */
+export function sectionEntry(save: Save, s: Section): { to: string | null; count: number } {
+  const hot = SECTIONS[s].tabs.map(t => t[0] as string).find(n => isUnlocked(save, n as Feature) && tabCount(save, n) > 0);
+  return { to: hot ?? sectionStart(save, s), count: hot ? tabCount(save, hot) : 0 };
+}
 function SectionTabs({ section }: { section: Section }) {
   const cur = route().name, save = hasSave() ? getSave() : null;
   return (
     <div class="tabs section-tabs">
       {SECTIONS[section].tabs.map(([name, label]) => {
         const open = !save || isUnlocked(save, name as Feature);
+        const n = save && open && name !== cur ? tabCount(save, name) : 0;
         return (
           <Btn kind="small" class={`${name === cur ? 'on' : ''} ${open ? '' : 'locked'}`} silent onClick={() => {
             if (name === cur) return;
             if (!open && save) { toast(unlockHint(save, name as Feature, label)); return; }
             sfx.click(); replace(name);
-          }}>{label}</Btn>
+          }}>{label}{n > 0 && <span class="badge">{n > 9 ? '9+' : n}</span>}</Btn>
         );
       })}
     </div>
