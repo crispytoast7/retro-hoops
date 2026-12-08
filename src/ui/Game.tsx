@@ -55,7 +55,8 @@ function pickScenario(s: UserPossessionSetup, momentum: number, used: Scenario[]
 
 interface Line { text: string; cls: string }
 type Overlay =
-  | { kind: 'intro' } | { kind: 'ball'; text: string; sub: string; hint: string; run: string; heat: string; timeout: boolean } | { kind: 'half' } | { kind: 'period'; text: string } | { kind: 'final'; post: PostGame } | { kind: 'fight'; fight: Fight } | null;
+  | { kind: 'intro' } | { kind: 'ball'; text: string; sub: string; hint: string; run: string; heat: string; timeout: boolean } | { kind: 'half' } | { kind: 'period'; text: string } | { kind: 'final'; post: PostGame } | { kind: 'fight'; fight: Fight }
+  | { kind: 'crunch'; sub: string } | { kind: 'defense'; sub: string; call: string; behind: boolean } | null;
 
 export function GameScreen({ params }: { params: Record<string, any> }) {
   const save = getSave();
@@ -77,7 +78,8 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
   const [heatHelp, setHeatHelp] = useState(false);
   const [swing, setSwing] = useState<{ text: string; color: string } | null>(null);
   const [caption, setCaption] = useState<string | null>(null);
-  const ctl = useRef({ fast: false, skip: false, started: null as null | (() => void), cancel: false, go: null as null | (() => void), objective: null as Objective | null, timeouts: 2, callTimeout: null as null | (() => void), adjust: null as null | ((a: Adjust) => void), fight: null as null | ((stand: boolean) => void) });
+  const ctl = useRef({ fast: false, skip: false, started: null as null | (() => void), cancel: false, go: null as null | (() => void), objective: null as Objective | null, timeouts: 2, callTimeout: null as null | (() => void), adjust: null as null | ((a: Adjust) => void), fight: null as null | ((stand: boolean) => void), crunch: null as null | (() => void), defend: null as null | ((how: 'play' | 'foul' | 'stop') => void) });
+  const [crunchOn, setCrunchOn] = useState(false);
   const [timeouts, setTimeouts] = useState(2);
   const offers = useRef<Objective[]>(offerObjectives(save, g.id)).current;
   // read once: the edge is spent when the game ends
@@ -134,8 +136,10 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
       setLines(ls => [...ls.slice(-5), { text: `RECORD! ${rec.label}`, cls: 'mine' }]);
       setSwing({ text: rec.call, color: 'var(--gold)' }); await sleep(1500); setSwing(null);
     };
+    let lastQ = 1;
     const push = (r: PossessionResult) => {
       const mine = r.offense === me.id;
+      lastQ = r.quarter;
       setLines(ls => [...ls.slice(-5), { text: r.text, cls: r.points > 0 ? (mine ? 'mine' : 'theirs') : '' }]);
       setScore({ home: r.homeScore, away: r.awayScore, q: r.quarter });
       if (clockEl.current) clockEl.current.textContent = fmtClock(r.clockEnd);
@@ -156,7 +160,22 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
     const run = async () => {
       await new Promise<void>(res => { c.started = res; });
       sfx.whistle();
+      let crunched = false;
+      const when = (q: number, clock: number) => `${q > 4 ? 'OT' : `Q${q}`} · ${fmtClock(clock)}`;
+      const lead = (mine: number, theirs: number) => (mine === theirs ? 'TIED' : mine > theirs ? `UP ${mine - theirs}` : `DOWN ${theirs - mine}`);
       while (!c.cancel) {
+        // the last two minutes of a close game are played live
+        // (test scripts can force it in a dev build, however far apart the scores are)
+        if (!crunched && !c.skip && live.crunchDue(import.meta.env.DEV && (window as unknown as { __crunch?: boolean }).__crunch ? 999 : undefined)) {
+          crunched = true;
+          live.startCrunch(); setCrunchOn(true);
+          const st = live.result(), mine = iAmHome ? st.homeScore : st.awayScore, theirs = iAmHome ? st.awayScore : st.homeScore;
+          sfx.whistle();
+          setOverlay({ kind: 'crunch', sub: `${lastQ > 4 ? 'OT' : `Q${lastQ}`} · ${clockEl.current?.textContent ?? '2:00'} · ${lead(mine, theirs)}` });
+          await Promise.race([sleep(4000), new Promise<void>(res => { c.crunch = res; })]);
+          c.crunch = null; setOverlay(null);
+          if (c.cancel) break;
+        }
         const step = live.next();
         if (step.kind === 'possession') {
           push(step.result);
@@ -179,7 +198,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
           c.callTimeout = () => { if (c.timeouts <= 0) return; c.timeouts--; setTimeouts(c.timeouts); live.timeout(); sfx.whistle(); c.callTimeout = null; setOverlay(o => (o && o.kind === 'ball' ? { ...o, timeout: false, run: 'Timeout. Their run is over.' } : o)); };
           sfx.select();
           // read the situation, then tap (or wait) to play it
-          await Promise.race([sleep(c.fast ? 1400 : 3200), new Promise<void>(res => { c.go = res; })]);
+          await Promise.race([sleep(c.fast ? 1400 : crunched ? 1800 : 3200), new Promise<void>(res => { c.go = res; })]);
           c.go = null; c.callTimeout = null;
           if (c.cancel) break;
           setOverlay(null); setPlaying(true);
@@ -231,6 +250,20 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
             setLines(ls => [...ls.slice(-5), { text, cls: stand ? 'theirs' : '' }]);
             setOverlay(null);
           }
+        } else if (step.kind === 'defense') {
+          // crunch time, their ball: let them play it, foul to stop the clock, or burn a timeout for a stop
+          if (c.skip) { push(live.defend('play')); continue; }
+          const behind = step.userScore < step.oppScore;
+          setOverlay({ kind: 'defense', sub: `${when(step.quarter, step.clock)} · THEY HAVE THE BALL`, call: lead(step.userScore, step.oppScore), behind });
+          sfx.select();
+          const how = await new Promise<'play' | 'foul' | 'stop'>(res => { c.defend = res; });
+          c.defend = null; setOverlay(null);
+          if (c.cancel) break;
+          if (how === 'stop') { c.timeouts--; setTimeouts(c.timeouts); sfx.whistle(); }
+          const r = live.defend(how);
+          push(r);
+          oppRun += r.points;
+          await sleep(c.fast ? 200 : 600);
         } else if (step.kind === 'period') {
           if (!c.skip && step.ended === 2 && !step.ot) {
             sfx.buzzer();
@@ -277,6 +310,12 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
       } else if (o.kind === 'half') {
         const a = (['rim', 'shoot', 'lock'] as Adjust[])['123'.indexOf(k)];
         if (a && k !== '') ctl.current.adjust?.(a);
+      } else if (o.kind === 'crunch') {
+        if (go) { e.preventDefault(); ctl.current.crunch?.(); }
+      } else if (o.kind === 'defense') {
+        if (k === '1' || go) { e.preventDefault(); ctl.current.defend?.('play'); }
+        else if (k === '2' && o.behind) ctl.current.defend?.('foul');
+        else if ((k === 't' || k === '3') && ctl.current.timeouts > 0) ctl.current.defend?.('stop');
       } else if (o.kind === 'fight') {
         if (k === '1') ctl.current.fight?.(false); else if (k === '2') ctl.current.fight?.(true);
       } else if (o.kind === 'final' && go) { e.preventDefault(); replace('postgame', { post: o.post, tips: tipsRef.current }); }
@@ -294,7 +333,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
     <div class="game">
       <div class="scorebar">
         <div class="side"><span class="swatch" style={{ background: away.colors.primary }} /><span>{away.abbr}</span><span class="pts">{score.away}</span></div>
-        <div class="mid">{g.playoff ? 'PLAYOFFS' : `WEEK ${g.week}`} · {q}<b ref={clockEl as any}>6:00</b></div>
+        <div class="mid">{g.playoff ? 'PLAYOFFS' : `WEEK ${g.week}`} · {q}<b ref={clockEl as any}>6:00</b>{crunchOn && <span class="tag bad livetag">LIVE</span>}</div>
         <div class="side r"><span class="swatch" style={{ background: home.colors.primary }} /><span>{home.abbr}</span><span class="pts">{score.home}</span></div>
       </div>
       <div class="courtwrap" ref={wrap}>
@@ -338,6 +377,27 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
         )}
         {overlay?.kind === 'fight' && (
           <FightOverlay fight={overlay.fight} home={home} away={away} iAmHome={iAmHome} onPick={stand => ctl.current.fight?.(stand)} />
+        )}
+        {overlay?.kind === 'crunch' && (
+          <div class="overlay dimmed" onClick={() => ctl.current.crunch?.()}>
+            <div class="head dim">{overlay.sub}</div>
+            <div class="bigcall">CRUNCH TIME</div>
+            <div class="panel tutcard" style={{ fontSize: '19px' }}>Close game: the last two minutes are live. Every one of your possessions is yours to play.</div>
+            <Btn kind="primary big" onClick={() => ctl.current.crunch?.()}>Let's go{DESKTOP ? ' (Space)' : ''}</Btn>
+          </div>
+        )}
+        {overlay?.kind === 'defense' && (
+          <div class="overlay dimmed">
+            <div class="head dim">{overlay.sub}</div>
+            <div class="bigcall" style={{ color: overlay.behind ? 'var(--bad)' : overlay.call === 'TIED' ? 'var(--gold)' : 'var(--good)' }}>{overlay.call}</div>
+            <div class="panel tutcard" style={{ fontSize: '19px' }}>{overlay.behind ? 'Let them run their play, or foul now: they go to the line and the clock stops.' : overlay.call === 'TIED' ? 'Get a stop and the last word is yours.' : 'Get a stop and you are nearly home.'}</div>
+            <div class="row" style={{ gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+              <Btn kind="primary" onClick={() => ctl.current.defend?.('play')}>Defend{DESKTOP ? ' (1)' : ''}</Btn>
+              {overlay.behind && <Btn onClick={() => ctl.current.defend?.('foul')}>Foul{DESKTOP ? ' (2)' : ''}</Btn>}
+              {timeouts > 0 && <Btn onClick={() => ctl.current.defend?.('stop')}>Timeout ({timeouts}){DESKTOP ? ' (T)' : ''}</Btn>}
+            </div>
+            {timeouts > 0 && <div class="dim" style={{ fontSize: '16px' }}>A timeout draws up a stop: they shoot worse this trip.</div>}
+          </div>
         )}
         {overlay?.kind === 'half' && (
           <div class="overlay dimmed">

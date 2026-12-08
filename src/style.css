@@ -459,3 +459,4 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .heatbar .segs span { flex: 1; height: 11px; border: 2px solid var(--edge); }
 /* the announcer's caption, like a TV lower third */
 .tvcaption { position: absolute; left: 0; right: 0; bottom: 8px; background: rgba(11,10,20,.88); border-top: 2px solid var(--gold); padding: 5px 8px; font-family: var(--head); font-size: 11px; line-height: 1.4; color: #fff; text-align: center; pointer-events: none; animation: pop .3s steps(4); }
+.livetag { font-size: 9px; padding: 1px 4px; margin-left: 4px; vertical-align: middle; }

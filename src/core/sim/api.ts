@@ -86,6 +86,8 @@ export interface UserPossessionOutcome {
 export type SimStep =
   | { kind: 'possession'; result: PossessionResult }
   | { kind: 'user'; setup: UserPossessionSetup }
+  /** Crunch time: the other side has the ball, and the user picks how to play it (see LiveGame.defend). */
+  | { kind: 'defense'; quarter: number; clock: number; userScore: number; oppScore: number }
   | { kind: 'period'; ended: number; ot: boolean }
   | { kind: 'final' };
 
@@ -104,6 +106,12 @@ export interface LiveGame {
   momentum: number;
   /** On fire: a score from the user sets off a full run (their shots go cold for a while). */
   heatUp(): void;
+  /** The last two minutes of a close game have come: ready to be played live. */
+  crunchDue(margin?: number): boolean;
+  /** From now on every trip is the user's to call: his to play with the ball, his to defend or foul without it. */
+  startCrunch(): void;
+  /** Answer a 'defense' step: let them play, foul (two free throws, the clock stops), or a timeout's stop (they shoot worse this trip). */
+  defend(how: 'play' | 'foul' | 'stop'): PossessionResult;
   /** Call a timeout: stops the opponent's run (momentum back to level). */
   timeout(): void;
   /** Halftime adjustment: the opponent shoots this much worse in simulated play for the rest of the game. */

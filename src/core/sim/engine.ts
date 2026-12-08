@@ -123,6 +123,10 @@ const MOM_DECAY = 0.87; // kept per possession
 /** Hand-played possessions. */
 const USER_CYCLE_SECONDS = 29; // one user trip plus one opponent trip
 const USER_MAX_EXTRA = 3;
+/** Crunch time: the last two minutes of a game this close are played live. */
+const CRUNCH_SECONDS = 120, CRUNCH_MARGIN = 6;
+/** A timeout on defense: how much worse they shoot on the trip it is called for. */
+const STOP_LOCKDOWN = 0.08;
 const USER_LATE_EXTRA = 2; // late-game extras stop here so one buzzer-beater slot is left
 const USER_LATE_SECONDS = 180;
 const USER_LATE_MARGIN = 8;
@@ -207,6 +211,34 @@ class Game implements LiveGame {
   timeout(): void { this.momentum = Math.max(this.momentum, 4); }
   /** On fire: a score from the user sets off a full run. */
   heatUp(): void { this.momentum = 100; }
+  /** Crunch time: the last two minutes of a close game, played live. */
+  private crunch = false;
+  private defPending: Pending | null = null;
+  crunchDue(margin = CRUNCH_MARGIN): boolean {
+    return !this.crunch && this.setup.controlled > 0 && this.quarter >= QUARTERS && this.clock <= CRUNCH_SECONDS && Math.abs(this.homeScore - this.awayScore) <= margin;
+  }
+  startCrunch(): void { this.crunch = true; }
+  defend(how: 'play' | 'foul' | 'stop'): PossessionResult {
+    const p = this.defPending;
+    if (!p) throw new Error('No defensive possession is pending');
+    this.defPending = null;
+    if (how === 'foul') {
+      // the worst free-throw shooter on the floor is the one you send to the line
+      const shooter = p.offFloor.slice().sort((a, b) => a.ratings.sht - b.ratings.sht)[0];
+      const ft = clamp(BASE_FT + K_FT * (shooter.ratings.sht - RATING_MID), FT_MIN, FT_MAX);
+      let made = 0;
+      for (let i = 0; i < 2; i++) if (this.rng.chance(ft)) made++;
+      return this.finish(p.off, p.def, p.offFloor, p.defFloor, [{ t: 'ft', by: shooter.id, made, att: 2 }], Math.min(this.clock, this.rng.int(2, 5)), false);
+    }
+    if (how === 'stop') {
+      const was = this.lockdown;
+      this.lockdown = was + STOP_LOCKDOWN;
+      const r = this.simulate(p.off, p.def, p.offFloor, p.defFloor);
+      this.lockdown = was;
+      return r;
+    }
+    return this.simulate(p.off, p.def, p.offFloor, p.defFloor);
+  }
   /** Tighten the user's simulated defense for the rest of the game. */
   tightenDefense(amount: number): void { this.lockdown = amount; }
   eject(playerIds: number[]): void {
@@ -254,6 +286,7 @@ class Game implements LiveGame {
       return { kind: 'final' };
     }
     if (this.pending) return { kind: 'possession', result: this.simUser() };
+    if (this.defPending) return { kind: 'possession', result: this.defend('play') };
     if (this.clock <= 0) return this.endPeriod();
 
     const off = this.homeBall ? this.home : this.away;
@@ -261,6 +294,12 @@ class Game implements LiveGame {
     const offFloor = this.floor(off);
     const defFloor = this.floor(def);
     const isUserBall = this.setup.controlled > 0 && this.setup.userTeamId === off.id;
+    // crunch time: their ball, your call
+    if (this.crunch && this.setup.userTeamId === def.id && offFloor.length && defFloor.length) {
+      this.defPending = { off, def, offFloor, defFloor, lastShot: this.clock <= SHOT_CLOCK };
+      const userScore = def.isHome ? this.homeScore : this.awayScore, oppScore = def.isHome ? this.awayScore : this.homeScore;
+      return { kind: 'defense', quarter: this.quarter, clock: this.clock, userScore, oppScore };
+    }
 
     if (isUserBall && offFloor.length && this.shouldHandPlay()) {
       const lastShot = this.clock <= SHOT_CLOCK;
@@ -374,6 +413,8 @@ class Game implements LiveGame {
   }
 
   private shouldHandPlay(): boolean {
+    // crunch time: every trip is yours
+    if (this.crunch) return true;
     const { controlled } = this.setup;
     const margin = Math.abs(this.homeScore - this.awayScore);
     const late = this.quarter >= QUARTERS;
