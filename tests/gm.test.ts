@@ -307,7 +307,7 @@ describe('validateTrade', () => {
     const big = theirs[5];
     const keep = big.contract.salary;
     big.contract.salary = keep + capSpace(save, user) + mine[5].contract.salary + 1;
-    expect(validateTrade(save, swap)).toMatch(/would be over the cap/i);
+    expect(validateTrade(save, swap)).toMatch(/over the cap/i);
     big.contract.salary = keep;
 
     // A player whose deal has run out cannot be traded.
@@ -354,21 +354,22 @@ describe('validateTrade', () => {
     const { save, user, at } = matchFixture();
     expect(at(120, 10, 40)).toBeNull(); // lands exactly on the cap
     expect(matchLimit(save, user, 10)).toBe(40);
-    expect(at(120, 10, 40.1)).toBe('City0 would be over the cap, so it cannot take back more salary than it sends.');
+    expect(at(120, 10, 40.1)).toBe('City0 is over the cap: for $10.0M going out it can take back at most $40.0M.');
     expect(at(60, 10, 45)).toBeNull();
     // a team over the cap can trade its way back under it
     expect(at(160, 30, 20)).toBeNull();
   });
 
-  it('stops a team that ends over the cap taking back more salary than it sends', () => {
+  it('lets a team that ends over the cap take back up to 125% of what it sends, plus $1M', () => {
     const { save, user, deal, at } = matchFixture();
     expect(at(170, 10, 10)).toBeNull();
-    expect(matchLimit(save, user, 10)).toBe(10);
-    expect(at(170, 10, 10.1)).toBe('City0 would be over the cap, so it cannot take back more salary than it sends.');
+    expect(matchLimit(save, user, 10)).toBe(13.5);
+    expect(at(170, 10, 13.5)).toBeNull();
+    expect(at(170, 10, 13.6)).toBe('City0 is over the cap: for $10.0M going out it can take back at most $13.5M.');
     expect(at(170, 10, 3)).toBeNull(); // taking back less is always fine
     // from under the cap to over it is the same thing: the part above the cap has to be matched
     expect(at(140, 10, 20)).toBeNull();
-    expect(at(140, 10, 20.1)).toMatch(/would be over the cap/);
+    expect(at(140, 10, 20.1)).toMatch(/over the cap/);
     const m = tradeMatch(save, deal(), USER);
     expect(m).toMatchObject({ out: 10, inn: 20.1, payBefore: 140, limit: 20, status: 'over the cap' });
     expect(m.payAfter).toBeCloseTo(150.1, 1);
@@ -391,9 +392,9 @@ describe('validateTrade', () => {
     const r1 = user.picks.find(p => p.round === 1)!;
     expect(validateTrade(save, { ...deal(), aGives: { players: [out.id, out2.id], picks: [r1] } })).toBeNull();
     // the rule binds the other team just the same
-    out.contract.salary = 12; back.contract.salary = 10;
+    out.contract.salary = 14; back.contract.salary = 10;
     setPayroll(save, user, 90); setPayroll(save, other, 170);
-    expect(validateTrade(save, deal())).toBe('City1 would be over the cap, so it cannot take back more salary than it sends.');
+    expect(validateTrade(save, deal())).toBe('City1 is over the cap: for $10.0M going out it can take back at most $13.5M.');
     out.contract.salary = 10;
     expect(validateTrade(save, deal())).toBeNull();
   });
@@ -506,15 +507,15 @@ describe('evaluateTrade', () => {
     other.strategy = 'rebuild';
     good.age = 23;
     const young = evaluateTrade(save, offer, other.id).score;
-    setPayroll(save, other, 160); // over the cap already, so no cap space is spent... and the deal is not legal either
+    setPayroll(save, other, 188); // near the hard limit, so no cap space is spent... and the deal is not legal either
     expect(evaluateTrade(save, offer, other.id)).toMatchObject({ accept: false, score: 0 });
     setPayroll(save, other, 130);
     lesser.contract.salary = 24; // money-neutral: no space used
     expect(evaluateTrade(save, offer, other.id).score).toBeGreaterThan(young);
 
-    // Any team that would end over the cap with more salary than it sent says no, whatever the talent.
+    // Any team that would end over the cap taking back more than the rule allows says no, whatever the talent.
     other.strategy = 'contend';
-    lesser.contract.salary = 20;
+    lesser.contract.salary = 17;
     setPayroll(save, other, 148);
     const no = evaluateTrade(save, offer, other.id);
     expect(no.accept).toBe(false);

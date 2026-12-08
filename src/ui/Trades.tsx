@@ -2,9 +2,9 @@ import { TAP } from '../state/device';
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { MIN_SALARY, ROSTER_MAX, SALARY_CAP } from '../core/constants';
 import { instantSigning } from '../core/gm/freeAgency';
-import { askingPrice, dealMeter, evaluateTrade, executeTrade, shopPick, shopPlayer, suggestSweetener, tradeMatch, validateTrade } from '../core/gm/trade';
+import { askingPrice, askingPricePick, dealMeter, evaluateTrade, executeTrade, shopPick, shopPlayer, suggestSweetener, tradeMatch, validateTrade } from '../core/gm/trade';
 import type { TradeMatch, TradeOffer, TradeSide } from '../core/gm/trade';
-import { askingContract, teamNeeds } from '../core/gm/value';
+import { askingContract, pickValue, playerValue, teamNeeds } from '../core/gm/value';
 import { pushNews, teamName } from '../core/org/economy';
 import { capSpace, capStatus, maxOffer, payroll } from '../core/org/finance';
 import { noteTrade } from '../core/org/progress';
@@ -67,8 +67,8 @@ function tradeWindow(save: Save): { open: boolean; text: string } {
 }
 
 /** Survives a trip to a player page and back (screens remount on navigation). */
-const memo: { tab: Tab; partnerId: number | null; give: TradeSide; get: TradeSide; shopId: number | null; targetId: number | null } = {
-  tab: 'Sell', partnerId: null, give: { players: [], picks: [] }, get: { players: [], picks: [] }, shopId: null, targetId: null,
+const memo: { tab: Tab; partnerId: number | null; give: TradeSide; get: TradeSide; shopId: number | null; targetId: number | null; pickTarget: DraftPick | null; buyWhat: 'players' | 'picks' } = {
+  tab: 'Sell', partnerId: null, give: { players: [], picks: [] }, get: { players: [], picks: [] }, shopId: null, targetId: null, pickTarget: null, buyWhat: 'players',
 };
 
 export function TradesScreen(p: { params: Record<string, any> }) {
@@ -101,6 +101,18 @@ function pickWords(save: Save, holder: Team, pk: DraftPick): string {
 const playersWord = (save: Save, ids: readonly number[]): string => ids.map(id => save.players[id]?.name ?? '?').join(' and ');
 
 /** One trade offer, laid out the same everywhere: who, what you get, what it does to your payroll. */
+/** Is this a good deal for you? What you get against what you give, on the game's own value scale. */
+function dealFeel(save: Save, offer: TradeOffer): { word: string; tag: string; cls: string; line: string } | null {
+  const side = (s: TradeSide) => s.players.reduce((a, id) => a + Math.max(0, save.players[id] ? playerValue(save, save.players[id]) : 0), 0) + s.picks.reduce((a, pk) => a + pickValue(save, pk), 0);
+  const get = side(offer.aGives), give = side(offer.bGives);
+  if (get + give < 2) return null;
+  const r = get / Math.max(1, give);
+  if (r >= 1.25) return { word: 'STEAL', tag: 'good', cls: 'good', line: 'You get more than you give.' };
+  if (r >= 0.85) return { word: 'FAIR', tag: '', cls: 'dim', line: 'About even.' };
+  if (r >= 0.6) return { word: 'PRICEY', tag: 'gold', cls: 'gold', line: 'You give more than you get.' };
+  return { word: 'OVERPAY', tag: 'bad', cls: 'bad', line: 'You give a lot more than you get.' };
+}
+
 function OfferCard({ save, offer, title, onAccept, onDecline }: { save: Save; offer: TradeOffer; title?: string; onAccept: () => void; onDecline?: () => void }) {
   const me = save.teams[save.userTeamId];
   const from = save.teams[offer.aId];
@@ -134,6 +146,7 @@ function OfferCard({ save, offer, title, onAccept, onDecline }: { save: Save; of
         {!offer.bGives.players.length && !offer.bGives.picks.length && <div class="item dim" style={{ minHeight: '36px' }}>Nothing</div>}
       </div>
       <BestFive save={save} sides={{ give: offer.bGives, get: offer.aGives }} />
+      {(() => { const f = dealFeel(save, offer); return f ? <div class={f.cls} style={{ fontSize: '18px' }}><span class={`tag ${f.tag}`}>{f.word}</span> {f.line}</div> : null; })()}
       <div class="offer-money">
         Your payroll {money(m.payBefore)} → <b class={STATUS_CLASS[m.status]}>{money(m.payAfter)}</b>
         {diff < 0 ? <span class="good"> · saves {money(-diff)}</span> : diff > 0 ? <span class="gold"> · adds {money(diff)}</span> : null}
@@ -271,6 +284,13 @@ function ProposeTab({ save }: { save: Save }) {
   const setTarget = (id: number | null) => { memo.targetId = id; setTargetState(id); };
   const target = targetId !== null && save.players[targetId]?.teamId != null && save.players[targetId].teamId !== me.id ? save.players[targetId] : null;
   const asks = useMemo(() => (target && !them ? askingPrice(save, target.id) : { offers: [], blocker: null }), [targetId, partnerId, save.week, me.roster.join(',')]);
+  // or the pick you came for
+  const [pickTarget, setPickState] = useState<DraftPick | null>(memo.pickTarget);
+  const setPickTarget = (pk: DraftPick | null) => { memo.pickTarget = pk; setPickState(pk); };
+  const pickOwner = pickTarget ? save.teams.find(t => t.id !== me.id && t.picks.some(x => samePick(x, pickTarget))) ?? null : null;
+  const pickAsks = useMemo(() => (pickTarget && pickOwner && !them ? askingPricePick(save, pickTarget) : { offers: [], blocker: null }), [pickTarget && `${pickTarget.year}:${pickTarget.round}:${pickTarget.origTeamId}`, partnerId, save.week, me.roster.join(','), me.picks.length]);
+  const [buyWhat, setBuyState] = useState<'players' | 'picks'>(memo.buyWhat);
+  const setBuyWhat = (v: 'players' | 'picks') => { memo.buyWhat = v; setBuyState(v); };
 
   // Drop anything that has moved since it was picked (a trade went through, a player retired).
   const clean = (team: Team | null, side: TradeSide): TradeSide => team
@@ -359,9 +379,17 @@ function ProposeTab({ save }: { save: Save }) {
       {!them && target ? (
         <TargetView save={save} target={target} asks={asks} onChange={() => setTarget(null)} onBuild={() => buildFor(target)}
           onTake={o => { void takeOffer(save, o).then(ok => { if (ok) setTarget(null); }); }} />
+      ) : !them && pickTarget && pickOwner ? (
+        <PickTargetView save={save} pick={pickTarget} owner={pickOwner} asks={pickAsks} onChange={() => setPickTarget(null)}
+          onBuild={() => { const pk = pickTarget; setPickTarget(null); setPartnerId(pickOwner.id); setGive(emptySide()); setGet({ players: [], picks: [pk] }); setReply(null); }}
+          onTake={o => { void takeOffer(save, o).then(ok => { if (ok) setPickTarget(null); }); }} />
       ) : !them ? (
         <>
-          <PlayerFinder save={save} onPick={setTarget} />
+          <div class="row">
+            <Btn class={`grow ${buyWhat === 'players' ? 'primary' : ''}`} onClick={() => setBuyWhat('players')}>Players</Btn>
+            <Btn class={`grow ${buyWhat === 'picks' ? 'primary' : ''}`} onClick={() => setBuyWhat('picks')}>Draft picks</Btn>
+          </div>
+          {buyWhat === 'players' ? <PlayerFinder save={save} onPick={setTarget} /> : <PickFinder save={save} onPick={setPickTarget} />}
           <ClubList save={save} onPick={id => choose(id)} />
         </>
       ) : (
@@ -485,6 +513,60 @@ function TargetView({ save, target, asks: ask, onChange, onBuild, onTake }: { sa
   );
 }
 
+/** Every other club's picks, the ones that look best first: tap one to hear what its club would take. */
+function PickFinder({ save, onPick }: { save: Save; onPick: (pk: DraftPick) => void }) {
+  const [round, setRound] = useState<0 | 1 | 2>(1);
+  const list = save.teams.filter(t => t.id !== save.userTeamId).flatMap(t => t.picks.map(pk => ({ pk, owner: t })))
+    .filter(x => !round || x.pk.round === round)
+    .map(x => ({ ...x, v: pickValue(save, x.pk) })).sort((a, b) => b.v - a.v).slice(0, 25);
+  return (
+    <Panel title="WHICH PICK DO YOU WANT?">
+      <div class="dim" style={{ fontSize: '17px', marginBottom: '4px' }}>The best-looking picks first. {TAP} one to hear what its club would take.</div>
+      <div class="row" style={{ marginBottom: '6px' }}>
+        {([[1, '1st round'], [2, '2nd round'], [0, 'All']] as const).map(([v, l]) => <Btn kind="small" class={`grow ${round === v ? 'primary' : ''}`} onClick={() => setRound(v)}>{l}</Btn>)}
+      </div>
+      <div class="list">
+        {list.map(({ pk, owner }) => (
+          <div class="item tap" onClick={() => onPick(pk)}>
+            <span class="tag">{owner.abbr}</span>
+            <span class="grow">{pickText(save, pk)}</span>
+            <PickTag save={save} pk={pk} />
+            <span class="tag gold">ASK</span>
+          </div>
+        ))}
+        {!list.length && <div class="item dim">No picks to ask about.</div>}
+      </div>
+    </Panel>
+  );
+}
+
+/** The pick you asked about, and the deals its club would say yes to. */
+function PickTargetView({ save, pick, owner, asks: ask, onChange, onBuild, onTake }: { save: Save; pick: DraftPick; owner: Team; asks: { offers: TradeOffer[]; blocker: string | null }; onChange: () => void; onBuild: () => void; onTake: (o: TradeOffer) => void }) {
+  const asks = ask.offers;
+  return (
+    <>
+      <div class="panel row">
+        <div class="grow">
+          <div class="head dim">YOU WANT</div>
+          <div class="row" style={{ gap: '6px', marginTop: '4px' }}><span class="tag">{owner.abbr}</span><span class="grow">{pickText(save, pick)}</span><PickTag save={save} pk={pick} /></div>
+        </div>
+        <Btn onClick={onChange}>Change</Btn>
+      </div>
+      {asks.length ? (
+        <>
+          <div class="dim" style={{ fontSize: '18px' }}>The {owner.name} would take {asks.length === 1 ? 'this' : 'either of these'}. Cheapest for you first.</div>
+          {asks.map(o => <OfferCard save={save} offer={o} title={`THE ${owner.name.toUpperCase()} WOULD TAKE`} onAccept={() => onTake(o)} />)}
+        </>
+      ) : (
+        <Panel title="NOT FOR SALE AT THAT PRICE">
+          <div>{ask.blocker ?? `Nothing you have gets that pick out of ${owner.city}.`}</div>
+        </Panel>
+      )}
+      <Btn class="block" onClick={onBuild}>Build your own deal for it</Btn>
+    </>
+  );
+}
+
 function PartnerBar({ save, team, onChange }: { save: Save; team: Team; onChange: () => void }) {
   const needs = teamNeeds(save, team);
   const big = POSITIONS.filter(p => needs[p] >= 0.6).sort((a, b) => needs[b] - needs[a]).slice(0, 2);
@@ -515,6 +597,7 @@ function AssetList({ save, team, side, onPlayer, onPick }: { save: Save; team: T
             right={<span class={`tag ${on ? 'good' : ''}`}>{on ? 'IN ✓' : 'ADD'}</span>} />
         );
       })}
+      <div class="head dim" style={{ padding: '8px 0 2px' }}>DRAFT PICKS</div>
       {picks.map(pk => {
         const on = side.picks.some(x => samePick(x, pk));
         return (

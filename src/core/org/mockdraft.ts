@@ -93,7 +93,10 @@ export function pickOutlook(save: Save, pk: DraftPick): { slot: number | null; w
   const off = save.offseason;
   const thisYear = pk.year === save.year && !(save.phase === 'offseason' && off && !['awards', 'retirements', 'contracts'].includes(off.step));
   if (thisYear) {
-    const idx = save.teams.slice().sort((a, b) => -cmpTeams(a, b)).findIndex(t => t.id === pk.origTeamId);
+    // in the season, early on all square: go by who looks worst (roster and record), not the tiebreak
+    const idx = save.phase === 'regular'
+      ? NUM_TEAMS - 1 - expectedOrder(save).indexOf(pk.origTeamId)
+      : save.teams.slice().sort((a, b) => -cmpTeams(a, b)).findIndex(t => t.id === pk.origTeamId);
     return { slot: (pk.round - 1) * NUM_TEAMS + idx + 1, word: idx < 5 ? 'EARLY' : idx < 11 ? 'MID' : 'LATE' };
   }
   // a year or more out: the best clubs pick late

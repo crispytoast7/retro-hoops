@@ -81,8 +81,14 @@ export function maxOffer(save: Save, team: Team, opts: SigningOpts = {}): { sala
 }
 
 // ---- trades --------------------------------------------------------------------------
-/** The most salary a team may take back in a trade that sends out `outgoing`: anything that leaves it at or under the cap; if it would be over the cap afterwards, no more than it sends. (So a trade can never carry a payroll up past the hard limit.) */
+/** Over the cap, a club may take back up to this share of the salary it sends, plus MATCH_PAD ($M). */
+export const MATCH_PCT = 1.25, MATCH_PAD = 1;
+/** The most salary a team may take back in a trade that sends out `outgoing`: anything that leaves it at or under
+ *  the cap; over the cap, up to 125% of what it sends plus $1M (so two clubs over the cap can still deal, as long
+ *  as the salaries are close). Never past the hard limit. */
 export function matchLimit(save: Save, team: Team, outgoing: number): number {
   const base = payroll(save, team) - outgoing;
-  return round1(Math.max(SALARY_CAP - base, outgoing));
+  const matched = outgoing > 0 ? outgoing * MATCH_PCT + MATCH_PAD : 0;
+  // a club already past the hard limit can still swap like for like; it just can never add to it
+  return round1(Math.max(outgoing, Math.min(HARD_LIMIT - base, Math.max(SALARY_CAP - base, matched))));
 }

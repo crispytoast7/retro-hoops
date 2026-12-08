@@ -61,7 +61,7 @@ export interface TradeMatch {
   problem: string | null;
 }
 
-/** How the trade rule applies to one team in an offer: at or under the cap afterwards anything goes; over the cap afterwards it may not take back more salary than it sends (so a trade never lifts a payroll past the hard limit). Does not check ownership, roster size or the deadline. */
+/** How the trade rule applies to one team in an offer: at or under the cap afterwards anything goes; over the cap afterwards it may take back up to 125% of what it sends plus $1M (and a trade never lifts a payroll past the hard limit). Does not check ownership, roster size or the deadline. */
 export function tradeMatch(save: Save, offer: TradeOffer, teamId: number): TradeMatch {
   const team = save.teams[teamId];
   const isA = teamId === offer.aId;
@@ -74,12 +74,14 @@ export function tradeMatch(save: Save, offer: TradeOffer, teamId: number): Trade
   if (inn > limit + 1e-9) {
     problem = payAfter > HARD_LIMIT
       ? `${team.city} would end up over the hard limit ($${HARD_LIMIT}M).`
-      : `${team.city} would be over the cap, so it cannot take back more salary than it sends.`;
+      : out > 0
+        ? `${team.city} is over the cap: for $${out.toFixed(1)}M going out it can take back at most $${limit.toFixed(1)}M.`
+        : `${team.city} is over the cap, so it has to send salary out to take any back.`;
   }
   return { teamId, out, inn, payBefore, payAfter, status: statusOf(payAfter), limit, problem };
 }
 
-/** null if legal, else a short human reason. Checks: deadline (save.phase === 'regular' && save.week > cal(save).deadlineWeek blocks trades; playoffs block; offseason allows), players/picks actually owned, at least one asset moving, both rosters within ROSTER_MIN..ROSTER_MAX after, and the money for each team by its payroll after the trade: at or under the cap anything goes; over the cap it may not take back more salary than it sends, which also means no trade can push a payroll past the hard limit. */
+/** null if legal, else a short human reason. Checks: deadline (save.phase === 'regular' && save.week > cal(save).deadlineWeek blocks trades; playoffs block; offseason allows), players/picks actually owned, at least one asset moving, both rosters within ROSTER_MIN..ROSTER_MAX after, and the money for each team by its payroll after the trade: at or under the cap anything goes; over the cap it may take back up to 125% of the salary it sends plus $1M, and no trade can push a payroll past the hard limit. */
 export function validateTrade(save: Save, offer: TradeOffer): string | null {
   const a = save.teams[offer.aId], b = save.teams[offer.bId];
   if (!a || !b || a.id === b.id) return 'A trade needs two different teams.';
@@ -589,7 +591,22 @@ export function askingPrice(save: Save, playerId: number, max = 2): { offers: Tr
   const user = save.teams[save.userTeamId], target = save.players[playerId];
   if (!user || !target || target.teamId === null || target.teamId === user.id) return { offers: [], blocker: null };
   if (target.contract.years <= 0) return { offers: [], blocker: `${target.name}'s contract is up: he cannot be traded until he signs again.` };
-  const owner = save.teams[target.teamId];
+  return askFor(save, save.teams[target.teamId], { players: [playerId], picks: [] }, target.name, max);
+}
+
+/** "What would it take?" for another club's draft pick: the same, for a pick instead of a player. */
+export function askingPricePick(save: Save, pick: DraftPick, max = 2): { offers: TradeOffer[]; blocker: string | null } {
+  const closed = tradesOpen(save);
+  if (closed) return { offers: [], blocker: closed };
+  const user = save.teams[save.userTeamId];
+  const owner = save.teams.find(t => t.id !== user?.id && t.picks.some(x => samePick(x, pick)));
+  if (!user || !owner) return { offers: [], blocker: null };
+  return askFor(save, owner, { players: [], picks: [pick] }, 'that pick', max);
+}
+
+/** The cheapest packages from the user's side that `owner` would take for `wants`, of different kinds where possible. */
+function askFor(save: Save, owner: Team, wants: TradeSide, what: string, max: number): { offers: TradeOffer[]; blocker: string | null } {
+  const user = save.teams[save.userTeamId];
   const best = new Map<OfferKind, { offer: TradeOffer; cost: number }>();
   // what stops the rest: the rule that blocks most packages, or the club wanting more
   const why = new Map<string, number>();
@@ -599,7 +616,7 @@ export function askingPrice(save: Save, playerId: number, max = 2): { offers: Tr
   for (let i = 0; i < user.roster.length; i++) for (let j = i + 1; j < user.roster.length; j++) for (const pk of user.picks) pkgs.push({ players: [user.roster[i], user.roster[j]], picks: [pk] });
   for (const id of user.roster) for (let i = 0; i < user.picks.length; i++) for (let j = i + 1; j < user.picks.length; j++) pkgs.push({ players: [id], picks: [user.picks[i], user.picks[j]] });
   for (const pkg of pkgs) {
-    const offer: TradeOffer = { aId: owner.id, bId: user.id, aGives: { players: [playerId], picks: [] }, bGives: pkg };
+    const offer: TradeOffer = { aId: owner.id, bId: user.id, aGives: wants, bGives: pkg };
     const bad = validateTrade(save, offer);
     if (bad) { why.set(bad, (why.get(bad) ?? 0) + 1); continue; }
     if (!evaluateTrade(save, offer, owner.id).accept) { refused++; continue; }
@@ -611,7 +628,7 @@ export function askingPrice(save: Save, playerId: number, max = 2): { offers: Tr
   const offers = [...best.values()].sort((a, b) => a.cost - b.cost).slice(0, max).map(b => b.offer);
   if (offers.length) return { offers, blocker: null };
   const top = [...why.entries()].sort((a, b) => b[1] - a[1])[0];
-  const blocker = top && top[1] > refused ? `The money does not work. ${top[0]}` : `The ${owner.name} want more for ${target.name} than any two or three pieces you have.`;
+  const blocker = top && top[1] > refused ? `The money does not work. ${top[0]}` : `The ${owner.name} want more for ${what} than any two or three pieces you have.`;
   return { offers: [], blocker };
 }
 

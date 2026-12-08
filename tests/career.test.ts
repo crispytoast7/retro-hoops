@@ -80,3 +80,29 @@ describe('awards', () => {
     expect(awardsLine(a, 2)).toBe('MVP ×2 · All-Star ×3 · +1 more');
   });
 });
+
+import { askingPricePick, validateTrade } from '../src/core/gm/trade';
+import { payroll } from '../src/core/org/finance';
+describe('trades between clubs over the cap, and buying picks', () => {
+  test('two clubs over the cap can swap players whose salaries are close', () => {
+    const save = mk(8);
+    const me = save.teams[save.userTeamId], other = save.teams.find(t => t.id !== me.id)!;
+    const pad = (t: typeof me, to: number) => { const p = save.players[t.roster[t.roster.length - 1]]; p.contract.salary += to - payroll(save, t); };
+    pad(me, 165); pad(other, 165);
+    const a = save.players[me.roster[0]], b = save.players[other.roster[0]];
+    a.contract = { salary: 20, years: 2 }; b.contract = { salary: 24, years: 2 };
+    pad(me, 165); pad(other, 165);
+    const swap = { aId: me.id, bId: other.id, aGives: { players: [a.id], picks: [] }, bGives: { players: [b.id], picks: [] } };
+    expect(validateTrade(save, swap)).toBeNull();
+    b.contract.salary = 30; pad(other, 165);
+    expect(validateTrade(save, swap)).toMatch(/at most/);
+  });
+  test('you can ask what another club wants for one of its picks', () => {
+    const save = mk(9);
+    const other = save.teams.find(t => t.id !== save.userTeamId)!;
+    const pk = other.picks.find(p => p.round === 1)!;
+    const r = askingPricePick(save, pk);
+    expect(r.offers.length + (r.blocker ? 1 : 0)).toBeGreaterThan(0);
+    for (const o of r.offers) { expect(o.aId).toBe(other.id); expect(o.aGives.picks).toEqual([pk]); expect(validateTrade(save, o)).toBeNull(); }
+  });
+});

@@ -157,23 +157,24 @@ describe('finance', () => {
     expect(signingPath(save, t, MIN_SALARY, { ownPlayer: true, years: 2 })).toEqual({ ok: true, via: 'min' });
   });
 
-  test('rule 4, matchLimit: at or under the cap after a trade anything goes; over it, no more salary back than is sent', () => {
+  test('rule 4, matchLimit: at or under the cap after a trade anything goes; over it, up to 125% of what is sent plus 1', () => {
     const { save } = mk();
     const t = me(save);
     const at = (pay: number, out: number) => { setPayroll(save, t, pay); return matchLimit(save, t, out); };
     expect(at(100, 0)).toBe(50); // cap space
     expect(at(100, 10)).toBe(60);
     expect(at(150, 0)).toBe(0);
-    expect(at(150, 12)).toBe(12);
-    expect(at(160, 10)).toBe(10);
-    expect(at(160, 40)).toBe(40);
+    expect(at(150, 12)).toBe(16);
+    expect(at(160, 10)).toBe(13.5);
+    expect(at(160, 40)).toBe(51);
     expect(at(160, 0)).toBe(0);
+    // the hard limit still binds, but like for like is always allowed
     expect(at(HARD_LIMIT, 20)).toBe(20);
     expect(at(HARD_LIMIT + 15, 20)).toBe(20);
-    // sending out enough to get under the cap opens the room below it
-    expect(at(170, 40)).toBe(40);
-    expect(at(155, 40)).toBe(40);
-    expect(at(152, 30)).toBe(30);
+    expect(at(HARD_LIMIT - 5, 20)).toBe(25);
+    // sending out enough to get under the cap opens the room below it, when that is more
+    expect(at(170, 40)).toBe(51);
+    expect(at(152, 30)).toBe(38.5);
     expect(at(140, 30)).toBe(40);
   });
 });
