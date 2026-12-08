@@ -265,8 +265,7 @@ function ageAndRetire(save: Save, rng: Rng): void {
       pushNews(save, 'league', headline(rng, 'retire', { player: p.name, team: save.teams[mainTeam].name, seasons: Math.max(1, p.seasons.length) }), wasMine);
     }
     // his club hangs his number
-    const hung = retireJersey(save, p, save.hallOfFame.some(h => h.playerId === p.id));
-    if (hung !== null) {
+    for (const hung of retireJersey(save, p, save.hallOfFame.some(h => h.playerId === p.id))) {
       const t = save.teams[hung], mine = hung === save.userTeamId;
       if (mine) { (off.jerseys ??= []).push(p.id); off.log.push(`The ${t.name} retire #${p.num} for ${p.name}.`); }
       pushNews(save, 'league', `The ${t.name} retire #${p.num}: ${p.name}'s number goes to the rafters.`, mine, mine);

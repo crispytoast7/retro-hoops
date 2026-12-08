@@ -9,29 +9,48 @@ function seasonsWith(p: Player): Map<number, number> {
   return m;
 }
 
-/** The club that would retire his number, if any: years there, and a career worth remembering. */
-export function jerseyClub(p: Player, hof: boolean): { teamId: number; seasons: number } | null {
-  let best: { teamId: number; seasons: number } | null = null;
-  for (const [teamId, seasons] of seasonsWith(p)) if (!best || seasons > best.seasons) best = { teamId, seasons };
-  if (!best) return null;
-  const peak = Math.max(0, ...p.seasons.filter(s => s.teamId === best!.teamId).map(s => s.ovr));
-  const great = hof || peak >= 84 || p.awards.length >= 3;
-  const loyal = best.seasons >= 9 && peak >= 79;
-  return (best.seasons >= 6 && great) || loyal ? best : null;
+/** Awards he won while at this club (awards are kept as "MVP (Y3)"). */
+function awardsAt(p: Player, teamId: number): string[] {
+  const years = new Set(p.seasons.filter(s => s.teamId === teamId).map(s => s.year));
+  return p.awards.filter(a => { const m = /\(Y(\d+)\)$/.exec(a); return m ? years.has(Number(m[1])) : false; });
 }
+
+/** Every club that would retire his number: a long, great stay; a long, good one; or a shorter one with the
+ *  biggest honours (a Hall of Famer's main club, or where he was MVP or Finals MVP). A career split across
+ *  clubs can be honoured at more than one. */
+export function jerseyClubs(p: Player, hof: boolean): { teamId: number; seasons: number }[] {
+  const out: { teamId: number; seasons: number }[] = [];
+  const stays = [...seasonsWith(p)].sort((a, b) => b[1] - a[1]);
+  const main = stays[0]?.[0];
+  for (const [teamId, seasons] of stays) {
+    const peak = Math.max(0, ...p.seasons.filter(s => s.teamId === teamId).map(s => s.ovr));
+    const won = awardsAt(p, teamId);
+    const crowned = won.some(a => a.startsWith('MVP') || a.startsWith('Finals MVP'));
+    const great = (seasons >= 6 && (hof || peak >= 84 || won.length >= 3 || p.awards.length >= 3))
+      || (seasons >= 9 && peak >= 79)
+      || (seasons >= 4 && ((hof && teamId === main) || crowned));
+    if (great) out.push({ teamId, seasons });
+  }
+  return out;
+}
+/** The club that would retire his number first (the longest stay that qualifies), if any. */
+export const jerseyClub = (p: Player, hof: boolean): { teamId: number; seasons: number } | null => jerseyClubs(p, hof)[0] ?? null;
 
 export const retiredNums = (t: Team): number[] => (t.retired ?? []).map(r => r.num);
 
-/** Hang his number if his club wants to. Returns the club's id when it did. */
-export function retireJersey(save: Save, p: Player, hof: boolean): number | null {
-  const club = jerseyClub(p, hof);
-  if (!club) return null;
-  const t = save.teams[club.teamId];
-  if (!t || retiredNums(t).includes(p.num)) return null;
-  (t.retired ??= []).push({ num: p.num, playerId: p.id, name: p.name, year: save.year, seasons: club.seasons });
-  // anyone there still wearing it takes another
-  for (const id of t.roster) { const q = save.players[id]; if (q && q.id !== p.id && q.num === p.num) freshNumber(save, t.id, q); }
-  return t.id;
+/** Hang his number at every club that wants to. Returns those clubs' ids. A number a club already retired for
+ *  someone else goes up again with his name too, as real clubs do. */
+export function retireJersey(save: Save, p: Player, hof: boolean): number[] {
+  const hung: number[] = [];
+  for (const club of jerseyClubs(p, hof)) {
+    const t = save.teams[club.teamId];
+    if (!t || (t.retired ?? []).some(r => r.playerId === p.id)) continue;
+    (t.retired ??= []).push({ num: p.num, playerId: p.id, name: p.name, year: save.year, seasons: club.seasons });
+    // anyone there still wearing it takes another
+    for (const id of t.roster) { const q = save.players[id]; if (q && q.id !== p.id && q.num === p.num) freshNumber(save, t.id, q); }
+    hung.push(t.id);
+  }
+  return hung;
 }
 
 /** A player joining a club takes a number nobody there wears and nobody there has retired. */

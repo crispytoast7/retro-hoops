@@ -1,5 +1,6 @@
 // Save storage: IndexedDB is the main store, localStorage is a fallback copy.
 import { refreshBadges } from '../core/badges';
+import { retireJersey } from '../core/org/jerseys';
 import { SAVE_VERSION } from '../core/constants';
 import type { Save } from '../core/types';
 import { FACILITY_KEYS } from '../core/types';
@@ -45,6 +46,12 @@ export function migrate(raw: unknown): Save | null {
   s.tradeOffer ??= null;
   // saves from before badges: anyone who has already earned one gets it, quietly
   refreshBadges(s);
+  // saves from before numbers could go up at more than one club: Hall of Famers missed out get theirs now
+  const x = s as Save & { jerseysV2?: boolean };
+  if (!x.jerseysV2 && Array.isArray(s.hallOfFame)) {
+    for (const h of s.hallOfFame) { const p = s.players[h.playerId]; if (p?.seasons) retireJersey(s, p, true); }
+    x.jerseysV2 = true;
+  }
   return s;
 }
 function parse(text: string | null): Save | null {

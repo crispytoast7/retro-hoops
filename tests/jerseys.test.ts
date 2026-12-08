@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { newLeague } from '../src/core/gen/league';
 import { chooseTeam } from '../src/core/offseason/offseason';
-import { freshNumber, jerseyClub, retireJersey } from '../src/core/org/jerseys';
+import { freshNumber, jerseyClub, jerseyClubs, retireJersey } from '../src/core/org/jerseys';
 import { movePlayer } from '../src/core/org/roster';
 import { Rng } from '../src/core/rng';
 import type { Player } from '../src/core/types';
@@ -30,6 +30,24 @@ describe('retired numbers', () => {
     expect(jerseyClub(p, false)?.teamId).toBe(0);
   });
 
+  test('a great career split across clubs is honoured where he was great, even when the number is already up', () => {
+    const save = mk();
+    const p = save.players[save.teams[0].roster[0]];
+    // 13 seasons: 5 at club 0 (MVP there), 5 at club 1, 3 at club 2; a Hall of Famer
+    p.seasons = [...Array(13)].map((_, i) => ({ year: i + 1, teamId: i < 5 ? 0 : i < 10 ? 1 : 2, age: 22 + i, ovr: 85, stats: p.seasons[0]?.stats ?? ({} as Player['seasons'][number]['stats']) }));
+    p.awards = ['MVP (Y3)', 'Finals MVP (Y8)', 'All-League (Y4)'];
+    const clubs = jerseyClubs(p, true).map(c => c.teamId).sort();
+    expect(clubs).toEqual([0, 1]); // MVP at 0, Finals MVP (and his main club) at 1; not the 3-year stop
+    p.num = 7;
+    save.teams[1].retired = [{ num: 7, playerId: -5, name: 'Old Legend', year: 1, seasons: 9 }];
+    save.teams[0].roster = save.teams[0].roster.filter(id => id !== p.id);
+    expect(retireJersey(save, p, true).sort()).toEqual([0, 1]);
+    expect(save.teams[1].retired!.map(r => r.name)).toContain(p.name);
+    // without the honours, four or five years is not enough
+    p.awards = [];
+    expect(jerseyClubs(p, false)).toEqual([]);
+  });
+
   test('once retired, nobody who joins the club can wear it', () => {
     const save = mk();
     const legend = save.players[save.teams[1].roster[0]];
@@ -39,11 +57,11 @@ describe('retired numbers', () => {
     save.teams[1].roster = save.teams[1].roster.filter(id => id !== legend.id);
     const mate = save.players[save.teams[1].roster[0]];
     mate.num = 23;
-    expect(retireJersey(save, legend, false)).toBe(1);
+    expect(retireJersey(save, legend, false)).toEqual([1]);
     expect(save.teams[1].retired?.map(r => r.num)).toEqual([23]);
     expect(mate.num).not.toBe(23);
-    // a second retirement of the same number is not hung twice
-    expect(retireJersey(save, legend, false)).toBeNull();
+    // the same player is never hung twice
+    expect(retireJersey(save, legend, false)).toEqual([]);
     const newcomer = save.players[save.teams[2].roster[0]];
     newcomer.num = 23;
     movePlayer(save, newcomer.id, 1);
