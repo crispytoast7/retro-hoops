@@ -8,6 +8,7 @@ import type { Save } from '../core/types';
 import { setMusic } from '../audio/music';
 import { setSound } from '../audio/sfx';
 import { askPersistent, loadStored, migrate, store } from './persist';
+import { movedSave } from './moved';
 
 let save: Save | null = null;
 let version = 0;
@@ -55,6 +56,13 @@ export function touch(fn?: (save: Save) => void): void {
 
 export async function boot(): Promise<boolean> {
   save = await loadStored();
+  // a save brought over from the old address: take it, asking first if there is already a game here
+  const moved = await movedSave().catch(() => null);
+  if (moved) {
+    const coach = moved.coach?.name ? `Coach ${moved.coach.name}, ` : '';
+    const ok = !save || window.confirm(`Bring over your save from the old site (${coach}season ${moved.year})? It replaces the game on this site.`);
+    if (ok) { save = moved; await store(save); }
+  }
   if (save) { setSound(save.settings.sound); setMusic(save.settings.music !== false); setHaptics(save.settings.haptics !== false); }
   return save !== null;
 }
