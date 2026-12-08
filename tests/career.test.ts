@@ -106,3 +106,31 @@ describe('trades between clubs over the cap, and buying picks', () => {
     for (const o of r.offers) { expect(o.aId).toBe(other.id); expect(o.aGives.picks).toEqual([pk]); expect(validateTrade(save, o)).toBeNull(); }
   });
 });
+
+import { aiOfferToUser } from '../src/core/gm/trade';
+import { teamRatings } from '../src/core/sim/team';
+import { autoLineup } from '../src/core/lineup';
+import { pickValue, playerValue } from '../src/core/gm/value';
+describe('trade offers that come to you', () => {
+  test('about fair to you or better, never a giveaway, and they still come', () => {
+    const ratios: number[] = [], fives: number[] = [];
+    let tries = 0;
+    for (let seed = 1; seed <= 120; seed++) {
+      const save = mk(seed);
+      const o = aiOfferToUser(save, new Rng(seed * 7));
+      tries++;
+      if (!o) continue;
+      const val = (s: { players: number[]; picks: typeof save.teams[0]['picks'] }) => s.players.reduce((a, id) => a + Math.max(0, playerValue(save, save.players[id])), 0) + s.picks.reduce((a, pk) => a + pickValue(save, pk), 0);
+      ratios.push(val(o.aGives) / Math.max(1, val(o.bGives)));
+      const me = save.teams[save.userTeamId];
+      const now = me.roster.map(id => save.players[id]);
+      const after = [...now.filter(p => !o.bGives.players.includes(p.id)), ...o.aGives.players.map(id => save.players[id])];
+      const f = (ps: typeof now) => teamRatings(ps, autoLineup(ps)).ovr;
+      fives.push(f(after) - f(now));
+    }
+    console.log(`offers ${ratios.length}/${tries}; get/give ratio min ${Math.min(...ratios).toFixed(2)} avg ${(ratios.reduce((a, b) => a + b, 0) / ratios.length).toFixed(2)} max ${Math.max(...ratios).toFixed(2)}; best five change avg ${(fives.reduce((a, b) => a + b, 0) / fives.length).toFixed(2)}, worse by 2+ in ${fives.filter(x => x <= -2).length}`);
+    expect(ratios.length).toBeGreaterThan(15);
+    expect(ratios.reduce((a, b) => a + b, 0) / ratios.length).toBeGreaterThan(0.85);
+    expect(Math.max(...ratios)).toBeLessThan(1.8);
+  });
+});

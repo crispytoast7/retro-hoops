@@ -31,12 +31,12 @@ function editions(save: Save): Edition[] {
   return out.sort((a, b) => b.year - a.year || b.week - a.week);
 }
 
-function Story({ save, n, readAt, muted }: { save: Save; n: News; readAt: number; muted?: boolean }) {
+function Story({ save, n, readAt, muted, league }: { save: Save; n: News; readAt: number; muted?: boolean; league?: boolean }) {
   const l = n.list ? null : newsLink(save, n);
   const text = isAssistant(n) ? n.text.replace(/^Your assistant:\s*/, 'Your assistant: ') : n.text;
   return (
     <div class={`np-story ${l ? 'tap' : ''} ${muted ? 'np-muted' : ''}`} onClick={l ? () => nav(l.to, l.params) : undefined}>
-      {(n.n ?? 0) > readAt && <span class="np-new">NEW</span>}
+      {!league && !muted && (n.n ?? 0) > readAt && <span class="np-new">NEW</span>}
       <span class="grow">{text}{n.list && <> <span class="np-link" onClick={() => nav('rankings', { list: n.list })}>See the list ›</span></>}</span>
     </div>
   );
@@ -49,17 +49,22 @@ function Paper({ save, e, readAt }: { save: Save; e: Edition; readAt: number }) 
   const games = e.year === save.year ? save.schedule.filter(g => g.played && g.week === e.week && (g.homeId === me.id || g.awayId === me.id)) : [];
   const rankings = e.items.find(isRankings);
   const potw = e.items.find(isPotw);
+  const star = potw ? namedPlayer(save, potw.text) : null;
+  const starMine = !!star && star.teamId === me.id;
+  // the player of the week has his own spot (marked when he is yours)
   const used = new Set([leadNews, rankings, potw].filter(Boolean) as News[]);
   const rest = e.items.filter(n => !used.has(n));
+  // what is about your club: your stories, your team named, or one of your players
+  const aboutYou = (n: News) => n.mine || n.text.includes(me.name) || namedPlayer(save, n.text)?.teamId === me.id;
+  const yours = rest.filter(aboutYou).sort((a, b) => (isAssistant(a) ? 1 : 0) - (isAssistant(b) ? 1 : 0));
+  const league = rest.filter(n => !aboutYou(n));
   const sections: [string, News[]][] = [
-    ['ALL-STAR WEEKEND', rest.filter(isAllStar)],
-    ['INJURY REPORT', rest.filter(n => n.kind === 'injury' && !isAllStar(n))],
-    ['DEALS', rest.filter(n => ['trade', 'signing', 'draft', 'staff'].includes(n.kind) && !isAllStar(n))],
-    ['AROUND THE LEAGUE', rest.filter(n => ['league', 'award', 'game'].includes(n.kind) && !isAllStar(n))],
-    ['FRONT OFFICE', rest.filter(n => ['team', 'owner'].includes(n.kind) && !isAllStar(n))],
+    ['ALL-STAR WEEKEND', league.filter(isAllStar)],
+    ['INJURY REPORT', league.filter(n => n.kind === 'injury' && !isAllStar(n))],
+    ['DEALS', league.filter(n => ['trade', 'signing', 'draft', 'staff'].includes(n.kind) && !isAllStar(n))],
+    ['AROUND THE LEAGUE', league.filter(n => !isAllStar(n) && !['injury', 'trade', 'signing', 'draft', 'staff'].includes(n.kind))],
   ];
   const tag = e.items.some(isAllStar) ? 'All-Star edition' : e.items.some(n => /deadline/i.test(n.text)) ? 'Deadline edition' : e.items.some(n => n.kind === 'draft') ? 'Draft edition' : '';
-  const star = potw ? namedPlayer(save, potw.text) : null;
   return (
     <div class="paper">
       <div class="np-mast">
@@ -73,21 +78,29 @@ function Paper({ save, e, readAt }: { save: Save; e: Edition; readAt: number }) 
         return <div class="np-score"><span>{me.abbr} {mine}</span><span>·</span><span>{opp.abbr} {theirs}</span><span class={mine > theirs ? 'good' : 'bad'}>{mine > theirs ? 'W' : 'L'}</span></div>;
       })}
       {rankings && <div class="np-muted np-sub">{rankings.text}</div>}
+      {(yours.length > 0 || starMine) && (
+        <div class="np-yours" style={{ borderColor: me.colors.primary }}>
+          <div class="np-sec"><span>YOUR CLUB</span><span>{me.abbr}</span></div>
+          {yours.map(n => <Story save={save} n={n} readAt={readAt} muted={isAssistant(n)} />)}
+        </div>
+      )}
       {potw && (
         <>
-          <div class="np-sec"><span>PLAYER OF THE WEEK</span><span>◆</span></div>
+          <div class="np-sec"><span>PLAYER OF THE WEEK{starMine ? ' · YOURS' : ''}</span><span>◆</span></div>
           <div class={`np-spot ${star ? 'tap' : ''}`} onClick={star ? () => nav('player', { id: star.id }) : undefined}>
             {star && star.teamId != null && <span class="np-num" style={{ background: save.teams[star.teamId].colors.primary, color: save.teams[star.teamId].colors.secondary }}>{star.num}</span>}
             <div class="grow">{potw.text.replace(/^Player of the Week:\s*/, '')}</div>
           </div>
         </>
       )}
-      {sections.filter(([, ns]) => ns.length).map(([title, ns]) => (
-        <>
-          <div class="np-sec"><span>{title}</span></div>
-          {ns.map(n => <Story save={save} n={n} readAt={readAt} muted={title === 'FRONT OFFICE' && isAssistant(n)} />)}
-        </>
-      ))}
+      <div class="np-league">
+        {sections.filter(([, ns]) => ns.length).map(([title, ns]) => (
+          <>
+            <div class="np-sec"><span>{title}</span></div>
+            {ns.map(n => <Story save={save} n={n} readAt={readAt} league />)}
+          </>
+        ))}
+      </div>
       {!leadNews && !games.length && !potw && sections.every(([, ns]) => !ns.length) && <div class="np-muted">A quiet week.</div>}
     </div>
   );

@@ -564,3 +564,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 @media (prefers-reduced-motion: reduce) {
   .modal, .toast, .inbox .item, .inbox .dot, .badge, .meter .fill, .minibar i, .btn.pulse, .paper, .np-new, .np-score, .ring, .tierpop, .resultpop { animation: none !important; }
 }
+.np-yours { border-left: 5px solid; padding-left: 8px; margin: 6px 0 2px -4px; background: rgba(255, 255, 255, .35); }
+.np-league .np-story { font-size: 16px; color: #4a4536; }
+.np-league .np-sec { color: #4a4536; border-bottom-color: #9a8f74; }

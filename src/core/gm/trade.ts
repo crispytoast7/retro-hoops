@@ -2,6 +2,7 @@ import { rivalTradeTax } from '../org/rivalry';
 import { HARD_LIMIT, ROSTER_MAX, ROSTER_MIN, ROSTER_NORMAL, SALARY_CAP } from '../constants';
 import { cal } from '../season/calendar';
 import { autoLineup, fixLineup } from '../lineup';
+import { teamRatings } from '../sim/team';
 import { matchLimit, payroll, statusOf } from '../org/finance';
 import type { CapStatus } from '../org/finance';
 import { movePlayer } from '../org/roster';
@@ -443,9 +444,10 @@ export function aiOfferToUser(save: Save, rng: Rng): TradeOffer | null {
     let targetId: number;
     if (demands.length) targetId = rng.pick(demands);
     else {
+      // clubs mostly call about the players you can spare: a starter now and then, the bench far more often
       const weights = user.roster.map(id => {
         const p = save.players[id];
-        return Math.max(0, playerValue(save, p)) * needs[p.pos] * needs[p.pos];
+        return Math.max(0, playerValue(save, p)) * needs[p.pos] * needs[p.pos] * (user.lineup.includes(id) ? 0.35 : 1);
       });
       if (weights.every(w => w <= 0)) continue;
       targetId = user.roster[rng.weighted(weights)];
@@ -455,15 +457,25 @@ export function aiOfferToUser(save: Save, rng: Rng): TradeOffer | null {
     // A player who wants out can be had a little cheaper, but never for an insult.
     const floor = targetV * (demands.length ? 0.7 : 0.85);
 
-    let best: TradeOffer | null = null, bestScore = 1e9;
+    // Of the deals the AI would really make, send the one that does the most for the user's club (by what it
+    // needs), as long as it is about fair to him; never a junk package, and never an absurd giveaway either.
+    // and judge it the way he will: does his best five get better or worse?
+    const mine = user.roster.map(id => save.players[id]).filter(Boolean);
+    const five = (ps: Player[]) => teamRatings(ps, autoLineup(ps)).ovr;
+    const fiveNow = five(mine), without = mine.filter(p => p.id !== targetId);
+    let best: TradeOffer | null = null, bestU = -1e9;
     for (const pkg of packages(team)) {
       const v = rawSideValue(save, pkg);
       if (v < floor || v > targetV * 1.6) continue;
       const offer: TradeOffer = { aId: team.id, bId: user.id, aGives: pkg, bGives: { players: [targetId], picks: [] } };
       if (validateTrade(save, offer)) continue;
-      const ev = evaluateTrade(save, offer, team.id);
-      // Of the deals the AI likes, lead with the one that leaves it the least profit.
-      if (ev.accept && ev.score < bestScore) { bestScore = ev.score; best = offer; }
+      if (!evaluateTrade(save, offer, team.id).accept) continue;
+      const u = valueToUser(save, pkg, [targetId]);
+      if (u < targetV * (demands.length ? 0.75 : 0.9) || u > targetV * 1.45) continue;
+      // two bench players for a starter adds up on paper and still makes his team worse: weigh the five
+      const dFive = five([...without, ...pkg.players.map(id => save.players[id]).filter(Boolean)]) - fiveNow;
+      const score = u + 8 * dFive;
+      if (score > bestU) { bestU = score; best = offer; }
     }
     if (best) return best;
   }
