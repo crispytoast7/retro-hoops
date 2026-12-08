@@ -13,6 +13,7 @@ import { ChampionScreen } from './Champion';
 import { CoachScreen } from './Coach';
 import { FacilitiesScreen } from './Facilities';
 import { LookScreen } from './Look';
+import { StreetScreen } from './Street';
 import { FinancesScreen } from './Finances';
 import { FiredScreen } from './Fired';
 import { GameScreen } from './Game';
@@ -43,7 +44,7 @@ const SCREENS: Record<string, ScreenFn> = {
   lineup: LineupScreen, staff: StaffScreen, facilities: FacilitiesScreen, finances: FinancesScreen,
   trades: TradesScreen, standings: StandingsScreen, schedule: ScheduleScreen, stats: StatsScreen,
   history: HistoryScreen, news: NewsScreen, rankings: RankingsScreen, game: GameScreen, postgame: PostGameScreen,
-  offseason: OffseasonScreen, scouting: ScoutingScreen, settings: SettingsScreen, fired: FiredScreen, coach: CoachScreen, look: LookScreen, practice: PracticeScreen, allstar: AllStarScreen,
+  offseason: OffseasonScreen, scouting: ScoutingScreen, settings: SettingsScreen, fired: FiredScreen, coach: CoachScreen, look: LookScreen, street: StreetScreen, practice: PracticeScreen, allstar: AllStarScreen,
   bracket: BracketScreen, champion: ChampionScreen,
 };
 

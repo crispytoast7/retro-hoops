@@ -8,7 +8,7 @@ import { sfx } from '../audio/sfx';
 import { DESKTOP, setTutorialDone } from '../state/device';
 import { getSave, touch } from '../state/store';
 import { Btn } from './kit';
-import { back, reset } from './router';
+import { back, replace, reset } from './router';
 
 interface Drill {
   title: string;
@@ -146,7 +146,7 @@ export function PracticeScreen(_p: { params: Record<string, any> }) {
       <div class="scorebar">
         <div class="side">{!required && <Btn kind="small" onClick={back}>&lt;</Btn>}</div>
         <div class="mid">{required ? 'TUTORIAL' : 'PRACTICE'}<b>{state === 'done' ? 'DONE' : `${step + 1} / ${DRILLS.length}`}</b></div>
-        <div class="side r"><span>{state === 'done' ? '' : d.title}</span></div>
+        <div class="side r">{!required && state !== 'play' ? <Btn kind="small" onClick={() => replace('street')}>3-on-3</Btn> : <span>{state === 'done' ? '' : d.title}</span>}</div>
       </div>
       <div class="courtwrap" ref={wrap}>
         <canvas ref={canvas} />
@@ -162,6 +162,7 @@ export function PracticeScreen(_p: { params: Record<string, any> }) {
                   <div class="tutline dim">Come back any time: Practice, on your team page.</div>
                 </div>
                 <Btn kind="primary big" onClick={leave}>{required ? 'Meet my team' : 'Done'}</Btn>
+                {!required && <Btn onClick={() => replace('street')}>Streetball on the Blacktop</Btn>}
               </>
             ) : (
               <>

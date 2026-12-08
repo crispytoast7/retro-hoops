@@ -256,6 +256,18 @@ export const RIM_Z = 29;
  * shooter's square, orange rim and a mesh net. `netKick` (0-1) stretches and sways the net
  * after a make; `shake` (0-1) rattles the whole thing on a dunk.
  */
+/** A chain-link fence in front of the stands, for an outdoor court: diamonds of wire, a top rail, posts. */
+export function drawFence(ctx: CanvasRenderingContext2D): void {
+  const top = -TOP, bottom = BASE_Y - 8;
+  ctx.fillStyle = 'rgba(205,211,224,0.72)';
+  for (let y = top; y < bottom; y++) {
+    const k = (y - top) % 8;
+    for (let x = -8; x < W + 8; x += 8) { ctx.fillRect(x + k, y, 1, 1); ctx.fillRect(x + 8 - k, y, 1, 1); }
+  }
+  ctx.fillStyle = '#8a8f9c';
+  ctx.fillRect(0, bottom - 1, W, 2);
+  for (let x = 0; x < W; x += 48) ctx.fillRect(x, top, 2, bottom - top + 1);
+}
 export function drawHoop(ctx: CanvasRenderingContext2D, netKick: number, shake = 0, t = 0, glow = 0): void {
   const cx = HOOP.x + (shake > 0 ? Math.round(Math.sin(t * 60) * shake * 1.5) : 0);
   const ry = HOOP.y - RIM_Z + (shake > 0 ? Math.round(Math.abs(Math.sin(t * 45)) * shake * 2) : 0); // rim line

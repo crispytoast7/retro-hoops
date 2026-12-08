@@ -9,6 +9,7 @@ import type { Player, RatingKey, Save } from '../core/types';
 import { RATING_KEYS, RATING_NAMES } from '../core/types';
 import { sfx } from '../audio/sfx';
 import { act } from '../state/store';
+import { charityDue } from '../core/org/street';
 import { Btn, Modal, Panel, Sprite, Stars, money, toast } from './kit';
 import { NameLink, PlayerLine, STATUS_CLASS, contractText, releaseWithConfirm } from './OffseasonParts';
 import { CampDrill } from './CampDrill';
@@ -42,6 +43,13 @@ export function CampStep({ save }: { save: Save }) {
 
   return (
     <>
+      {charityDue(save) && (
+        <Panel team title="SUMMER STREETBALL">
+          <div>A charity game on the Blacktop: your best three against the locals, first to 11. The club earns credits and fans.</div>
+          <div style={{ height: '6px' }} />
+          <Btn kind="primary" class="block" onClick={() => nav('street', { charity: true })}>Play it</Btn>
+        </Panel>
+      )}
       <Panel team title="CAMP BUDGET">
         <div class="ox-stats">
           <div><h3>CREDITS</h3><div class="head gold">◉ {save.credits}</div></div>
