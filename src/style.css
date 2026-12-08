@@ -449,3 +449,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .kitchip .jersey { padding-top: 7px; }
 .kitsame { width: 34px; height: 39px; display: flex; align-items: center; justify-content: center; font-family: var(--head); font-size: 16px; color: var(--dim, #8a86a8); }
 .kitname { font-size: 13px; text-align: center; line-height: 1.05; }
+/* how close a trade is to a yes */
+.dealmeter { display: flex; gap: 3px; flex: 1; }
+.dealmeter span { flex: 1; height: 10px; border: 2px solid var(--edge); }

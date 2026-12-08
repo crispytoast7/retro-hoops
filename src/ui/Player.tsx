@@ -154,7 +154,10 @@ export function PlayerScreen({ params }: { params: Record<string, any> }) {
         </div>
       )}
       {mine && isUnlocked(save, 'trades') && (
-        <Btn class="block" onClick={() => nav('trades', { tab: 'Shop', playerId: p.id })}>See what he would fetch in a trade</Btn>
+        <Btn class="block" onClick={() => nav('trades', { tab: 'Sell', playerId: p.id })}>See what he would fetch in a trade</Btn>
+      )}
+      {!mine && p.teamId !== null && !p.retired && isUnlocked(save, 'trades') && (
+        <Btn class="block" onClick={() => nav('trades', { tab: 'Buy', playerId: p.id })}>What would it take to get him?</Btn>
       )}
 
       {(p.season.gp > 0 || p.seasons.length > 0) && (

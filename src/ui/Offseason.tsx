@@ -520,7 +520,7 @@ function ContractsStep({ save, letGo, setLetGo }: { save: Save; letGo: number[];
       </div>
       <Panel title="TRADES ARE OPEN">
         <div class="dim" style={{ fontSize: '18px', marginBottom: '6px' }}>You can trade players and picks all offseason.</div>
-        <Btn class="block" onClick={() => nav('trades', { tab: 'Propose' })}>Open Trades</Btn>
+        <Btn class="block" onClick={() => nav('trades', { tab: 'Buy' })}>Open Trades</Btn>
       </Panel>
 
       <Panel title={`UNDER CONTRACT NEXT SEASON (${signed.length})`}>

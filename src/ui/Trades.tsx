@@ -2,7 +2,7 @@ import { TAP } from '../state/device';
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { MIN_SALARY, ROSTER_MAX, SALARY_CAP } from '../core/constants';
 import { instantSigning } from '../core/gm/freeAgency';
-import { evaluateTrade, executeTrade, shopPlayer, suggestSweetener, tradeMatch, validateTrade } from '../core/gm/trade';
+import { askingPrice, dealMeter, evaluateTrade, executeTrade, shopPlayer, suggestSweetener, tradeMatch, validateTrade } from '../core/gm/trade';
 import type { TradeMatch, TradeOffer, TradeSide } from '../core/gm/trade';
 import { askingContract, teamNeeds } from '../core/gm/value';
 import { pushNews, teamName } from '../core/org/economy';
@@ -15,16 +15,20 @@ import type { DraftPick, Player, Save, Team } from '../core/types';
 import { POSITIONS } from '../core/types';
 import { sfx } from '../audio/sfx';
 import { act, useSave } from '../state/store';
-import { Btn, Modal, Panel, Screen, Stars, Tabs, confirmDialog, fullName, money, recordStr, toast } from './kit';
+import { Btn, Modal, Panel, Screen, Stars, Tabs, confirmDialog, fullName, money, recordStr, short, toast } from './kit';
 import { BestFive, CeilTag, RoleTag } from './TradeCard';
 import { stillGrowing } from '../core/org/economy';
-import { CapTag, FreeAgentList, PlayerLine, STATUS_CLASS, STRATEGY_HINT, VIA_TEXT, contractText, dealText, pickText } from './OffseasonParts';
+import { CapTag, FreeAgentList, PlayerLine, PosFilter, STATUS_CLASS, STRATEGY_HINT, VIA_TEXT, contractText, dealText, pickText } from './OffseasonParts';
+import type { PosF } from './OffseasonParts';
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
 import { nav } from './router';
 
-type Tab = 'Shop' | 'Offers' | 'Propose' | 'Free Agents';
-const TABS: readonly Tab[] = ['Shop', 'Offers', 'Propose', 'Free Agents'];
+// Sell one of yours, buy someone else's, answer the calls that come in, or sign who is unattached.
+type Tab = 'Sell' | 'Buy' | 'Offers' | 'Free Agents';
+const TABS: readonly Tab[] = ['Sell', 'Buy', 'Offers', 'Free Agents'];
+/** Older links still name the tabs by their old names. */
+const OLD_TAB: Record<string, Tab> = { Shop: 'Sell', Propose: 'Buy' };
 
 const samePick = (a: DraftPick, b: DraftPick): boolean => a.year === b.year && a.round === b.round && a.origTeamId === b.origTeamId;
 const sortPicks = (ps: DraftPick[]): DraftPick[] => ps.slice().sort((a, b) => a.year - b.year || a.round - b.round || a.origTeamId - b.origTeamId);
@@ -63,22 +67,25 @@ function tradeWindow(save: Save): { open: boolean; text: string } {
 }
 
 /** Survives a trip to a player page and back (screens remount on navigation). */
-const memo: { tab: Tab; partnerId: number | null; give: TradeSide; get: TradeSide; shopId: number | null } = {
-  tab: 'Shop', partnerId: null, give: { players: [], picks: [] }, get: { players: [], picks: [] }, shopId: null,
+const memo: { tab: Tab; partnerId: number | null; give: TradeSide; get: TradeSide; shopId: number | null; targetId: number | null } = {
+  tab: 'Sell', partnerId: null, give: { players: [], picks: [] }, get: { players: [], picks: [] }, shopId: null, targetId: null,
 };
 
 export function TradesScreen(p: { params: Record<string, any> }) {
   const save = useSave();
   // a deep link (from a player page) names who to shop
-  if (typeof p.params.playerId === 'number' && memo.shopId !== p.params.playerId && p.params.tab === 'Shop') memo.shopId = p.params.playerId;
-  const [tab, setTabState] = useState<Tab>(TABS.includes(p.params.tab) ? p.params.tab : memo.tab);
+  const asked: Tab | undefined = OLD_TAB[p.params.tab] ?? (TABS.includes(p.params.tab) ? p.params.tab : undefined);
+  if (typeof p.params.playerId === 'number' && asked === 'Sell' && memo.shopId !== p.params.playerId) memo.shopId = p.params.playerId;
+  // a deep link to someone else's player opens on what it would take to get him
+  if (typeof p.params.playerId === 'number' && asked === 'Buy' && memo.targetId !== p.params.playerId) { memo.targetId = p.params.playerId; memo.partnerId = null; }
+  const [tab, setTabState] = useState<Tab>(asked ?? memo.tab);
   const setTab = (t: Tab) => { memo.tab = t; setTabState(t); };
-  const shop = (id: number) => { memo.shopId = id >= 0 ? id : null; setTab('Shop'); };
+  const shop = (id: number) => { memo.shopId = id >= 0 ? id : null; setTab('Sell'); };
   return (
     <Screen title="Trades" right={save.tradeOffer ? <span class="tag gold">OFFER IN</span> : undefined}>
       <div class="ox-chips"><Tabs tabs={TABS} value={tab} onChange={setTab} labels={{ Offers: save.tradeOffer ? 'Offers (1)' : 'Offers' }} /></div>
-      {tab === 'Shop' && <ShopTab save={save} />}
-      {tab === 'Propose' && <ProposeTab save={save} />}
+      {tab === 'Sell' && <ShopTab save={save} />}
+      {tab === 'Buy' && <ProposeTab save={save} />}
       {tab === 'Offers' && <OffersTab save={save} onShop={shop} />}
       {tab === 'Free Agents' && <FreeAgentsTab save={save} />}
     </Screen>
@@ -146,7 +153,8 @@ async function takeOffer(save: Save, offer: TradeOffer): Promise<boolean> {
   const from = save.teams[offer.aId];
   const gets = [playersWord(save, offer.aGives.players), ...offer.aGives.picks.map(pk => pickWords(save, from, pk).replace(/^1st/, 'a 1st').replace(/^2nd/, 'a 2nd'))].filter(Boolean);
   const what = gets.length ? gets.join(' and ') : 'nothing (they take the contract)';
-  if (!(await confirmDialog(`Trade ${playersWord(save, offer.bGives.players)} to the ${from.city} ${from.name} for ${what}?`, 'Trade'))) return false;
+  const give = [playersWord(save, offer.bGives.players), ...offer.bGives.picks.map(pk => pickWords(save, save.teams[offer.bId], pk).replace(/^1st/, 'a 1st').replace(/^2nd/, 'a 2nd'))].filter(Boolean).join(' and ');
+  if (!(await confirmDialog(`Trade ${give} to the ${from.city} ${from.name} for ${what}?`, 'Trade'))) return false;
   const err = validateTrade(save, offer);
   if (err) { toast(err); return false; }
   act(s => {
@@ -197,7 +205,7 @@ function ShopTab({ save }: { save: Save }) {
       </div>
       {offers.length === 0 ? (
         <Panel title="NO TAKERS">
-          <div>Nobody is biting on {p.name} right now. {p.contract.salary > 15 ? 'His contract scares teams off.' : 'Try again next week, or build your own deal on the Propose tab.'}</div>
+          <div>Nobody is biting on {p.name} right now. {p.contract.salary > 15 ? 'His contract scares teams off.' : 'Try again next week, or build your own deal on the Buy tab.'}</div>
         </Panel>
       ) : (
         <>
@@ -224,6 +232,11 @@ function ProposeTab({ save }: { save: Save }) {
   const topRef = useRef<HTMLDivElement>(null);
   const win = tradeWindow(save);
   const them = partnerId !== null ? save.teams[partnerId] : null;
+  // the player you came for, and what his club would take for him
+  const [targetId, setTargetState] = useState<number | null>(memo.targetId);
+  const setTarget = (id: number | null) => { memo.targetId = id; setTargetState(id); };
+  const target = targetId !== null && save.players[targetId]?.teamId != null && save.players[targetId].teamId !== me.id ? save.players[targetId] : null;
+  const asks = useMemo(() => (target && !them ? askingPrice(save, target.id) : { offers: [], blocker: null }), [targetId, partnerId, save.week, me.roster.join(',')]);
 
   // Drop anything that has moved since it was picked (a trade went through, a player retired).
   const clean = (team: Team | null, side: TradeSide): TradeSide => team
@@ -233,6 +246,8 @@ function ProposeTab({ save }: { save: Save }) {
   const offer: TradeOffer | null = them ? { aId: me.id, bId: them.id, aGives: g, bGives: r } : null;
 
   const choose = (id: number | null) => { setPartnerId(id); setGive(emptySide()); setGet(emptySide()); setReply(null); };
+  /** Open the deal builder with his club and him already on their side. */
+  const buildFor = (pl: Player) => { setTarget(null); setPartnerId(pl.teamId); setGive(emptySide()); setGet({ players: [pl.id], picks: [] }); setReply(null); };
   const togglePlayer = (side: 'give' | 'get', id: number) => {
     const set = side === 'give' ? setGive : setGet;
     const cur = side === 'give' ? g : r;
@@ -297,6 +312,7 @@ function ProposeTab({ save }: { save: Save }) {
         {!empty && <MatchLine abbr={me.abbr} m={mine} />}
         {!empty && <MatchLine abbr={them.abbr} m={theirs} />}
         {!empty && other && <div class="bad" style={{ fontSize: '18px' }}>{other}</div>}
+        {!empty && !reason && <DealMeter level={dealMeter(evaluateTrade(save, offer, them.id))} abbr={them.abbr} />}
         <Btn kind="primary" class="block" disabled={empty || !!reason} onClick={() => { void propose(); }}>{!empty && reason ? 'Not allowed' : 'Propose Trade'}</Btn>
       </div>
     );
@@ -306,18 +322,14 @@ function ProposeTab({ save }: { save: Save }) {
     <>
       <div ref={topRef} />
       <div class={`panel ${win.open ? '' : 'ox-warn'}`}><span class={win.open ? '' : 'bad'}>{win.text}</span></div>
-      {!them ? (
-        <Panel title="PICK A TRADE PARTNER">
-          <div class="ox-teams">
-            {save.teams.filter(t => t.id !== me.id).map(t => (
-              <Btn class="ox-team" onClick={() => choose(t.id)}>
-                <span class="row" style={{ gap: '4px' }}><span class="swatch" style={{ background: t.colors.primary, width: '10px', height: '10px' }} />{t.abbr}</span>
-                <span class="ox-rec">{recordStr(t)}</span>
-                <span class="ox-hint">{STRATEGY_HINT[t.strategy]}</span>
-              </Btn>
-            ))}
-          </div>
-        </Panel>
+      {!them && target ? (
+        <TargetView save={save} target={target} asks={asks} onChange={() => setTarget(null)} onBuild={() => buildFor(target)}
+          onTake={o => { void takeOffer(save, o).then(ok => { if (ok) setTarget(null); }); }} />
+      ) : !them ? (
+        <>
+          <PlayerFinder save={save} onPick={setTarget} />
+          <ClubList save={save} onPick={id => choose(id)} />
+        </>
       ) : (
         <PartnerBar save={save} team={them} onChange={() => choose(null)} />
       )}
@@ -349,6 +361,92 @@ function ProposeTab({ save }: { save: Save }) {
       {them && (g.players.length > 0 || r.players.length > 0) && <Panel><BestFive save={save} sides={{ give: g, get: r }} /></Panel>}
       {them && <div class="dim" style={{ fontSize: '17px' }}>{TAP} players and picks to add them to the deal. {TAP} a name to see the player.</div>}
       {footer && <div class="ox-sticky">{footer}</div>}
+    </>
+  );
+}
+
+/** How close the deal on the table is to a yes, before you send it. */
+function DealMeter({ level, abbr }: { level: 0 | 1 | 2 | 3; abbr: string }) {
+  const words = ['Way off', 'Some way off', 'Close: add a little', 'They would say yes'][level];
+  const col = ['var(--bad)', 'var(--gold)', 'var(--gold)', 'var(--good)'][level];
+  return (
+    <div class="row" style={{ gap: '8px' }}>
+      <span class="head dim nowrap">{abbr} GM</span>
+      <div class="dealmeter">{[0, 1, 2, 3].map(i => <span style={{ background: i <= level ? col : 'var(--edge)' }} />)}</div>
+      <span class="nowrap" style={{ color: col }}>{words}</span>
+    </div>
+  );
+}
+
+/** Anyone on another club worth asking about: the best first, by position if you like. */
+function PlayerFinder({ save, onPick }: { save: Save; onPick: (id: number) => void }) {
+  const [pos, setPos] = useState<PosF>('ALL');
+  const list = save.teams.filter(t => t.id !== save.userTeamId).flatMap(t => t.roster).map(id => save.players[id])
+    .filter(pl => pl && pl.contract.years > 0 && (pos === 'ALL' || pl.pos === pos))
+    .sort((a, b) => ovr(b) - ovr(a)).slice(0, 25);
+  return (
+    <Panel title="WHO DO YOU WANT?">
+      <div class="dim" style={{ fontSize: '17px', marginBottom: '4px' }}>{TAP} a player to hear what his club would take for him.</div>
+      <PosFilter value={pos} onChange={setPos} />
+      <div class="list">
+        {list.map(pl => (
+          <PlayerLine save={save} player={pl} onClick={() => onPick(pl.id)}
+            sub={<><span class="tag">{save.teams[pl.teamId!].abbr}</span><span>{contractText(pl)}</span></>} right={<span class="tag gold">ASK</span>} />
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+/** Every other club, with who it has and what it is after, to build a deal with from scratch. */
+function ClubList({ save, onPick }: { save: Save; onPick: (id: number) => void }) {
+  return (
+    <Panel title="OR DEAL WITH A CLUB">
+      <div class="list">
+        {save.teams.filter(t => t.id !== save.userTeamId).map(t => {
+          const best = t.roster.map(id => save.players[id]).filter(Boolean).sort((a, b) => ovr(b) - ovr(a))[0];
+          const needs = teamNeeds(save, t);
+          const want = POSITIONS.filter(p => needs[p] >= 0.6).sort((a, b) => needs[b] - needs[a]).slice(0, 2);
+          return (
+            <div class="item tap" onClick={() => onPick(t.id)}>
+              <span class="swatch" style={{ background: t.colors.primary, boxShadow: `4px 0 0 ${t.colors.secondary}`, marginRight: '4px' }} />
+              <div class="grow">
+                <div class="nowrap">{fullName(t)} <span class="dim">{recordStr(t)}</span></div>
+                <div class="dim" style={{ fontSize: '16px' }}>{best ? `Best: ${short(best.name)}` : ''}{want.length ? ` · Needs ${want.join(', ')}` : ''}</div>
+              </div>
+              <span class="tag">{STRATEGY_HINT[t.strategy]}</span>
+            </div>
+          );
+        })}
+      </div>
+    </Panel>
+  );
+}
+
+/** The player you asked about, and the deals his club would say yes to. */
+function TargetView({ save, target, asks: ask, onChange, onBuild, onTake }: { save: Save; target: Player; asks: { offers: TradeOffer[]; blocker: string | null }; onChange: () => void; onBuild: () => void; onTake: (o: TradeOffer) => void }) {
+  const asks = ask.offers;
+  const owner = save.teams[target.teamId!];
+  return (
+    <>
+      <div class="panel row">
+        <div class="grow">
+          <div class="head dim">YOU WANT</div>
+          <PlayerLine save={save} player={target} sub={<><span class="tag">{owner.abbr}</span><span>{contractText(target)}</span></>} />
+        </div>
+        <Btn onClick={onChange}>Change</Btn>
+      </div>
+      {asks.length ? (
+        <>
+          <div class="dim" style={{ fontSize: '18px' }}>The {owner.name} would take {asks.length === 1 ? 'this' : 'either of these'}. Cheapest for you first.</div>
+          {asks.map(o => <OfferCard save={save} offer={o} title={`THE ${owner.name.toUpperCase()} WOULD TAKE`} onAccept={() => onTake(o)} />)}
+        </>
+      ) : (
+        <Panel title="NOT FOR SALE AT THAT PRICE">
+          <div>{ask.blocker ?? `Nothing on your roster gets ${target.name} out of ${owner.city} on its own.`}</div>
+        </Panel>
+      )}
+      <Btn class="block" onClick={onBuild}>Build your own deal for him</Btn>
     </>
   );
 }

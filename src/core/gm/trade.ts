@@ -232,10 +232,15 @@ function vary(lines: readonly string[], offer: TradeOffer): string {
 }
 
 /** Would AI team `teamId` say yes? Values what it receives vs gives with playerValue/pickValue, adjusted by its needs (teamNeeds), strategy (contenders discount picks and prize current overall; rebuilders prize youth and picks and discount players 29+), roster-spot consequences, cap space (a rebuilder guards its room, but rents it out for a bad contract at a discount), and a small margin it wants to win the trade by. Returns a message the UI can show ("We'd need more for him.", "Deal.", "We have no use for another center."). `score` = value in minus value out from its point of view. */
-export function evaluateTrade(save: Save, offer: TradeOffer, teamId: number): { accept: boolean; score: number; message: string } {
+export interface TradeVerdict {
+  accept: boolean; score: number; message: string;
+  /** How far the deal is from a yes, in trade value (zero or less: a yes), and the size of the deal it is measured against. */
+  short: number; size: number;
+}
+export function evaluateTrade(save: Save, offer: TradeOffer, teamId: number): TradeVerdict {
   const invalid = validateTrade(save, offer);
-  if (invalid) return { accept: false, score: 0, message: invalid };
-  if (teamId !== offer.aId && teamId !== offer.bId) return { accept: false, score: 0, message: 'We are not part of this deal.' };
+  if (invalid) return { accept: false, score: 0, message: invalid, short: Infinity, size: 10 };
+  if (teamId !== offer.aId && teamId !== offer.bId) return { accept: false, score: 0, message: 'We are not part of this deal.', short: Infinity, size: 10 };
 
   const team = save.teams[teamId];
   const b = breakdown(save, offer, teamId);
@@ -250,7 +255,7 @@ export function evaluateTrade(save: Save, offer: TradeOffer, teamId: number): { 
     const message = big
       ? vary(['Where do I sign?', "You've got a deal. Send the paperwork.", "Done. Don't change your mind."], offer)
       : vary(['Deal.', "You've got a deal.", 'We can do that.', "Works for us. Let's call it in."], offer);
-    return { accept: true, score, message };
+    return { accept: true, score, message, short: b.margin - b.score, size: Math.max(10, b.outTotal) };
   }
 
   const short = b.margin - b.score;
@@ -280,7 +285,16 @@ export function evaluateTrade(save: Save, offer: TradeOffer, teamId: number): { 
   } else {
     message = vary(["We'd need more than that.", "Those picks are worth more than you're offering."], offer);
   }
-  return { accept: false, score, message };
+  return { accept: false, score, message, short, size: Math.max(10, b.outTotal) };
+}
+
+/** How close a deal is to a yes, as the meter shows it: 0 way off, 1 some way off, 2 close, 3 a yes. */
+export function dealMeter(v: TradeVerdict): 0 | 1 | 2 | 3 {
+  if (v.accept) return 3;
+  if (!Number.isFinite(v.short)) return 0;
+  if (v.short <= Math.max(2, 0.1 * v.size)) return 2;
+  if (v.short <= 0.5 * v.size) return 1;
+  return 0;
 }
 
 function pickLabel(save: Save, team: Team, pk: DraftPick): string {
@@ -549,6 +563,43 @@ export function shopPlayer(save: Save, playerId: number, max = 3): TradeOffer[] 
     chosen.push(pick); usedTeams.add(pick.offer.aId); usedKinds.add(pick.kind);
   }
   return chosen.sort((a, b) => b.v - a.v || a.offer.aId - b.offer.aId).map(c => c.offer);
+}
+
+/**
+ * "What would it take?" for a player on another club: the deals from the user's roster and picks that his club
+ * would say yes to, cheapest for the user first, and of different kinds where possible (players, a mix, picks).
+ * The owner is `aId` (it gives the player), the user `bId`. Empty when trades are closed or nothing on the user's side is enough.
+ */
+export function askingPrice(save: Save, playerId: number, max = 2): { offers: TradeOffer[]; blocker: string | null } {
+  const closed = tradesOpen(save);
+  if (closed) return { offers: [], blocker: closed };
+  const user = save.teams[save.userTeamId], target = save.players[playerId];
+  if (!user || !target || target.teamId === null || target.teamId === user.id) return { offers: [], blocker: null };
+  if (target.contract.years <= 0) return { offers: [], blocker: `${target.name}'s contract is up: he cannot be traded until he signs again.` };
+  const owner = save.teams[target.teamId];
+  const best = new Map<OfferKind, { offer: TradeOffer; cost: number }>();
+  // what stops the rest: the rule that blocks most packages, or the club wanting more
+  const why = new Map<string, number>();
+  let refused = 0;
+  // the usual packages, and the three-piece ones a good player can take
+  const pkgs = packages(user);
+  for (let i = 0; i < user.roster.length; i++) for (let j = i + 1; j < user.roster.length; j++) for (const pk of user.picks) pkgs.push({ players: [user.roster[i], user.roster[j]], picks: [pk] });
+  for (const id of user.roster) for (let i = 0; i < user.picks.length; i++) for (let j = i + 1; j < user.picks.length; j++) pkgs.push({ players: [id], picks: [user.picks[i], user.picks[j]] });
+  for (const pkg of pkgs) {
+    const offer: TradeOffer = { aId: owner.id, bId: user.id, aGives: { players: [playerId], picks: [] }, bGives: pkg };
+    const bad = validateTrade(save, offer);
+    if (bad) { why.set(bad, (why.get(bad) ?? 0) + 1); continue; }
+    if (!evaluateTrade(save, offer, owner.id).accept) { refused++; continue; }
+    // what it costs the user: the value of what goes out
+    const cost = pkg.players.reduce((a, id) => a + Math.max(0, playerValue(save, save.players[id])), 0) + pkg.picks.reduce((a, pk) => a + pickValue(save, pk), 0);
+    const kind = kindOf(pkg), cur = best.get(kind);
+    if (!cur || cost < cur.cost) best.set(kind, { offer, cost });
+  }
+  const offers = [...best.values()].sort((a, b) => a.cost - b.cost).slice(0, max).map(b => b.offer);
+  if (offers.length) return { offers, blocker: null };
+  const top = [...why.entries()].sort((a, b) => b[1] - a[1])[0];
+  const blocker = top && top[1] > refused ? `The money does not work. ${top[0]}` : `The ${owner.name} want more for ${target.name} than any two or three pieces you have.`;
+  return { offers: [], blocker };
 }
 
 /** Deadline day: up to `max` offers, each for a different player on the user's roster and from a different team. */
