@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { MAX_LEVEL, PERKS, TROPHIES, buyPerk, coachLevel, perk, perkPoints, prog, rankName, xpBar } from '../core/org/progress';
 import { sfx } from '../audio/sfx';
 import { touch, useSave } from '../state/store';
-import { Btn, Meter, Panel, Screen, Tabs, toast } from './kit';
+import { Btn, Meter, Panel, Screen, Tabs, confirmDialog, toast } from './kit';
 
 export function CoachScreen(_p: { params: Record<string, any> }) {
   const save = useSave();
@@ -11,7 +11,12 @@ export function CoachScreen(_p: { params: Record<string, any> }) {
   const bar = xpBar(save);
   const level = coachLevel(save);
   const points = perkPoints(save);
-  const buy = (id: string) => { let err: string | null = null; touch(s => { err = buyPerk(s, id); }); if (err) toast(err); else sfx.coin(); };
+  // a perk point cannot be taken back, so a tap asks first
+  const buy = async (id: string) => {
+    const k = PERKS.find(x => x.id === id)!;
+    if (!(await confirmDialog(`Learn ${k.name}? A perk point is spent for good.`, 'Learn it'))) return;
+    let err: string | null = null; touch(s => { err = buyPerk(s, id); }); if (err) toast(err); else sfx.coin();
+  };
   return (
     <Screen title="Coach" section="club">
       <Panel team>
@@ -19,7 +24,7 @@ export function CoachScreen(_p: { params: Record<string, any> }) {
           <div class="right"><div class="head dim">PERK POINTS</div><div class={points > 0 ? 'gold head' : 'head'}>{points}</div></div></div>
         <div style={{ height: '8px' }} />
         <Meter label={level >= MAX_LEVEL ? 'MAX LEVEL' : `XP TO LEVEL ${level + 1}`} value={bar.pct} color="var(--gold)" text={level >= MAX_LEVEL ? '' : `${bar.into}/${bar.need}`} />
-        <div class="dim" style={{ fontSize: '17px', marginTop: '6px' }}>XP comes from games (more for wins), from plays you make yourself, from owner goals, playoff runs and trophies.</div>
+        <div class="dim" style={{ fontSize: '17px', marginTop: '6px' }}>Every level gives a perk point.</div>
       </Panel>
       <Tabs tabs={['Perks', 'Trophies'] as const} value={tab} onChange={setTab} labels={{ Trophies: `Trophies ${p.trophies.length}/${TROPHIES.length}` }} />
       {tab === 'Perks' && (['Court', 'Club'] as const).map(group => (

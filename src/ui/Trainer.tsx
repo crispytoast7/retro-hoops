@@ -56,11 +56,11 @@ export function Trainer({ save, player: p, mode, onDone }: { save: Save; player:
         </div>
         {/* how much he can still grow, as a bar from where he is to where he tops out */}
         <div class="tr-room"><span style={{ width: `${cap > 40 ? Math.round(((o - 40) / (cap - 40)) * 100) : 100}%` }} /></div>
-        <div class={room > 0 ? 'dim' : 'gold'} style={{ fontSize: '17px' }}>{room > 0 ? `Room to grow: ${room} overall point${room === 1 ? '' : 's'}.` : 'He is at his ceiling: nothing more to train.'}</div>
+        <div class={room > 0 ? 'dim' : 'gold'} style={{ fontSize: '17px' }}>{room > 0 ? `${room} more overall point${room === 1 ? '' : 's'} before he hits his ceiling.` : 'He is at his ceiling: nothing more to train.'}</div>
       </div>
       <div class={`tr-say ${can ? 'gold' : 'dim'}`}>
         {mode === 'points'
-          ? (atCeiling(p) ? 'At his ceiling, level-ups pay you a credit each instead.' : pts > 0 ? `${pts} point${pts === 1 ? '' : 's'} to spend. ${TAP} a rating: +${POINT_GAIN} each.` : 'No points yet: he earns them by playing.')
+          ? (atCeiling(p) ? 'At his ceiling, level-ups pay you a credit each instead.' : pts > 0 ? `${pts} point${pts === 1 ? '' : 's'}: each one is +${POINT_GAIN} to a rating.` : 'No points yet: he earns them by playing.')
           : (block ?? `${campSessionsLeft(save, p)} of ${CAMP_SESSIONS} camp sessions left. ${TAP} a rating: +${UPGRADE_POINTS} each.`)}
       </div>
       <div class="list">

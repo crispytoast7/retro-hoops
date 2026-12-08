@@ -80,19 +80,20 @@ export function FacilitiesScreen(_p: { params: Record<string, any> }) {
             <div class="fac-now"><span class="gold">Now:</span> {info.perks[f.level - 1]}</div>
             {f.level < 5 && !f.pending && <div class="dim fac-next">Level {next}: {info.perks[next - 1]}</div>}
             {f.pending && <div class="gold fac-next">Building level {f.pending}: ready next week</div>}
-            {f.condition < 95 && (
+            {f.condition < 80 && (
               <div class={`fac-cond ${f.condition < 50 ? 'bad' : f.condition < 75 ? 'gold' : 'dim'}`}>
                 Condition {Math.round(f.condition)}%{f.condition < 50 ? ': run down, working a level lower' : ''}
               </div>
             )}
             <div class="row" style={{ marginTop: '8px' }}>
               {!f.pending && f.level < 5 && (
-                <Btn class="grow" kind="primary" disabled={save.credits < cost} onClick={() => run(() => upgradeFacility(save, k), `${info.name} upgrade under way.`, true)}>
-                  Upgrade ◉ {cost}
+                <Btn class="grow" kind={save.credits >= cost ? 'primary' : ''} disabled={save.credits < cost} onClick={() => run(() => upgradeFacility(save, k), `${info.name} upgrade under way.`, true)}>
+                  {save.credits >= cost ? `Upgrade to level ${next} · ◉ ${cost}` : `Level ${next} needs ◉ ${cost}`}
                 </Btn>
               )}
               {f.level >= 5 && !f.pending && <div class="grow dim">Top level.</div>}
-              {rc > 0 && (
+              {/* a building in good shape needs nothing: the button shows once it is wearing down */}
+              {rc > 0 && f.condition < 80 && (
                 <Btn class={f.pending || f.level >= 5 ? 'grow' : ''} disabled={save.credits < rc} onClick={() => run(() => repairFacility(save, k), `${info.name} maintained.`)}>
                   Maintain ◉ {rc}
                 </Btn>
