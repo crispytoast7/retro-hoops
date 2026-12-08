@@ -24,9 +24,9 @@ offline, no data collected, launch screen and icon set, encryption flag set.
 | Secondary category | Games → Simulation |
 | Price | Free |
 | Age rating | 4+ (answer "None" to every content question) |
-| Privacy policy URL | https://crispytoast7.github.io/retro-hoops/privacy.html |
+| Privacy policy URL | https://retrohoops.austinf.me/privacy.html |
 | Support URL | https://github.com/crispytoast7/retro-hoops |
-| Marketing URL (optional) | https://crispytoast7.github.io/retro-hoops/ |
+| Marketing URL (optional) | https://retrohoops.austinf.me/ |
 | Copyright | 2026 *your name* |
 
 **Keywords** (100 max, comma separated, no spaces):

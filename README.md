@@ -3,7 +3,7 @@
 A retro pixel-art basketball game: run the franchise as coach and GM, and play the big
 possessions yourself. Everything (teams, players, art, sound) is original and generated.
 
-**Play:** https://crispytoast7.github.io/retro-hoops/
+**Play:** https://retrohoops.austinf.me/
 
 Works on phone and desktop. Install it from the browser menu ("Add to Home Screen" on
 iPhone) to play offline.
