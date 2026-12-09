@@ -3,31 +3,41 @@
 import { clamp, ovr, stars } from '../ratings';
 import type { Player, Save } from '../types';
 import { NUM_TEAMS } from '../constants';
-import { pushNews } from './economy';
+import { prospectCeiling, pushNews } from './economy';
 
 const overall = (p: Player): number => (p.draft!.round - 1) * NUM_TEAMS + p.draft!.pick;
 const classOf = (save: Save, year: number): Player[] => Object.values(save.players).filter(p => p.draft && p.draft.year === year);
 const starWords = (v: number): string => `${String(stars(v)).replace('.5', ' and a half')}-star`;
 
 export interface DraftGrade { grade: string; line: string }
+/** The ceiling the user's scouts showed him on draft night: exact once scouted, the middle of the range before. */
+const seenCeiling = (save: Save, p: Player): number => { const c = prospectCeiling(save, p); return c.known ? c.lo : (c.lo + c.hi) / 2; };
+const GRADES = ['F', 'D', 'C', 'B', 'A'];
 /**
- * A club's draft-night grade: how high its picks' ceilings rank in the class against where it picked them.
- * Taking the fifth-best ceiling with the tenth pick is a good night; the reverse is not.
+ * A club's draft-night grade: the stars its picks' ceilings showed, against where it picked them. Equal stars
+ * rank equal (a 5-star taken second is never a reach), early picks count far more than late ones, and landing
+ * a 4.5- or 5-star ceiling is never worse than a B.
  */
 export function gradeDraft(save: Save, teamId: number, year = save.year): DraftGrade | null {
   const all = classOf(save, year);
   const mine = all.filter(p => p.draft!.teamId === teamId);
   if (!mine.length) return null;
-  const byCeil = all.slice().sort((a, b) => b.potential - a.potential || overall(a) - overall(b));
-  const rank = (p: Player) => byCeil.indexOf(p) + 1;
-  // positive: you found more than the slot promised
-  const score = mine.reduce((s, p) => s + Math.max(-12, Math.min(12, overall(p) - rank(p))) / Math.sqrt(overall(p)), 0) / mine.length;
-  const grade = score >= 1.2 ? 'A' : score >= 0.4 ? 'B' : score >= -0.4 ? 'C' : score >= -1.2 ? 'D' : 'F';
-  const best = mine.slice().sort((a, b) => (overall(b) - rank(b)) - (overall(a) - rank(a)))[0];
-  const line = overall(best) - rank(best) >= 3
-    ? `${best.name} at #${overall(best)} could be a steal: the scouts see a ${starWords(best.potential)} ceiling.`
-    : (() => { const top = mine.slice().sort((a, b) => b.potential - a.potential)[0]; return `Your best prospect, ${top.name}, has a ${starWords(top.potential)} ceiling.`; })();
-  return { grade, line };
+  const st = (p: Player) => stars(seenCeiling(save, p));
+  // his rank in the class by stars: one more than the number with strictly more stars
+  const rank = (p: Player) => 1 + all.filter(q => st(q) > st(p)).length;
+  const delta = (p: Player) => clamp(overall(p) - rank(p), -12, 12);
+  // positive: you found more than the slot promised; the first picks of the night count the most
+  let sum = 0, wsum = 0;
+  for (const p of mine) { const w = 1 / overall(p); sum += w * (delta(p) / Math.sqrt(overall(p))); wsum += w; }
+  const score = sum / wsum;
+  let gi = score >= 1.2 ? 4 : score >= 0.4 ? 3 : score >= -0.4 ? 2 : score >= -1.2 ? 1 : 0;
+  const topStars = Math.max(...mine.map(st));
+  if (topStars >= 4.5) gi = Math.max(gi, 3);
+  const best = mine.slice().sort((a, b) => delta(b) - delta(a) || st(b) - st(a))[0];
+  const line = delta(best) >= 3
+    ? `${best.name} at #${overall(best)} could be a steal: the scouts see a ${starWords(seenCeiling(save, best))} ceiling.`
+    : (() => { const top = mine.slice().sort((a, b) => st(b) - st(a))[0]; return `Your best prospect, ${top.name}, has a ${starWords(seenCeiling(save, top))} ceiling.`; })();
+  return { grade: GRADES[gi], line };
 }
 
 /** Two and four seasons on, the papers say who the steals and busts of a draft class were. */

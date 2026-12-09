@@ -65,6 +65,16 @@ describe('the draft matters', () => {
     // taking the best ceiling on the board every time is a good night
     expect(['A', 'B', 'C']).toContain(g!.grade);
     expect(g!.line.length).toBeGreaterThan(20);
+    // a five-star ceiling taken early is never an F, even with a poor late pick beside it
+    const mine = Object.values(save.players).filter(p => p.draft && p.draft.year === save.year && p.draft.teamId === save.userTeamId)
+      .sort((a, b) => a.draft!.pick + a.draft!.round * 100 - (b.draft!.pick + b.draft!.round * 100));
+    const keep = mine.map(p => ({ p, pot: p.potential, sc: p.scouted }));
+    mine[0].potential = 99; mine[0].scouted = true;
+    for (const p of mine.slice(1)) { p.potential = 30; p.scouted = true; }
+    // and three other five-star ceilings in the class do not make him a reach
+    Object.values(save.players).filter(p => p.draft && p.draft.year === save.year && p.draft.teamId !== save.userTeamId).slice(0, 3).forEach(p => { p.potential = 99; p.scouted = true; });
+    expect(['A', 'B']).toContain(gradeDraft(save, save.userTeamId)!.grade);
+    for (const k of keep) { k.p.potential = k.pot; k.p.scouted = k.sc; }
     // two seasons on, a late pick has blossomed: the lookback names him
     const late = Object.values(save.players).find(p => p.draft && p.draft.year === save.year && p.draft.round === 2)!;
     for (const k in late.ratings) (late.ratings as Record<string, number>)[k] = 92;
