@@ -126,9 +126,11 @@ export function HistoryScreen(p: { params: Record<string, any> }) {
         : save.hallOfFame.map(h => (
           <Panel>
             <div class="row"><span class="tag pos">{h.pos}</span><b class="grow nowrap">{h.name}</b><span class="dim">Retired S{h.yearRetired}</span></div>
-            <div class="dim">{save.teams[h.teamId]?.abbr} · {h.seasons} seasons</div>
+            <div class="dim">{seasonsSplit(save, h.playerId) || `${save.teams[h.teamId]?.abbr} · ${h.seasons} seasons`}</div>
             <div>{h.career.pts} PTS · {h.career.orb + h.career.drb} REB · {tot(h.career, 'ast')} AST</div>
             {h.awards.length > 0 && <div class="gold" style={{ fontSize: '18px' }}>{awardsLine(h.awards, 4)}</div>}
+            {(() => { const hung = save.teams.filter(t => (t.retired ?? []).some(r => r.playerId === h.playerId)); const num = hung[0]?.retired?.find(r => r.playerId === h.playerId)?.num;
+              return hung.length ? <div style={{ fontSize: '18px' }}><span class="tag gold">#{num} RETIRED</span> <span class="dim">by the {hung.map(t => t.name).join(' and the ')}</span></div> : null; })()}
           </Panel>
         )))}
 
@@ -202,4 +204,13 @@ function LegacyPanels({ save }: { save: Save }) {
       )}
     </>
   );
+}
+
+/** Where a career was spent: "COP 5 · BRS 5 · MVL 3 seasons", most first. */
+function seasonsSplit(save: Save, playerId: number): string {
+  const p = save.players[playerId];
+  if (!p?.seasons?.length) return '';
+  const m = new Map<number, number>();
+  for (const s of p.seasons) m.set(s.teamId, (m.get(s.teamId) ?? 0) + 1);
+  return [...m].sort((a, b) => b[1] - a[1]).map(([t, n]) => `${save.teams[t]?.abbr ?? '?'} ${n}`).join(' · ') + ` seasons`;
 }

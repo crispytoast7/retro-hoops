@@ -21,8 +21,12 @@ describe('retired numbers', () => {
     const p = save.players[save.teams[0].roster[0]];
     career(p, 0, 7, 86); p.awards = [];
     expect(jerseyClub(p, false)).toEqual({ teamId: 0, seasons: 7 });
+    // a Hall of Famer always has one where he played the most, from three seasons up
     career(p, 0, 3, 90);
+    expect(jerseyClub(p, true)).toEqual({ teamId: 0, seasons: 3 });
+    career(p, 0, 2, 90);
     expect(jerseyClub(p, true)).toBeNull();
+    expect(jerseyClub(p, false)).toBeNull();
     career(p, 0, 7, 74);
     expect(jerseyClub(p, false)).toBeNull();
     // the loyal servant: eight good years

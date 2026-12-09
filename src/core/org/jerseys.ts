@@ -28,7 +28,9 @@ export function jerseyClubs(p: Player, hof: boolean): { teamId: number; seasons:
     const crowned = won.some(a => a.startsWith('MVP') || a.startsWith('Finals MVP'));
     const great = (seasons >= 6 && (hof || peak >= 84 || won.length >= 3 || p.awards.length >= 3))
       || (seasons >= 9 && peak >= 79)
-      || (seasons >= 4 && ((hof && teamId === main) || crowned));
+      || (seasons >= 4 && crowned)
+      // every Hall of Famer has a number in the rafters somewhere: at least where he played the most
+      || (hof && teamId === main && seasons >= 3);
     if (great) out.push({ teamId, seasons });
   }
   return out;
