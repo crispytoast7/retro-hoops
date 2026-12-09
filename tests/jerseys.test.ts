@@ -4,7 +4,7 @@ import { chooseTeam } from '../src/core/offseason/offseason';
 import { freshNumber, jerseyClub, jerseyClubs, retireJersey } from '../src/core/org/jerseys';
 import { movePlayer } from '../src/core/org/roster';
 import { Rng } from '../src/core/rng';
-import type { Player } from '../src/core/types';
+import type { Player, Save } from '../src/core/types';
 
 function mk() {
   const save = newLeague({ seed: 4, coachName: 'Test Coach', coachLook: { skin: 0, hair: 0, hairColor: 0 }, settings: { sound: false, difficulty: 'normal', haptics: false } });
@@ -76,5 +76,36 @@ describe('retired numbers', () => {
     other.num = 99 % 56;
     const taken = new Set(save.teams[1].roster.map(id => save.players[id].num));
     if (!taken.has(other.num)) { const before = other.num; freshNumber(save, 1, other); expect(other.num).toBe(before); }
+  });
+});
+
+import { JERSEY_COST, honorJersey, jerseyCandidate, passJersey } from '../src/core/org/jerseys';
+describe('your club decides', () => {
+  test('a long servant can be honoured for a price; a short stay is not even asked', () => {
+    const save = mk();
+    const me = save.teams[save.userTeamId];
+    const p = save.players[me.roster[0]];
+    career(p, me.id, 2, 90);
+    expect(jerseyCandidate(p, me.id, false)).toBeNull();
+    career(p, me.id, 4, 80);
+    expect(jerseyCandidate(p, me.id, false)).toEqual({ seasons: 4, deserved: false });
+    career(p, me.id, 7, 86);
+    expect(jerseyCandidate(p, me.id, false)?.deserved).toBe(true);
+    // retiring: on the list, then honoured
+    me.roster = me.roster.filter(id => id !== p.id);
+    save.phase = 'offseason';
+    save.offseason = { step: 'retirements', draftOrder: [], draftIdx: 0, prospects: [], faDay: 1, userOffers: {}, retired: [p.id], campSpent: 0, log: [], jerseyAsk: [p.id] } as Save['offseason'];
+    save.credits = JERSEY_COST - 1;
+    expect(honorJersey(save, p.id)).toMatch(/credits/);
+    expect(me.retired ?? []).toEqual([]);
+    save.credits = 10; const fans = save.fans;
+    expect(honorJersey(save, p.id)).toBeNull();
+    expect(save.credits).toBe(10 - JERSEY_COST);
+    expect(me.retired!.map(r => r.playerId)).toEqual([p.id]);
+    expect(save.fans).toBe(Math.min(100, fans + 3));
+    expect(save.offseason!.jerseyAsk).toEqual([]);
+    expect(save.offseason!.jerseys).toEqual([p.id]);
+    // passing just takes him off the list
+    save.offseason!.jerseyAsk = [p.id]; passJersey(save, p.id); expect(save.offseason!.jerseyAsk).toEqual([]);
   });
 });

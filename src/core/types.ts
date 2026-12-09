@@ -325,6 +325,8 @@ export interface OffseasonState {
   retired: number[];
   /** Players whose numbers your club retired this summer: the ceremony. */
   jerseys?: number[];
+  /** Your players who just retired and could have their number retired, if you choose to (it costs credits). */
+  jerseyAsk?: number[];
   campSpent: number;
   /** Log lines shown on the step screens. */
   log: string[];

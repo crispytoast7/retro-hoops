@@ -217,7 +217,7 @@ export const confName = (c: number): string => (c === 0 ? 'East' : 'West');
 /** A jersey hung in the rafters: the vest in team colours with the number on it. */
 export function Jersey({ num, team, size = 56 }: { num: number; team: Team; size?: number }) {
   return (
-    <div class="jersey" style={{ width: `${size}px`, height: `${Math.round(size * 1.15)}px`, background: team.colors.primary, color: team.colors.secondary, fontSize: `${Math.round(size * 0.36)}px` }}>
+    <div class="jersey" style={{ width: `${size}px`, height: `${Math.round(size * 1.15)}px`, paddingTop: `${Math.round(size * 0.18)}px`, background: team.colors.primary, color: team.colors.secondary, fontSize: `${Math.round(size * 0.36)}px` }}>
       <span>{num}</span>
     </div>
   );

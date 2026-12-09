@@ -102,6 +102,7 @@ export const WHATS_NEW: { id: string; text: string }[] = [
   { id: 'n_look', text: 'Club > Look: pick your floor and your kits. More unlock as you win.' },
   { id: 'n_trades', text: 'Trades are easier: Sell, Buy, Offers and Free Agents, with a meter for every deal.' },
   { id: 'n_draft', text: 'A draft lottery for the worst clubs, and some prospects turn out to be steals or busts.' },
+  { id: 'n_jersey', text: 'When one of your long-time players retires, you choose whether to retire his number.' },
   { id: 'n_trade2', text: 'Trades: clubs over the cap can swap close salaries, and Buy > Draft picks asks for any pick.' },
   { id: 'n_hub2', text: 'A calmer team page: everything waiting on you is in one short list.' },
   { id: 'n_paper', text: 'The news is a weekly paper now: League > News, with older editions a tap back.' },

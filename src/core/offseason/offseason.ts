@@ -22,7 +22,7 @@ import { grantXp } from '../org/xp';
 import { startChallenge } from '../org/progress';
 import { publishGoatList } from '../org/goat';
 import { draftLookback, revealFate } from '../org/draftlook';
-import { retireJersey } from '../org/jerseys';
+import { jerseyCandidate, retireJersey } from '../org/jerseys';
 import { rivalrySeasonTurn } from '../org/rivalry';
 import { legendsApply } from '../org/legends';
 
@@ -265,11 +265,13 @@ function ageAndRetire(save: Save, rng: Rng): void {
       pushNews(save, 'league', headline(rng, 'retire', { player: p.name, team: save.teams[mainTeam].name, seasons: Math.max(1, p.seasons.length) }), wasMine);
     }
     // his club hangs his number
-    for (const hung of retireJersey(save, p, save.hallOfFame.some(h => h.playerId === p.id))) {
-      const t = save.teams[hung], mine = hung === save.userTeamId;
-      if (mine) { (off.jerseys ??= []).push(p.id); off.log.push(`The ${t.name} retire #${p.num} for ${p.name}.`); }
-      pushNews(save, 'league', `The ${t.name} retire #${p.num}: ${p.name}'s number goes to the rafters.`, mine, mine);
+    const isHof = save.hallOfFame.some(h => h.playerId === p.id);
+    // other clubs decide for themselves; yours is asked (it costs a ceremony)
+    for (const hung of retireJersey(save, p, isHof, save.userTeamId)) {
+      const t = save.teams[hung];
+      pushNews(save, 'league', `The ${t.name} retire #${p.num}: ${p.name}'s number goes to the rafters.`, false, false);
     }
+    if (jerseyCandidate(p, save.userTeamId, isHof)) (off.jerseyAsk ??= []).push(p.id);
     off.retired.push(id);
   }
 }
