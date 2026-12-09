@@ -304,7 +304,7 @@ export class Arcade {
   private chal = 1;
   private shot = { t: 0, dur: 0, x0: 0, y0: 0, made: false, type: 'mid' as ShotType, quality: 0, blockBy: -1, foul: false, pts: 2, text: '', buzzer: false, x1: 0, y1: 0, arc: 30, z0: 30 };
   /** A missed shot in the air. `crasher` is the man of yours going after it; `jump` is when you tapped (-1: not yet). */
-  private reb = { t: 0, dur: 0.6, x0: 0, y0: 0, x1: 0, y1: 0, winner: null as Ent | null, crasher: -1, jump: -1 };
+  private reb = { t: 0, dur: 0.6, x0: 0, y0: 0, x1: 0, y1: 0, winner: null as Ent | null, crasher: -1, jump: -1, low: false };
   private slowmo = 1;
   // input
   /** The finger on the shoot button, tracked apart from the one that moves the player. */
@@ -1116,14 +1116,24 @@ export class Arcade {
     else { this.popup(pick(CALLS.miss), '#c8c8d8', 2, 120); sfx.rim(); this.rimShake = 0.5; }
     if (this.periodEnds && this.clock <= 0) { sfx.buzzer(); this.end(1.3); return; }
     if (this.contest) { this.end(0.8); return; }
-    // rebound
-    const a = Math.PI * (0.12 + Math.random() * 0.76);
-    const r = 14 + Math.random() * 30;
-    const x1 = clamp(HOOP.x + Math.cos(a) * r, SIDE_L + 6, SIDE_R - 6), y1 = HOOP.y + Math.sin(a) * r;
+    // rebound: off the rim it comes back out around the basket; an air ball touched nothing, so it just
+    // bounces on along the floor from where it came down, away from the basket
+    const air = sh.text === 'air';
+    let x1: number, y1: number;
+    if (air) {
+      const dx = this.ball.x - HOOP.x, dy = this.ball.y - HOOP.y, d = Math.hypot(dx, dy) || 1;
+      const go = 10 + Math.random() * 12;
+      x1 = clamp(this.ball.x + (dx / d) * go + (Math.random() - 0.5) * 8, SIDE_L + 6, SIDE_R - 6);
+      y1 = clamp(this.ball.y + (dy / d) * go, BASE_Y + 6, H - 10);
+    } else {
+      const a = Math.PI * (0.12 + Math.random() * 0.76);
+      const r = 14 + Math.random() * 30;
+      x1 = clamp(HOOP.x + Math.cos(a) * r, SIDE_L + 6, SIDE_R - 6); y1 = HOOP.y + Math.sin(a) * r;
+    }
     // your man nearest where it will come down goes after it; you time his jump
     let crasher = -1, cd = 1e9;
     this.off.forEach((e, i) => { const d = Math.hypot(e.x - x1, e.y - y1); if (d < cd) { cd = d; crasher = i; } });
-    this.reb = { t: 0, dur: 0.95, x0: this.ball.x, y0: this.ball.y, x1, y1, winner: null, crasher, jump: -1 };
+    this.reb = { t: 0, dur: 0.95, x0: this.ball.x, y0: this.ball.y, x1, y1, winner: null, crasher, jump: -1, low: air };
     this.phase = 'rebound';
     if (!this.contest) this.popup(this.usedKeys ? 'SPACE AS IT COMES DOWN' : 'TAP AS IT COMES DOWN', PAL.white, 1, 150);
   }
@@ -1433,7 +1443,8 @@ export class Arcade {
       const k = Math.min(1, rb.t / rb.dur);
       this.ball.x = rb.x0 + (rb.x1 - rb.x0) * k;
       this.ball.y = rb.y0 + (rb.y1 - rb.y0) * k;
-      this.ball.z = (RIM_Z + 2) * Math.abs(Math.cos(k * Math.PI * 1.5)) * (1 - k * 0.5);
+      // off the rim it starts up at the iron; an air ball only takes low bounces on the floor
+      this.ball.z = rb.low ? 12 * Math.abs(Math.sin(k * Math.PI * 2)) * (1 - k * 0.6) : (RIM_Z + 2) * Math.abs(Math.cos(k * Math.PI * 1.5)) * (1 - k * 0.5);
       if (k >= 1) {
         const w = rb.winner = this.settleRebound();
         this.ball.x = w.x; this.ball.y = w.y;
