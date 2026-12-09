@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Confetti, Credits } from './fx';
+import { Credits } from './fx';
 import { FA_DAYS, HARD_LIMIT, MAX_CONTRACT_YEARS, MIN_SALARY, ROSTER_MAX, ROSTER_MIN, SALARY_CAP } from '../core/constants';
 import { askingContract } from '../core/gm/value';
 import { advanceOffseason, draftDone, expiringPlayers, faNextDay, faOver, resignPlayer } from '../core/offseason/offseason';
 import { payroll, signingPath, statusOf } from '../core/org/finance';
 import { acceptOffer, offerExpectation, stayPut } from '../core/org/jobs';
-import { JERSEY_COST, honorJersey, jerseyCandidate, passJersey } from '../core/org/jerseys';
-import { groupAwards } from '../core/awards';
+import { JerseyAsk } from './JerseyAsk';
 import type { JobOffer } from '../core/org/jobs';
 import { teamStrength } from '../core/gm/value';
 import { ovr } from '../core/ratings';
@@ -397,35 +396,10 @@ function RetirementsStep({ save }: { save: Save }) {
   const faller = bottom && (bottom.d ?? 0) <= -2 ? { p: bottom.p, d: bottom.d! } : null;
 
   const hung = (off.jerseys ?? []).map(id => save.players[id]).filter((p): p is Player => !!p);
-  const ask = (off.jerseyAsk ?? []).map(id => save.players[id]).filter((p): p is Player => !!p);
-  const [cheer, setCheer] = useState(0);
 
   return (
     <>
-      {cheer > 0 && <Confetti key={cheer} n={70} />}
-      {ask.map(p => {
-        const c = jerseyCandidate(p, me.id, save.hallOfFame.some(h => h.playerId === p.id));
-        const peak = Math.max(0, ...p.seasons.filter(s => s.teamId === me.id).map(s => s.ovr));
-        const won = groupAwards(p.awards.filter(a => { const m = /\(Y(\d+)\)$/.exec(a); return !!m && p.seasons.some(s => s.year === Number(m[1]) && s.teamId === me.id); }));
-        const short = save.credits < JERSEY_COST;
-        return (
-          <Panel team title="RETIRE HIS NUMBER?">
-            <div class="ceremony">
-              <Jersey num={p.num} team={me} size={56} />
-              <div>
-                <div><NameLink id={p.id} name={p.name} /> <span class="dim">is retiring.</span></div>
-                <div class="dim" style={{ fontSize: '18px' }}>{c?.seasons ?? 0} seasons with the {me.name}, at his best <Stars v={peak} />{won.length ? `, ${won.map(g => (g.count > 1 ? `${g.name} ×${g.count}` : g.name)).join(', ')} here` : ''}.</div>
-                <div class={c?.deserved ? 'gold' : 'dim'} style={{ fontSize: '18px' }}>{c?.deserved ? 'The fans expect it: he is one of the club\'s greats.' : 'A good servant. Your call.'}</div>
-              </div>
-            </div>
-            <div class="dim" style={{ fontSize: '17px', margin: '6px 0' }}>The ceremony costs {JERSEY_COST} credits. Fans +3, and the locker room loves it.</div>
-            <div class="row">
-              <Btn kind="primary" class="grow" disabled={short} onClick={() => { const err = act(s => honorJersey(s, p.id)); if (err) toast(err); else { sfx.fanfare(); setCheer(cheer + 1); } }}>{short ? `Need ◉ ${JERSEY_COST}` : `Retire #${p.num} (◉ ${JERSEY_COST})`}</Btn>
-              <Btn onClick={() => act(s => passJersey(s, p.id))}>Not this time</Btn>
-            </div>
-          </Panel>
-        );
-      })}
+      <JerseyAsk save={save} />
       {hung.map(p => {
         const r = me.retired?.find(x => x.playerId === p.id);
         return (

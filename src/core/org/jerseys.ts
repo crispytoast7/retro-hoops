@@ -69,26 +69,36 @@ export function jerseyCandidate(p: Player, teamId: number, hof: boolean): { seas
   const honours = awardsAt(p, teamId).length > 0;
   return deserved || peak >= 78 || honours || seasons >= 6 ? { seasons, deserved } : null;
 }
+/** Your club's retired greats whose numbers could go up and are not up yet (and you have not passed on). Worked
+ *  out from the players themselves, so it covers everyone who ever retired from the club, before this existed too. */
+export function jerseyChoices(save: Save): Player[] {
+  const t = save.teams[save.userTeamId];
+  if (!t) return [];
+  const up = new Set((t.retired ?? []).map(r => r.playerId));
+  const passed = new Set(save.jerseyPassed ?? []);
+  const hof = new Set(save.hallOfFame.map(h => h.playerId));
+  return Object.values(save.players)
+    .filter(p => p.retired && !up.has(p.id) && !passed.has(p.id) && jerseyCandidate(p, t.id, hof.has(p.id)))
+    .sort((a, b) => (b.seasons.at(-1)?.year ?? 0) - (a.seasons.at(-1)?.year ?? 0));
+}
 /** Yes: his number goes up, the club pays for the night, and the fans and the room love it. */
 export function honorJersey(save: Save, playerId: number): string | null {
   const off = save.offseason, p = save.players[playerId], t = save.teams[save.userTeamId];
-  if (!off || !p || !(off.jerseyAsk ?? []).includes(playerId)) return null;
+  if (!p || !jerseyChoices(save).some(x => x.id === playerId)) return null;
   if (save.credits < JERSEY_COST) return `A ceremony costs ${JERSEY_COST} credits.`;
   save.credits -= JERSEY_COST;
   (t.retired ??= []).push({ num: p.num, playerId: p.id, name: p.name, year: save.year, seasons: p.seasons.filter(s => s.teamId === t.id).length });
   for (const id of t.roster) { const q = save.players[id]; if (q && q.num === p.num) freshNumber(save, t.id, q); }
   save.fans = Math.min(100, save.fans + 3);
   for (const id of t.roster) { const q = save.players[id]; if (q) q.morale = Math.min(100, q.morale + 2); }
-  off.jerseyAsk = (off.jerseyAsk ?? []).filter(x => x !== playerId);
-  (off.jerseys ??= []).push(playerId);
-  off.log.push(`The ${t.name} retire #${p.num} for ${p.name}.`);
+  if (off) { (off.jerseys ??= []).push(playerId); off.log.push(`The ${t.name} retire #${p.num} for ${p.name}.`); }
   pushNews(save, 'team', `The ${t.name} retire #${p.num}: ${p.name}'s number goes to the rafters.`, true, true);
   return null;
 }
 /** Not this time. */
 export function passJersey(save: Save, playerId: number): void {
-  const off = save.offseason;
-  if (off) off.jerseyAsk = (off.jerseyAsk ?? []).filter(x => x !== playerId);
+  const list = (save.jerseyPassed ??= []);
+  if (!list.includes(playerId)) list.push(playerId);
 }
 
 /** A player joining a club takes a number nobody there wears and nobody there has retired. */

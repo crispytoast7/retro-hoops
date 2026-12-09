@@ -135,7 +135,8 @@ export function intel(save: Save, g: ScheduledGame): Intel {
   const opp = save.teams[g.homeId === me.id ? g.awayId : g.homeId];
   const star = opp.roster.map(id => save.players[id]).filter(p => !p.injury).sort((a, b) => ovr(b) - ovr(a))[0] ?? null;
   const st = opp.record.streak;
-  const run = st >= 3 ? `Won ${st} straight` : st <= -3 ? `Lost ${-st} straight` : '';
+  // a regular-season streak means nothing once the playoffs start
+  const run = save.phase !== 'regular' ? '' : st >= 3 ? `Won ${st} straight` : st <= -3 ? `Lost ${-st} straight` : '';
   let race = '';
   const played = me.record.w + me.record.l;
   if (save.phase === 'regular' && played >= 3) {

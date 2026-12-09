@@ -2,7 +2,7 @@
 export const COLLEGES: string[] = [
   'Harlow State', 'Northgate Tech', 'Calder University', 'St. Brannock', 'Western Plains', 'Ashby College',
   'Marrow Valley', 'Kingsport A&M', 'Lakemont', 'Redfield State', 'Tolland University', 'Bayshore Tech',
-  'Greywater', 'Summit Ridge', 'Old Dominion Vale', 'Pinecrest State', 'Varnham', 'East Meridian',
+  'Graywater', 'Summit Ridge', 'Old Dominion Vale', 'Pinecrest State', 'Varnham', 'East Meridian',
   'Coastal Carrow', 'Blackthorn University', 'Fairmont Poly', 'Delmar State', 'Whitlock', 'Upper Lorne',
 ];
 export const CLUBS: string[] = [

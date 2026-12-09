@@ -53,7 +53,7 @@ describe('chores', () => {
     expect(choresList(save).filter(c => c.id !== 'scout')).toEqual([]);
   });
 
-  test('with the assistant on, chores get done at the end of every week', () => {
+  test('with the assistant on, chores get done after your games and at the end of every week', () => {
     const { save, rng } = mk();
     save.settings.assistant = true;
     const me = save.teams[save.userTeamId];
@@ -64,7 +64,8 @@ describe('chores', () => {
     me.facilities.training.condition = 30;
     save.credits = Math.max(save.credits, 20);
     advance(save, rng, 'simWeek');
-    expect(me.facilities.training.condition).toBe(100);
+    // repaired as soon as your game was done (the rest of the week's games wear it a little)
+    expect(me.facilities.training.condition).toBeGreaterThanOrEqual(90);
     expect(save.news.some(n => n.text.startsWith('Your assistant'))).toBe(true);
   });
 });

@@ -13,7 +13,7 @@ import { advance, playoffsUnsettled, settlePlayoffs } from '../core/season/flow'
 import { gamesInWeek, userGame, userGamesInWeek } from '../core/season/schedule';
 import { playoffMoment } from '../core/season/bracket';
 import { readyToLevel } from '../core/org/xp';
-import { choresList, doChores } from '../core/org/chores';
+import { assistantHandles, choresList, doChores } from '../core/org/chores';
 import { pendingMoment, stakesFor } from '../core/org/moments';
 import { freshRanking } from '../core/org/rankings';
 import { BigMomentHost } from './BigMoment';
@@ -23,6 +23,8 @@ import type { IconName } from './icons';
 import { Credits } from './fx';
 import { isUnread, unreadNews } from '../core/org/economy';
 import { newsLink } from './newslink';
+import { JerseyAsk } from './JerseyAsk';
+import { jerseyChoices } from '../core/org/jerseys';
 import { PlayerWho } from './BigMoment';
 import { doPlan, skipPlan, edgeFor, ensureWeek, quietWeek, honorNow, intel, pressure, needsWeek, plansOpen, signSponsor, sponsorOf, sponsorOffers, sponsorOpen, sponsorProgress, weekState } from '../core/org/week';
 import { ovr } from '../core/ratings';
@@ -157,7 +159,8 @@ export function HubScreen(_p: { params: Record<string, any> }) {
   const xp = xpBar(save);
   const levelers = readyToLevel(save);
   const steps = checklist(save);
-  const chores = choresList(save);
+  // what your assistant will do by himself stays off your list
+  const chores = choresList(save).filter(c => !assistantHandles(save, c));
   const choreCost = chores.reduce((s, c) => s + c.cost, 0);
   // the things only you can decide
   const people = [
@@ -195,6 +198,8 @@ export function HubScreen(_p: { params: Record<string, any> }) {
   const openGames = save.phase !== 'offseason' && gamesInWeek(save, save.week).some(x => !x.played);
   const [showGoals, setShowGoals] = useState(false);
   const [showSponsor, setShowSponsor] = useState(false);
+  const [showJerseys, setShowJerseys] = useState(false);
+  const greats = save.phase === 'offseason' ? [] : jerseyChoices(save);
 
   // one line about tonight's game: the thing that matters most, not all of them
   const stakes = g ? stakesFor(save, g.id) : null, chase = recordChases(save, 3)[0];
@@ -217,6 +222,7 @@ export function HubScreen(_p: { params: Record<string, any> }) {
     planWaiting ? row('Make your move for the week', () => setAsk('pick')) : null,
     sponsorOpen(save) ? row('Pick a sponsor for the season', () => setShowSponsor(true)) : null,
     ...people,
+    greats.length ? row(greats.length === 1 ? `Retire ${greats[0].name}'s number?` : `${greats.length} club greats could have their numbers retired`, () => setShowJerseys(true)) : null,
     fresh ? row('New rankings are out: watch the countdown', () => nav('rankings', { list: fresh.item.list, reveal: true, seenKey: fresh.key })) : null,
     ...chores.map(c => (
       <div class="item todo-row"><span class="dot" /><span class="grow tap" onClick={() => nav(CHORE_SCREEN[c.id])}>{c.text}</span>
@@ -383,6 +389,12 @@ export function HubScreen(_p: { params: Record<string, any> }) {
         <Modal onClose={() => setShowSponsor(false)}>
           <SponsorOffer save={save} />
           <Btn onClick={() => setShowSponsor(false)}>Later</Btn>
+        </Modal>
+      )}
+      {showJerseys && (
+        <Modal onClose={() => setShowJerseys(false)}>
+          <JerseyAsk save={save} />
+          <Btn onClick={() => setShowJerseys(false)}>Close</Btn>
         </Modal>
       )}
       {pendingMoment(save) ? null : <EventModal save={save} />}

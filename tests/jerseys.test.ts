@@ -79,7 +79,7 @@ describe('retired numbers', () => {
   });
 });
 
-import { JERSEY_COST, honorJersey, jerseyCandidate, passJersey } from '../src/core/org/jerseys';
+import { JERSEY_COST, honorJersey, jerseyCandidate, jerseyChoices, passJersey } from '../src/core/org/jerseys';
 describe('your club decides', () => {
   test('a long servant can be honoured for a price; a short stay is not even asked', () => {
     const save = mk();
@@ -91,10 +91,11 @@ describe('your club decides', () => {
     expect(jerseyCandidate(p, me.id, false)).toEqual({ seasons: 4, deserved: false });
     career(p, me.id, 7, 86);
     expect(jerseyCandidate(p, me.id, false)?.deserved).toBe(true);
-    // retiring: on the list, then honoured
-    me.roster = me.roster.filter(id => id !== p.id);
-    save.phase = 'offseason';
-    save.offseason = { step: 'retirements', draftOrder: [], draftIdx: 0, prospects: [], faDay: 1, userOffers: {}, retired: [p.id], campSpent: 0, log: [], jerseyAsk: [p.id] } as Save['offseason'];
+    // still playing: not asked yet
+    expect(jerseyChoices(save).map(x => x.id)).not.toContain(p.id);
+    // retired (now, or long ago in an older save): asked
+    me.roster = me.roster.filter(id => id !== p.id); p.retired = true; p.teamId = null;
+    expect(jerseyChoices(save).map(x => x.id)).toContain(p.id);
     save.credits = JERSEY_COST - 1;
     expect(honorJersey(save, p.id)).toMatch(/credits/);
     expect(me.retired ?? []).toEqual([]);
@@ -103,9 +104,12 @@ describe('your club decides', () => {
     expect(save.credits).toBe(10 - JERSEY_COST);
     expect(me.retired!.map(r => r.playerId)).toEqual([p.id]);
     expect(save.fans).toBe(Math.min(100, fans + 3));
-    expect(save.offseason!.jerseyAsk).toEqual([]);
-    expect(save.offseason!.jerseys).toEqual([p.id]);
-    // passing just takes him off the list
-    save.offseason!.jerseyAsk = [p.id]; passJersey(save, p.id); expect(save.offseason!.jerseyAsk).toEqual([]);
+    expect(jerseyChoices(save).map(x => x.id)).not.toContain(p.id);
+    // passing on another one: never asked about him again
+    const q = save.players[me.roster[0]];
+    career(q, me.id, 6, 80); me.roster = me.roster.filter(id => id !== q.id); q.retired = true; q.teamId = null;
+    expect(jerseyChoices(save).map(x => x.id)).toContain(q.id);
+    passJersey(save, q.id);
+    expect(jerseyChoices(save).map(x => x.id)).not.toContain(q.id);
   });
 });

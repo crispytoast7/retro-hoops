@@ -206,6 +206,11 @@ export function finishUserGame(save: Save, g: ScheduledGame, result: GameResult,
     notes.push({ text: `Sponsor target met: ${sponsor.text}.`, good: true });
     pushNews(save, 'team', `${sponsor.name} pay the ${me.name} a ${bonus}-credit bonus.`, true);
   }
+  // your assistant tidies up after every game, not only when the week turns (playoffs included)
+  if (save.settings.assistant !== false) {
+    const done = doChores(save, undefined, true);
+    if (done.length) pushNews(save, 'team', `Your assistant: ${done.join('; ')}.`, true);
+  }
   noteLegacy(save);
   return { gameId: g.id, won, credits, total, topPerformer: result.topPerformer, playoff: !!g.playoff, ...gp, playerLevelUps, playerCashed, objective: done, form, notes };
 }

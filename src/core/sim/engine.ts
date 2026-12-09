@@ -722,7 +722,7 @@ class Game implements LiveGame {
         intercept: [`${o(main.by)}'s pass is picked off`],
         badpass: [`${o(main.by)} throws it away`, `Bad pass by ${o(main.by)}`],
         oob: [`${o(main.by)} steps out of bounds`, `${o(main.by)} loses it out of bounds`],
-        travel: [`${o(main.by)} called for travelling`, `Travel on ${o(main.by)}`],
+        travel: [`${o(main.by)} called for traveling`, `Travel on ${o(main.by)}`],
         offfoul: [`Offensive foul on ${o(main.by)}`, `${o(main.by)} charges`],
         shotclock: ['Shot clock violation', `${o(main.by)} can't beat the shot clock`],
       };

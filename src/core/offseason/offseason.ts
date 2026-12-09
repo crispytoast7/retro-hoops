@@ -22,7 +22,7 @@ import { grantXp } from '../org/xp';
 import { startChallenge } from '../org/progress';
 import { publishGoatList } from '../org/goat';
 import { draftLookback, revealFate } from '../org/draftlook';
-import { jerseyCandidate, retireJersey } from '../org/jerseys';
+import { retireJersey } from '../org/jerseys';
 import { rivalrySeasonTurn } from '../org/rivalry';
 import { legendsApply } from '../org/legends';
 
@@ -271,7 +271,6 @@ function ageAndRetire(save: Save, rng: Rng): void {
       const t = save.teams[hung];
       pushNews(save, 'league', `The ${t.name} retire #${p.num}: ${p.name}'s number goes to the rafters.`, false, false);
     }
-    if (jerseyCandidate(p, save.userTeamId, isHof)) (off.jerseyAsk ??= []).push(p.id);
     off.retired.push(id);
   }
 }

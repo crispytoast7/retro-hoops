@@ -296,7 +296,7 @@ function rumour(save: Save): BigMoment | null {
   const suitor = save.teams.filter(t => t.id !== me.id).sort((x, y) => y.prestige - x.prestige)[0];
   if (!suitor) return null;
   return {
-    kind: 'rumour', tag: 'RUMOURS', title: 'THEY WANT YOU', data: { teamId: suitor.id },
+    kind: 'rumour', tag: 'RUMORS', title: 'THEY WANT YOU', data: { teamId: suitor.id },
     text: `The papers say the ${teamName(suitor)} want you as their next coach. Nobody from that club has called. ${save.owner.name} has read every word.`,
     choices: [
       { label: 'Deny it flatly', effect: 'Owner +5, fans +2.' },

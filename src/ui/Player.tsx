@@ -146,8 +146,8 @@ export function PlayerScreen({ params }: { params: Record<string, any> }) {
           <div class="item"><div class="grow"><div>{p.trait}</div><div class="dim" style={{ fontSize: '16px' }}>{TRAIT_DESC[p.trait]}</div></div></div>
           {team && <div class="item"><Meter label="MORALE" value={p.morale} /></div>}
           <div class="item" style={{ gap: '8px' }}><span class="grow">Contract</span><span class="right">{p.teamId !== null ? `${money(p.contract.salary)} · ${p.contract.years} yr${p.contract.years === 1 ? '' : 's'} left` : prospect ? 'Rookie deal when drafted' : `Asks about ${money(marketSalary(p))}`}</span></div>
-          {p.origin && <div class="item"><span class="grow">From</span><span>{p.origin}</span></div>}
-          {p.draft && <div class="item"><span class="grow">Drafted</span><span>Season {p.draft.year}, round {p.draft.round}, pick {p.draft.pick} ({save.teams[p.draft.teamId].abbr})</span></div>}
+          {p.origin && <div class="item" style={{ gap: '8px' }}><span class="grow nowrap">From</span><span class="right">{p.origin}</span></div>}
+          {p.draft && <div class="item" style={{ gap: '8px' }}><span class="grow nowrap">Drafted</span><span class="right">S{p.draft.year} · round {p.draft.round}, #{p.draft.pick} · {save.teams[p.draft.teamId].abbr}</span></div>}
           {p.awards.length > 0 && <AwardCase awards={p.awards} />}
         </div>
       </Panel>

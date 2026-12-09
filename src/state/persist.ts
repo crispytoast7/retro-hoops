@@ -47,8 +47,9 @@ export function migrate(raw: unknown): Save | null {
   // saves from before badges: anyone who has already earned one gets it, quietly
   refreshBadges(s);
   // saves from before numbers could go up at more than one club: Hall of Famers who missed out get theirs now
+  // at other clubs (yours is asked: see jerseyChoices)
   // (safe on every load: a player's number is never hung twice at the same club)
-  if (Array.isArray(s.hallOfFame)) for (const h of s.hallOfFame) { const p = s.players[h.playerId]; if (p?.seasons) retireJersey(s, p, true); }
+  if (Array.isArray(s.hallOfFame)) for (const h of s.hallOfFame) { const p = s.players[h.playerId]; if (p?.seasons) retireJersey(s, p, true, s.userTeamId); }
   return s;
 }
 function parse(text: string | null): Save | null {

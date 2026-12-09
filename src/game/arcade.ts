@@ -883,7 +883,7 @@ export class Arcade {
     let made = q === 3 || (q === 2 && Math.random() < 1 - 0.8 * ((d - R_SWISH) / (R_RIM - R_SWISH)));
     if (this.missLeft > 0) { made = false; this.missLeft--; } // the rebound drill needs a miss
     if (q === 3) { sfx.perfect(); this.highlights.push('perfect'); }
-    this.popup(['WAY OFF', 'OFF THE MARK', 'ON THE RIM', 'DEAD CENTRE!'][q], [PAL.red, '#ffa04d', PAL.white, PAL.green][q], 1, h.y - 46);
+    this.popup(['WAY OFF', 'OFF THE MARK', 'ON THE RIM', 'DEAD CENTER!'][q], [PAL.red, '#ffa04d', PAL.white, PAL.green][q], 1, h.y - 46);
     if (this.ftMode) { this.launch(h, made, 'mid', 1, q, -1, false, a.wx, a.wy); return; }
     const three = isThree(h.x, h.y);
     const { c, by } = this.contestAt(h);

@@ -71,6 +71,15 @@ export function choresList(save: Save): Chore[] {
   return out;
 }
 
+/** Would the assistant do this one by himself? Level-ups wait until you have chosen one yourself, and a repair
+ *  waits until there are credits for it. The ones he will not do stay on your list. */
+export function assistantHandles(save: Save, c: Chore): boolean {
+  if (save.settings.assistant === false) return false;
+  if (c.id === 'level') return (prog(save).counters.train ?? 0) > 0;
+  if (c.id === 'repair') return save.credits >= c.cost;
+  return true;
+}
+
 /** Do one chore, or all of them. Returns a line per thing done. */
 export function doChores(save: Save, only?: Chore['id'], auto = false): string[] {
   const me = save.teams[save.userTeamId];
