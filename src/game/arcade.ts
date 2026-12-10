@@ -201,6 +201,8 @@ interface Ent {
   tx: number; ty: number;
   stun: number; slow: number; run: number; face: number;
   armsUp: number; lift: number;
+  /** A short action pose (a pass, a steal, a block) and how long it still shows. */
+  act: Pose | null; actT: number;
   /** Off-ball: where he lives when idle, the route he is running, and timers. */
   home: SlotName; route: Leg[]; leg: number; holdT: number; screen: number; wait: number; jitter: number;
 }
@@ -282,6 +284,9 @@ export class Arcade {
   private dribbleT = 0;
   private assist: { id: number; t: number } | null = null;
   private dash = { t: 0, cd: 0, x: 0, y: 0 };
+  /** Who took the last shot (index into off), for the fist pump and the head going down after a make. */
+  private shooter = -1;
+  private act(e: Ent, pose: Pose, secs: number): void { e.act = pose; e.actT = secs; }
   // pass
   private pass = { from: 0, to: 0, x0: 0, y0: 0, x1: 0, y1: 0, t: 0, dur: 0, checked: new Set<number>(), stolenBy: -1 };
   // shot
@@ -397,7 +402,7 @@ export class Arcade {
     this.passes = 0; this.moves = 0; this.pulls = 0; this.cancels = 0; this.beats = 0; this.fakes = 0; this.fakeCd = 0; this.ankleT = -99; this.style = ''; this.trail = []; this.freeze = 0; this.dunkPose = null;
     const mk = (p: Player, slot: number, off: boolean): Ent => ({
       p, slot, off, x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, stun: 0, slow: 0, run: -1, face: 0,
-      armsUp: 0, lift: 0, home: 'TOP', route: [], leg: 0, holdT: 0, screen: 0, wait: 0, jitter: Math.random() * 6,
+      armsUp: 0, lift: 0, act: null, actT: 0, home: 'TOP', route: [], leg: 0, holdT: 0, screen: 0, wait: 0, jitter: Math.random() * 6,
     });
     this.off = setup.offense.slice(0, 5).map((p, i) => mk(p, i, true));
     this.def = setup.defense.slice(0, 5).map((p, i) => mk(p, i, false));
@@ -702,6 +707,7 @@ export class Arcade {
     const x1 = tgt.x + tgt.vx * dur * 0.8 + (Math.random() - 0.5) * err;
     const y1 = tgt.y + tgt.vy * dur * 0.8 + (Math.random() - 0.5) * err;
     this.pass = { from: this.handler, to, x0: from.x, y0: from.y, x1, y1, t: 0, dur, checked: new Set(), stolenBy: -1 };
+    this.act(from, 'pass', 0.3);
     this.phase = 'pass';
     sfx.pass();
   }
@@ -920,6 +926,7 @@ export class Arcade {
     tgt.route = []; tgt.screen = 0;
     this.lob = Math.hypot(x - HOOP.x, y - HOOP.y) < 34 && Math.hypot(from.x - HOOP.x, from.y - HOOP.y) > 58;
     this.pass = { from: this.handler, to, x0: from.x, y0: from.y, x1: x, y1: y, t: 0, dur, checked: new Set(), stolenBy: -1 };
+    this.act(from, 'pass', 0.3);
     this.phase = 'pass';
     sfx.pass();
   }
@@ -955,6 +962,11 @@ export class Arcade {
       t: 0, dur: type === 'three' || type === 'mid' ? 0.55 + dist / 240 : type === 'dunk' ? 0.62 : 0.52, x0: h.x, y0: h.y, z0: spriteHeight(h.p) + 6, made, type, quality, blockBy, foul, pts,
       text: !made ? this.shot.text : '', buzzer: false, x1, y1, arc: 20 + dist * 0.14,
     };
+    this.shooter = this.off.indexOf(h);
+    if (blockBy >= 0) {
+      const b = this.def.find(d => d.p.id === blockBy);
+      if (b) { b.face = Math.sign(h.x - b.x) || 1; b.lift = Math.max(b.lift, 10); this.act(b, 'block', 0.6); }
+    }
     if (blockBy >= 0) { this.shot.dur = type === 'three' || type === 'mid' ? 0.16 : 0.34; this.shot.x1 = h.x + (HOOP.x - h.x) * 0.15; this.shot.y1 = h.y + (HOOP.y - h.y) * 0.15; }
     if (this.periodEnds && this.clock <= 2.5) { this.shot.buzzer = true; this.slowmo = 0.45; }
     this.phase = 'shot';
@@ -1016,6 +1028,7 @@ export class Arcade {
   private turnover(kind: 'steal' | 'oob' | 'shotclock' | 'intercept', by: Ent | null, label?: string): void {
     const h = this.off[this.phase === 'pass' ? this.pass.from : this.handler];
     this.events.push({ t: 'tov', by: h.p.id, kind, ...(by ? { stealBy: by.p.id } : {}) });
+    if (by && (kind === 'steal' || kind === 'intercept')) { by.face = Math.sign(h.x - by.x) || 1; this.act(by, 'steal', 0.5); }
     if (kind === 'steal') { this.popup(pick(CALLS.steal), PAL.red, 2); sfx.steal(); if (by) { this.ball.x = by.x; this.ball.y = by.y; } }
     else if (kind === 'intercept') { this.popup(pick(CALLS.pick), PAL.red, 2); sfx.steal(); }
     else if (kind === 'oob') { this.popup(label ?? 'OUT OF BOUNDS', PAL.red, 2); sfx.whistle(); }
@@ -1483,6 +1496,7 @@ export class Arcade {
 
   /** Move everyone who is not directly controlled. */
   private moveAll(dt: number, over: boolean): void {
+    for (const e of [...this.off, ...this.def]) if (e.actT > 0 && (e.actT -= dt) <= 0) e.act = null;
     const h = this.off[this.handler];
     const lagK = 1 - Math.exp(-dt / Math.max(0.05, this.diff.lag * (1.25 - 0.5 * this.def[this.handler].p.ratings.def / 100)));
     this.lag.x += (h.x - this.lag.x) * lagK; this.lag.y += (h.y - this.lag.y) * lagK;
@@ -2014,12 +2028,23 @@ export class Arcade {
   }
 
   private poseOf(e: Ent, isHandler: boolean): Pose {
+    if (e.act && e.actT > 0) return e.act;
+    // after a make: the scorer pumps a fist, the man who was guarding him drops his head
+    if (this.phase === 'over' && this.shot.made && this.shooter >= 0 && !this.ftMode) {
+      if (e === this.off[this.shooter]) return 'celebrate';
+      if (e === this.def[this.shooter]) return 'dejected';
+    }
     if (isHandler) {
-      if (this.phase === 'finish' || this.hang > 0) return 'jump';
+      // a dunk has its own poses; anything else at the rim is a one-handed reach
+      if (this.phase === 'finish' || this.hang > 0) return this.style ? 'jump' : 'layup';
+      if (this.phase === 'shot' && this.shot.type === 'layup' && e.armsUp > 0) return 'layup';
       if (this.phase === 'charge' || e.armsUp > 0) return 'shoot';
-      if (this.phase === 'live') return 'dribble';
+      if (this.phase === 'live') return this.dash.t > 0 ? 'cross' : 'dribble';
       return 'stand';
     }
+    // hands up for the ball as it arrives
+    if (this.phase === 'pass' && e.off && this.off[this.pass.to] === e && this.pass.t > this.pass.dur * 0.5) return 'catch';
+    if (this.phase === 'rebound' && e.lift > 1) return 'rebound';
     if (e.lift > 1) return 'jump';
     if (e.armsUp > 0) return 'shoot';
     if (this.phase === 'rebound' && Math.hypot(e.x - this.reb.x1, e.y - this.reb.y1) < 16) return 'shoot';

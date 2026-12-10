@@ -322,7 +322,11 @@ export function drawHoop(ctx: CanvasRenderingContext2D, netKick: number, shake =
   ctx.fillStyle = '#ffb08a'; ctx.fillRect(cx - 2, ry + 4, 3, 1);
 }
 
-export type Pose = 'stand' | 'dribble' | 'shoot' | 'jump' | 'defend';
+export type Pose = 'stand' | 'dribble' | 'shoot' | 'jump' | 'defend'
+  // actions: each one reads at a glance, even at game size
+  | 'pass' | 'catch' | 'layup' | 'block' | 'steal' | 'rebound' | 'cross' | 'celebrate' | 'dejected';
+/** Poses drawn low, knees bent. */
+const LOW: Pose[] = ['defend', 'steal', 'cross', 'dejected'];
 export interface SpriteOpts {
   x: number; y: number;
   player: Player;
@@ -396,8 +400,8 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, o: SpriteOpts): void {
   const frame = o.run >= 0 ? Math.floor((o.run % 1) * 4) : -1; // 0 left leg up, 2 right leg up
   const bob = frame === 1 || frame === 3 ? 1 : 0;
   const y = yb - lift;
-  const crouch = pose === 'defend' ? 1 : 0;
-  const tuck = pose === 'jump' ? 2 + (o.tuck ?? 0) : 0;
+  const crouch = LOW.includes(pose) ? 1 : 0;
+  const tuck = pose === 'jump' ? 2 + (o.tuck ?? 0) : (pose === 'rebound' || pose === 'block') && lift > 2 ? 1 + (o.tuck ?? 0) : 0;
   // guards are compact, centers are long: 22, 24 and 27 px tall
   const legH = [5, 6, 8][tall] - crouch - tuck;
   const torsoH = [5, 6, 7][tall];
@@ -424,7 +428,21 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, o: SpriteOpts): void {
   // arms
   const armLen = 6;
   const sh = torsoTop;
-  if (o.hands && o.hands.length) {
+  const f = o.face < 0 ? -1 : 1; // the side the action goes to
+  const act: { hands: { x: number; y: number }[]; off?: 'down' | 'out' | 'up' } | null =
+    pose === 'pass' ? { hands: [{ x: x + f * 12, y: sh + 1 }, { x: x + f * 12, y: sh + 4 }] }
+    : pose === 'catch' ? { hands: [{ x: x - 7, y: sh - 6 }, { x: x + 7, y: sh - 6 }] }
+    : pose === 'layup' ? { hands: [{ x: x + f * 3, y: sh - 12 }], off: 'down' }
+    : pose === 'block' ? { hands: [{ x: x + f * 6, y: sh - 11 }], off: 'out' }
+    : pose === 'steal' ? { hands: [{ x: x + f * 13, y: sh + 6 }], off: 'out' }
+    : pose === 'rebound' ? { hands: [{ x: x - 6, y: sh - 10 }, { x: x + 6, y: sh - 10 }] }
+    : pose === 'cross' ? { hands: [{ x: x - f * 8, y: sh + 9 }], off: 'out' }
+    : pose === 'celebrate' ? { hands: [{ x: x + f * 3, y: sh - 10 }], off: 'down' }
+    : pose === 'dejected' ? { hands: [{ x: x - 3, y: sh + 10 }, { x: x + 3, y: sh + 10 }] }
+    : null;
+  const hands = o.hands && o.hands.length ? o.hands : act?.hands;
+  const offArm = o.hands && o.hands.length ? o.offArm : act?.off ?? o.offArm;
+  if (hands && hands.length) {
     // arms that reach for a point: the ball in his hands, the rim he is hanging on
     const arm = (sx: number, tx: number, ty: number) => {
       let dx = tx - x - sx, dy = ty - (sh + 1);
@@ -432,12 +450,12 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, o: SpriteOpts): void {
       dx /= d; dy /= d;
       for (let t = 0; t <= L; t++) R(Math.round(sx + dx * t) - 1, Math.round(sh + 1 + dy * t) - 1, 2, 2, skin);
     };
-    const hs = o.hands.slice().sort((a, b) => a.x - b.x);
+    const hs = hands.slice().sort((a, b) => a.x - b.x);
     if (hs.length >= 2) { arm(-5, hs[0].x, hs[0].y); arm(5, hs[hs.length - 1].x, hs[hs.length - 1].y); }
     else {
       const right = hs[0].x >= x, other = right ? -5 : 5;
       arm(right ? 5 : -5, hs[0].x, hs[0].y);
-      if (o.offArm === 'out') arm(other, x + other * 2.4, sh - 1); else if (o.offArm === 'up') arm(other, x + other * 2, sh - 7); else arm(other, x + other, sh + 8);
+      if (offArm === 'out') arm(other, x + other * 2.4, sh - 1); else if (offArm === 'up') arm(other, x + other * 2, sh - 7); else arm(other, x + other, sh + 8);
     }
   } else if (pose === 'shoot' || pose === 'jump') {
     const reach = pose === 'jump' ? 8 : 7;
@@ -452,11 +470,13 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, o: SpriteOpts): void {
     if (side > 0) { R(-6, sh, 2, armLen, skin); R(4, sh, 2, 4, skin); R(5, sh + 4, 2, 4, skin); }
     else { R(4, sh, 2, armLen, skin); R(-6, sh, 2, 4, skin); R(-7, sh + 4, 2, 4, skin); }
   } else {
-    const ls = frame === 0 ? -1 : frame === 2 ? 1 : 0;
+    // running: the arms swing with the legs, opposite arm to opposite leg
+    const ls = frame === 0 ? -2 : frame === 2 ? 2 : 0;
     R(-6, sh + Math.max(0, ls), 2, armLen - Math.abs(ls), skin); R(4, sh + Math.max(0, -ls), 2, armLen - Math.abs(ls), skin);
+    if (ls) { R(ls < 0 ? -7 : 5, sh + armLen - 2, 2, 2, skin); }
   }
   // head
-  const headTop = torsoTop - 7;
+  const headTop = torsoTop - 7 + (pose === 'dejected' ? 1 : 0);
   R(-1, torsoTop - 1, 2, 1, skinD); // neck
   R(-3, headTop, 6, 6, skin);
   const hs = pl.look.hair % 6;
@@ -481,7 +501,9 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, o: SpriteOpts): void {
   if (!up) {
     const ex = o.face > 0 ? 1 : o.face < 0 ? -1 : 0;
     ctx.fillStyle = OUTLINE;
-    ctx.fillRect(x - 2 + ex, headTop + 3, 1, 1); ctx.fillRect(x + 1 + ex, headTop + 3, 1, 1);
+    const ey = pose === 'dejected' ? 4 : 3; // eyes on the floor
+    ctx.fillRect(x - 2 + ex, headTop + ey, 1, 1); ctx.fillRect(x + 1 + ex, headTop + ey, 1, 1);
+    if (pose === 'celebrate') ctx.fillRect(x - 1 + ex, headTop + 5, 2, 1); // shouting
     ctx.fillStyle = o.trim; ctx.fillRect(x - 1, torsoTop + 2, 2, 3);
   } else {
     const num = String(pl.num);
