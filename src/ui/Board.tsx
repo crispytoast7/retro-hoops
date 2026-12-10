@@ -27,13 +27,6 @@ export function BoardScreen(_p: { params: Record<string, any> }) {
   const rows = board?.rows ?? [];
   return (
     <Screen title="World Leaderboard">
-      {choice === null && mine && (
-        <Panel title="JOIN THE BOARD?">
-          <div>Put {mine.name} on the world leaderboard, with your best career ({mine.pts} legacy points)?</div>
-          <div class="dim" style={{ fontSize: '17px', margin: '6px 0 8px' }}>Only your coach name and career numbers are shared, so use a nickname, not your full name. You can leave any time in Settings.</div>
-          <div class="row"><Btn kind="primary" onClick={() => choose(true)}>Join</Btn><Btn onClick={() => choose(false)}>Not now</Btn></div>
-        </Panel>
-      )}
       {choice === 'yes' && board?.rank != null && (
         <Panel class="ring">
           <div class="row" style={{ justifyContent: 'space-between' }}>

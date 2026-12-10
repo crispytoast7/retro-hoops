@@ -25,8 +25,11 @@ function deviceKey(): string {
   return k;
 }
 
-/** 'yes' once you join, 'no' if you said not now (or left); null until asked. */
-export const boardChoice = (): 'yes' | 'no' | null => { const v = get(JOIN); return v === 'yes' || v === 'no' ? v : null; };
+/** Every coach is on the board unless they left it in Settings. */
+export const boardChoice = (): 'yes' | 'no' => (get(JOIN) === 'no' ? 'no' : 'yes');
+/** The one-time note that you are on the board (and how to leave) has been shown. */
+export const boardTold = (): boolean => get('retro-hoops-board-told') === '1';
+export const markBoardTold = (): void => set('retro-hoops-board-told', '1');
 export const loadBoard = (): BoardCache | null => { try { return JSON.parse(get(CACHE) ?? 'null'); } catch { return null; } };
 
 /** Your best career ever on this device: any finished one in the Hall of Coaches, or the one you are playing. */

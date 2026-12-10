@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { updateNow, onUpdate, updateWaiting } from '../state/pwa';
 import { flush, hasSave, getSave } from '../state/store';
 import { loadHall } from '../state/hall';
-import { boardChoice, loadBoard, onBoard } from '../state/board';
+import { boardChoice, boardTold, loadBoard, markBoardTold, onBoard, setBoardChoice } from '../state/board';
 import { legacyOf } from '../core/org/legacy';
 import { courtFor } from '../core/org/progress';
 import type { Player, Save } from '../core/types';
 import { HOOP, RIM_Z, TOP, VIEW_H, W, drawBall, drawCrowd, drawHoop, drawPlayer, makeCourt, raftersSpan } from '../game/render';
-import { Btn, confirmDialog, fullName } from './kit';
+import { Btn, Modal, confirmDialog, fullName } from './kit';
 import { nav, reset } from './router';
 
 /** Where the five stand while they shoot around, and who faces which way. */
@@ -76,6 +76,9 @@ export function TitleScreen(_p: { params: Record<string, any> }) {
   useEffect(() => onUpdate(() => setUpd(true)), []);
   const [rank, setRank] = useState(() => (boardChoice() === 'yes' ? loadBoard()?.rank ?? null : null));
   useEffect(() => onBoard(c => setRank(boardChoice() === 'yes' ? c.rank : null)), []);
+  // once: you are on the world leaderboard, and here is how to come off it
+  const [told, setTold] = useState(boardTold());
+  const tell = (leave: boolean) => { markBoardTold(); setTold(true); if (leave) { setRank(null); void setBoardChoice(false, ready); } };
   const fresh = async () => {
     if (ready && !(await confirmDialog('A new game is a new career: your name carries over, but your reputation and legacy start again from zero. This career stays in the Hall of Coaches.', 'New game'))) return;
     nav('newgame');
@@ -105,6 +108,14 @@ export function TitleScreen(_p: { params: Record<string, any> }) {
         {ready ? <Btn kind="primary big" class="wide" onClick={() => reset('hub')}>Continue</Btn> : <Btn kind="primary big" class="wide" onClick={fresh}>New Game</Btn>}
         <div class={`titlegrid ${small.length % 2 ? 'odd' : ''}`}>{small}</div>
         {upd && <Btn kind="good" class="wide" onClick={() => updateNow(flush)}>Update available: reload</Btn>}
+        {!told && rank != null && ready && (
+          <Modal onClose={() => tell(false)}>
+            <h2>YOU ARE ON THE BOARD</h2>
+            <div>{ready.coach.name} is #{rank} on the world leaderboard, with your best career. Only your coach name and career numbers are shown; leave any time in Settings.</div>
+            <div class="row"><Btn kind="primary" onClick={() => { tell(false); nav('board'); }}>See the board</Btn><Btn onClick={() => tell(false)}>OK</Btn></div>
+            <Btn kind="small" onClick={() => tell(true)}>Take me off</Btn>
+          </Modal>
+        )}
       </div>
     </div>
   );
