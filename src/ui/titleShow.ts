@@ -15,7 +15,9 @@ const FLOOR = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 /** Which side of the rim a drive from spot s goes up on (the middle alternates by player). */
 const rimSide = (s: number, i: number) => (SPOTS[s][0] < HOOP.x ? -1 : SPOTS[s][0] > HOOP.x ? 1 : i % 2 ? 1 : -1);
 const rimSpot = (s: number, i: number) => (rimSide(s, i) < 0 ? 10 : 11);
-export interface Act { x: number; y: number; lift: number; pose: Pose; run: number; face: number; hands?: { x: number; y: number }[]; offArm?: 'down' | 'out' | 'up' }
+export interface Act { x: number; y: number; lift: number; pose: Pose; run: number; face: number; hands?: { x: number; y: number }[]; offArm?: 'down' | 'out' | 'up'; tuck?: number; up?: boolean }
+/** The dunk contest's moves. */
+export type DunkMove = 'twohand' | 'onehand' | 'reverse' | 'windmill' | 'spin' | 'legs';
 export interface Ball { x: number; y: number; z: number }
 export interface ShowFrame { acts: Act[]; balls: Ball[]; kick: number; shake: number }
 
@@ -62,30 +64,50 @@ function jumper(x: number, y: number, u: number, deep: boolean): Out {
 }
 
 /** To the rim and back: a layup, a two-hand dunk that hangs on the rim, or a one-hand slam. */
-function attack(i: number, u: number, t: number, kind: 'layup' | 'dunk' | 'dunk1', from: number): Out {
+function attack(i: number, u: number, t: number, kind: 'layup' | 'dunk' | 'dunk1', from: number, move: DunkMove = 'twohand'): Out {
   const [sx, sy] = SPOTS[from], [ex, ey] = SPOTS[rimSpot(from, i)];
   const side = rimSide(from, i);
-  const dunk = kind !== 'layup', hang = kind === 'dunk';
+  const dunk = kind !== 'layup', hang = kind === 'dunk' && (move === 'twohand' || move === 'reverse');
+  const flashy = dunk && move !== 'twohand' && move !== 'onehand';
   const rx = HOOP.x + side * (dunk ? 4 : 10), ry = HOOP.y + (dunk ? 10 : 14);
   const a: Act = { x: sx, y: sy, lift: 0, pose: 'dribble', run: -1, face: 0 };
   let ball: Ball = { x: sx + 4, y: sy + 1, z: 10 }, kick = 0, shake = 0;
-  const peak = dunk ? 20 : 12, up = 0.4, at = 0.52, off = hang ? 0.66 : 0.58, down = hang ? 0.72 : 0.64;
+  // the flashy ones go higher and take a moment longer in the air
+  const peak = !dunk ? 12 : flashy ? 26 : 20, up = 0.38, at = flashy ? 0.56 : 0.52, off = hang ? 0.68 : at + 0.06, down = off + 0.06;
   if (u < up) {
     // the approach: a jog with the ball
     const f = ease(seg(u, 0, up));
     a.x = lerp(sx, rx, f); a.y = lerp(sy, ry, f); a.run = (t * JOG) % 1; a.face = Math.sign(rx - sx) || 1;
     ball = { x: a.x + (a.face < 0 ? -5 : 5), y: a.y + 1, z: 9 * Math.abs(Math.cos(t * 5)) };
   } else if (u < at) {
-    // the take-off, ball up to the rim
+    // the take-off, and the move in the air (the dunk contest's moves: the hands, the facing, the tuck sell it)
     const f = seg(u, up, at);
-    a.x = rx; a.y = ry; a.lift = Math.sin(f * Math.PI * 0.5) * peak; a.face = -side;
+    a.x = lerp(rx, HOOP.x + side * 2, f); a.y = ry; a.lift = Math.sin(f * Math.PI * 0.5) * peak; a.face = -side;
     a.pose = dunk ? 'jump' : 'layup';
-    if (dunk) { a.hands = [{ x: lerp(rx, HOOP.x, f), y: HOOP.y - RIM_Z - 5 * (1 - f) }]; a.offArm = kind === 'dunk1' ? 'out' : 'up'; }
-    ball = { x: lerp(rx, HOOP.x, f), y: lerp(ry, HOOP.y, f), z: lerp(20, RIM_Z + 7, f) };
+    if (!dunk) ball = { x: lerp(rx, HOOP.x, f), y: lerp(ry, HOOP.y, f), z: lerp(20, RIM_Z + 7, f) };
+    else {
+      const handZ = a.lift + 28, s2 = side < 0 ? 1 : -1;
+      let bx = a.x, bz = handZ;
+      if (move === 'windmill') { const ang = f * Math.PI * 3; bx = a.x + Math.sin(ang) * 9 * s2; bz = handZ - 6 - Math.cos(ang) * 9; }
+      else if (move === 'twohand') { bz = handZ + 1 + 3 * Math.min(1, f * 1.5); }
+      else if (move === 'onehand') { bx = a.x + (5 - 3 * f) * s2; bz = handZ - 4 + 6 * f; }
+      else if (move === 'reverse') { if (f > 0.55) a.face = side; bx = a.x + (f > 0.55 ? -3 : 2) * s2; bz = handZ + 1; }
+      else if (move === 'legs') { bx = a.x + 5 * Math.sin(f * Math.PI * 2); bz = Math.max(a.lift + 2, handZ - 20 * Math.sin(Math.min(1, f * 1.25) * Math.PI)); }
+      else { const q = Math.floor(f * 4) % 4; a.face = q === 1 ? 1 : q === 3 ? -1 : 0; a.up = q === 2; bx = a.x + 2 * (a.face || 1); bz = handZ - 3; }
+      // the last stretch: up to the rim for the slam
+      const toRim = seg(f, 0.82, 1);
+      bx = lerp(bx, HOOP.x, toRim); bz = lerp(bz, RIM_Z + 8, toRim);
+      ball = { x: bx, y: a.y, z: bz };
+      const hy = a.y - bz - 4;
+      a.hands = move === 'onehand' || move === 'windmill' ? [{ x: bx, y: hy }] : [{ x: bx - 2, y: hy }, { x: bx + 2, y: hy }];
+      a.offArm = move === 'windmill' ? 'out' : 'down';
+      a.tuck = move === 'legs' ? Math.round(4 * Math.sin(Math.min(1, f * 1.25) * Math.PI)) : flashy ? 1 : 0;
+      if (move === 'reverse') a.up = f > 0.55;
+    }
   } else if (u < down) {
     // through: the rim shakes on a dunk, and the two-hander hangs there a moment
     const f = seg(u, at, down);
-    a.x = rx; a.y = ry; a.face = -side;
+    a.x = HOOP.x + side * 2; a.y = ry; a.face = move === 'reverse' ? side : -side; a.up = move === 'reverse';
     const hold = seg(u, at, off) < 1;
     a.lift = hold ? peak : lerp(peak, 0, seg(u, off, down));
     a.pose = dunk ? 'jump' : 'layup';
@@ -97,7 +119,8 @@ function attack(i: number, u: number, t: number, kind: 'layup' | 'dunk' | 'dunk1
   } else {
     // a fist pump, the ball scooped up, a step under the rim (the jog out comes next)
     const f = seg(u, down, 1), back = ease(seg(f, 0.25, 1));
-    a.x = lerp(rx, ex, back); a.y = lerp(ry, ey, back); a.face = Math.sign(ex - rx) || 0;
+    const lx = HOOP.x + side * 2; // where he landed
+    a.x = lerp(lx, ex, back); a.y = lerp(ry, ey, back); a.face = Math.sign(ex - lx) || 0;
     a.pose = f < 0.25 ? 'celebrate' : 'dribble'; a.run = f > 0.25 && f < 0.98 ? (t * JOG) % 1 : -1;
     ball = f < 0.25 ? { x: HOOP.x + side * 5, y: HOOP.y + 9, z: 0 } : { x: a.x + (a.face < 0 ? -5 : 5), y: a.y + 1, z: 9 * Math.abs(Math.cos(t * 5)) };
   }
@@ -147,7 +170,7 @@ function alleyOop(cut: number, cutFrom: number, passAt: number, u: number, t: nu
   return { cutter, passer, ownBall };
 }
 
-interface State { kind: Kind; t0: number; dur: number; at: number; to: number; partner: number }
+interface State { kind: Kind; t0: number; dur: number; at: number; to: number; partner: number; move: DunkMove }
 
 /** The warmup itself: five players, each deciding his own next move. Call frame(t) with the time in seconds. */
 export class Warmup {
@@ -164,8 +187,25 @@ export class Warmup {
   /** Somebody already going to the rim: the others wait their turn. */
   private rimBusy(me: number): boolean { return this.st.some((s, i) => i !== me && DRIVES.includes(s.kind)); }
 
-  private set(i: number, kind: Kind, t0: number, dur: number, at: number, to = at, partner = -1): void {
-    this.st[i] = { kind, t0, dur, at, to, partner };
+  private set(i: number, kind: Kind, t0: number, dur: number, at: number, to = at, partner = -1, move: DunkMove = 'twohand'): void {
+    this.st[i] = { kind, t0, dur, at, to, partner, move };
+  }
+  /** When each player's ball will reach the rim (for spacing the makes out). */
+  private rimTimes(me: number): number[] {
+    return this.st.flatMap((s, i) => {
+      if (i === me) return [];
+      const f = s.kind === 'three' || s.kind === 'mid' ? 0.64 : s.kind === 'cross' ? 0.46 + 0.54 * 0.64 : s.kind === 'oop' ? 0.53 : DRIVES.includes(s.kind) ? 0.54 : -1;
+      return f < 0 ? [] : [s.t0 + f * s.dur];
+    });
+  }
+  /** If a move starting now would put the ball at the rim within a beat of someone else's, wait first. */
+  private spaced(i: number, t: number, kind: Kind, dur: number, at: number): boolean {
+    const f = kind === 'three' || kind === 'mid' ? 0.64 : kind === 'cross' ? 0.46 + 0.54 * 0.64 : kind === 'oop' ? 0.53 : 0.54;
+    const mine = t + f * dur;
+    const clash = this.rimTimes(i).find(x => Math.abs(x - mine) < 0.9);
+    if (clash === undefined) return true;
+    this.set(i, 'idle', t, Math.abs(clash - mine) + 0.9 + this.rnd() * 0.4, at);
+    return false;
   }
   /** What he does next, from where he is (spot `at`), starting at time t. */
   private next(i: number, t: number): void {
@@ -187,20 +227,27 @@ export class Warmup {
       const mates = this.st.map((s, j) => ({ s, j })).filter(({ s, j }) => j !== i && s.kind === 'idle' && s.at < 10);
       if (mates.length) {
         const mate = this.pick(mates).j, dur = Math.max(5.6, dist(at, rimSpot(at, i)) / 36 / 0.44);
+        if (!this.spaced(i, t, 'oop', dur, at)) return;
         this.set(i, 'oop', t, dur, at, rimSpot(at, i), mate);
         this.set(mate, 'lob', t, dur, this.st[mate].at, this.st[mate].at, i);
         return;
       }
     }
-    if (canDrive && r < (deep ? 0.55 : 0.45)) {
-      const kind = this.pick<Kind>(['layup', 'dunk', 'dunk', 'dunk1']);
-      const base = kind === 'layup' ? 4.6 : kind === 'dunk' ? 5.6 : 5.2;
+    if (canDrive && r < (deep ? 0.6 : 0.5)) {
+      const kind = this.pick<Kind>(['layup', 'dunk', 'dunk', 'dunk']);
+      // mostly the flashy ones: it is a warmup, they are showing off
+      const move = this.pick<DunkMove>(['windmill', 'windmill', 'spin', 'spin', 'legs', 'legs', 'reverse', 'onehand', 'twohand']);
+      const base = kind === 'layup' ? 4.6 : 6;
       // a long way to the rim takes longer: the approach stays a jog
-      this.set(i, kind, t, Math.max(base, dist(at, rimSpot(at, i)) / 36 / 0.4), at, rimSpot(at, i));
+      const dur = Math.max(base, dist(at, rimSpot(at, i)) / 36 / 0.38);
+      if (!this.spaced(i, t, kind, dur, at)) return;
+      this.set(i, kind, t, dur, at, rimSpot(at, i), -1, move);
       return;
     }
-    if (r < 0.75 || at >= 10) this.set(i, three ? 'three' : 'mid', t, three ? 3.4 : 3.2, at);
-    else this.set(i, 'cross', t, 5.6, at);
+    const kind: Kind = r < 0.75 || at >= 10 ? (three ? 'three' : 'mid') : 'cross';
+    const dur = kind === 'three' ? 3.4 : kind === 'mid' ? 3.2 : 5.6;
+    if (!this.spaced(i, t, kind, dur, at)) return;
+    this.set(i, kind, t, dur, at);
   }
 
   frame(t: number): ShowFrame {
@@ -232,7 +279,7 @@ export class Warmup {
       } else if (s.kind === 'three' || s.kind === 'mid') outs[i] = jumper(x, y, u, s.kind === 'three');
       else if (s.kind === 'cross') outs[i] = cross(i, u, t, s.at);
       else if (s.kind === 'oop') outs[i] = idle(i, t, x, y);
-      else outs[i] = attack(i, u, t, s.kind, s.at);
+      else outs[i] = attack(i, u, t, s.kind as 'layup' | 'dunk' | 'dunk1', s.at, s.move);
     }
     // the alley-oop moves two players at once
     for (let i = 0; i < n; i++) {

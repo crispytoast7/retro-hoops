@@ -49,7 +49,7 @@ function Arena({ save }: { save: Save | null }) {
       drawHoop(g, Math.max(0, f.kick), f.shake, t, 0);
       const order = f.acts.map((a, i) => ({ a, i })).sort((x, y) => x.a.y - y.a.y);
       for (const { a, i } of order) {
-        drawPlayer(g, { x: a.x, y: a.y, player: five[i], jersey: colors.primary, trim: colors.secondary, run: a.run, face: a.face, up: a.pose !== 'celebrate' && a.pose !== 'catch', lift: a.lift, pose: a.pose, ...(a.hands ? { hands: a.hands, offArm: a.offArm ?? 'up' } : {}) });
+        drawPlayer(g, { x: a.x, y: a.y, player: five[i], jersey: colors.primary, trim: colors.secondary, run: a.run, face: a.face, up: a.up ?? (a.pose !== 'celebrate' && a.pose !== 'catch'), lift: a.lift, pose: a.pose, tuck: a.tuck, ...(a.hands ? { hands: a.hands, offArm: a.offArm ?? 'up' } : {}) });
       }
       for (const b of f.balls) drawBall(g, b.x, b.y, b.z);
       if (!still) raf = requestAnimationFrame(frame);

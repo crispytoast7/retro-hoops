@@ -28,6 +28,19 @@ describe('the title warmup', () => {
     }
   });
 
+  test('the makes are spaced out: the net never snaps twice within a beat', () => {
+    for (const seed of [4, 5, 6]) {
+      const w = new Warmup(5, seeded(seed)), dt = 1 / 60;
+      let last = -99, prevKick = 0, closest = 99;
+      for (let t = 0; t < 300; t += dt) {
+        const k = w.frame(t).kick;
+        if (k > 0.9 && prevKick < 0.5) { closest = Math.min(closest, t - last); last = t; }
+        prevKick = k;
+      }
+      expect(closest).toBeGreaterThan(0.6);
+    }
+  });
+
   test('a club with fewer than five never breaks it', () => {
     for (const n of [0, 1, 3]) { const w = new Warmup(n); expect(() => { for (let t = 0; t < 30; t += 0.5) w.frame(t); }).not.toThrow(); }
   });
