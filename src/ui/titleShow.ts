@@ -172,8 +172,8 @@ function alleyOop(cut: number, cutFrom: number, passAt: number, u: number, t: nu
 
 // ---- the easter egg: three balls stuck together on the rim --------------------------------------------
 export const EGG_DUR = 8;
-/** Where the three end up: wedged on the rim, side by side, one on top. */
-const STUCK: Ball[] = [{ x: HOOP.x - 3, y: HOOP.y, z: RIM_Z + 3 }, { x: HOOP.x + 3, y: HOOP.y, z: RIM_Z + 3 }, { x: HOOP.x, y: HOOP.y, z: RIM_Z + 9 }];
+/** Where the three end up: two jammed down in the net, the third wedged in the rim on top of them. */
+const STUCK: Ball[] = [{ x: HOOP.x - 2, y: HOOP.y, z: RIM_Z - 7 }, { x: HOOP.x + 2, y: HOOP.y, z: RIM_Z - 3 }, { x: HOOP.x, y: HOOP.y, z: RIM_Z + 2 }];
 interface Egg { t0: number; shooters: number[]; fixer: number; spots: number[]; fixFrom: number }
 /** Three jumpers a beat apart, the pile-up, "what?", the fixer goes up and knocks them loose, a laugh, balls home. */
 function eggFrame(e: Egg, t: number): { outs: Map<number, Out>; ownBall: Ball } {
@@ -199,7 +199,8 @@ function eggFrame(e: Egg, t: number): { outs: Map<number, Out>; ownBall: Ball } 
     // "wait, what?" then a laugh when it is fixed
     if (T >= 2.5 && T < 3.6) { a.pose = 'catch'; a.up = false; }
     if (T >= 5.1 && T < 6.1) a.pose = 'celebrate';
-    outs.set(p, { a, ball, kick: 0, shake: T >= 4.9 && T < 5.3 ? 0.6 : 0 });
+    // while they are stuck the net hangs stretched down with the weight
+    outs.set(p, { a, ball, kick: u >= 2.1 && T < 4.9 ? 0.75 : 0, shake: T >= 4.9 && T < 5.3 ? 0.6 : 0 });
   });
   // the fixer: jogs under the rim, goes up, swats the pile loose, lands, celebrates
   const [fx, fy] = SPOTS[e.fixFrom], rx = HOOP.x + 4, ry = HOOP.y + 12;

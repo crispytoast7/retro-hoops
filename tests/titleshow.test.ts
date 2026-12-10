@@ -48,7 +48,7 @@ describe('the title warmup', () => {
       const f = w.frame(t);
       f.acts.forEach((a, i) => { fastest = Math.max(fastest, Math.hypot(a.x - prev.acts[i].x, a.y - prev.acts[i].y) / dt); });
       // three balls up on the rim at once
-      if (f.balls.filter(b => b.z > 30 && Math.abs(b.x - 120) <= 4 && Math.abs(b.y - 44) < 1).length >= 3) stuckFrames++;
+      if (f.balls.filter(b => b.z > 20 && Math.abs(b.x - 120) <= 4 && Math.abs(b.y - 44) < 1).length >= 3) stuckFrames++;
       if (f.acts.some(a => a.pose === 'block' && a.lift > 18)) swats++;
       prev = f;
     }

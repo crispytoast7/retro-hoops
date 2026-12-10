@@ -8,7 +8,7 @@ import { dunkMade } from '../core/org/allstar';
 import type { Player } from '../core/types';
 import { sfx } from '../audio/sfx';
 import { drawText } from './font';
-import { HOOP, PAL, RIM_Z, TOP, VIEW_H, W, armEnd, drawBall, drawCrowd, drawHoop, drawPlayer, drawShadow, makeCourt } from './render';
+import { HOOP, PAL, RIM_Z, TOP, VIEW_H, W, armEnd, drawBall, drawCrowd, drawHoop, drawPlayer, drawShadow, makeCourt, raftersSpan } from './render';
 import type { CourtDesign, Pose } from './render';
 
 export interface DunkTheme { paint: string; accent: string; banners: number; wood?: { wood: string; wood2: string; grain: string }; design?: CourtDesign }
@@ -67,6 +67,8 @@ export class DunkShow {
   private scene: HTMLCanvasElement;
   private sg: CanvasRenderingContext2D;
   private court: HTMLCanvasElement;
+  /** Title banners in the rafters: the crowd leaves them room. */
+  private banners = 0;
   private raf = 0;
   private last = 0;
   private s!: DunkShowSetup;
@@ -110,6 +112,7 @@ export class DunkShow {
     this.scene = document.createElement('canvas'); this.scene.width = W; this.scene.height = VIEW_H;
     this.sg = this.scene.getContext('2d')!; this.sg.imageSmoothingEnabled = false;
     this.court = makeCourt(theme.paint, theme.accent, theme.banners, theme.wood, {}, theme.design);
+    this.banners = theme.banners;
     this.spr = document.createElement('canvas'); this.spr.width = SPR_W; this.spr.height = SPR_H;
     this.sprG = this.spr.getContext('2d')!; this.sprG.imageSmoothingEnabled = false;
     canvas.addEventListener('pointerdown', this.onDown);
@@ -539,7 +542,8 @@ export class DunkShow {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.drawImage(this.court, 0, 0);
     g.translate(0, TOP);
-    drawCrowd(g, this.time, this.phase === 'slam' || this.phase === 'cards' ? 100 : 80, '#ffd23c', '#ffffff', 0);
+    // the crowd leaves room for the club's banners in the rafters
+    drawCrowd(g, this.time, this.phase === 'slam' || this.phase === 'cards' ? 100 : 80, '#ffd23c', '#ffffff', raftersSpan(this.banners, 0).left);
     if (this.shake > 0) g.translate(Math.round((Math.random() - 0.5) * this.shake * 4), Math.round((Math.random() - 0.5) * this.shake * 4));
     this.drawFloor(g);
     // everyone on the floor, back to front, the basket in among them

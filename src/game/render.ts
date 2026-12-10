@@ -54,7 +54,8 @@ export function shade(hex: string, f: number): string {
 /** Pre-render the static court (floor, lines, paint) once per game. */
 /** What hangs from the rafters: a banner per title (with its year) on the left, retired numbers on the right. */
 export interface Rafters { years?: number[]; retired?: number[] }
-export const BANNERS_MAX = 10, JERSEYS_MAX = 6;
+// as many as fit before the backboard: a tenth would hang behind it
+export const BANNERS_MAX = 9, JERSEYS_MAX = 6;
 /** How far in from each side the rafters reach, so the crowd keeps clear of them. */
 export function raftersSpan(banners: number, retired = 0): { left: number; right: number } {
   return { left: banners ? 4 + Math.min(banners, BANNERS_MAX) * 11 : 0, right: retired ? W - 7 - Math.min(retired, JERSEYS_MAX) * 14 : W + 10 };

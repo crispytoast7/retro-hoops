@@ -1,5 +1,6 @@
 import { chaseText, recordChases } from '../core/org/records';
 import { chasesTonight } from '../core/org/marks';
+import { isRivalGame } from '../core/org/week';
 import { HEAT_CLASS, h2hText, heatLevel, peekRivalry, rivalStakes } from '../core/org/rivalry';
 import { allStarPending, allStarState, finishAllStar } from '../core/org/allstar';
 import { badgeOf } from '../core/badges';
@@ -197,6 +198,11 @@ export function HubScreen(_p: { params: Record<string, any> }) {
     // a milestone in reach tonight is worth playing: say so before simming it away
     const ch = what !== 'play' ? chasesTonight(save)[0] : null;
     if (ch && !(await confirmDialog(`${ch.text} tonight. Sim, and it happens without you?`, 'Sim anyway'))) return;
+    // the rivalry game is the one the fans care about: ask before handing it to the assistant
+    else if (!ch && what !== 'play' && g && isRivalGame(save, g)) {
+      const opp = save.teams[g.homeId === save.userTeamId ? g.awayId : g.homeId];
+      if (!(await confirmDialog(`This is your rivalry game against the ${opp.name}. Sim it anyway?`, 'Sim anyway'))) return;
+    }
     if (planWaiting) setAsk(what); else run(what);
   };
   const sponsor = sponsorOf(save);
