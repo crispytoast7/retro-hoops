@@ -52,3 +52,32 @@ export function Farewells({ save }: { save: Save }) {
     </>
   );
 }
+
+/** A summer without a farewell remembers one great from the past: one a summer, each of them once. */
+export function Tribute({ save }: { save: Save }) {
+  const t = save.offseason?.tribute;
+  const p = t ? save.players[t.id] : null;
+  if (!t || !p) return null;
+  const g = greatOf(save, p);
+  const club = save.teams[g.teamId];
+  const hof = save.hallOfFame.find(h => h.playerId === p.id);
+  const reb = g.career.orb + g.career.drb;
+  return (
+    <div class="farewell tribute" onClick={() => nav('player', { id: p.id })}>
+      <div class="fw-kicker">LEGENDS NIGHT</div>
+      <div class="fw-rank">#{t.rank}<span>ALL TIME</span></div>
+      <div class="fw-hero"><Sprite player={p} team={club} scale={3} /></div>
+      <div class="fw-name">{p.name.toUpperCase()}</div>
+      <div class="dim">{p.pos} · {g.seasons} seasons · {fullName(club)}{hof ? ` · retired in season ${hof.yearRetired}` : ''}</div>
+      <div class="fw-stats">
+        <div><b>{n(g.career.pts)}</b><span>POINTS</span></div>
+        <div><b>{n(reb)}</b><span>REBOUNDS</span></div>
+        <div><b>{n(g.career.ast)}</b><span>ASSISTS</span></div>
+        <div><b>{g.titles}</b><span>TITLES</span></div>
+      </div>
+      <div class="fw-line">{[g.mvps && `${g.mvps}x MVP`, g.fmvps && `${g.fmvps}x Finals MVP`, g.allLeague && `${g.allLeague}x All-League`].filter(Boolean).join(' · ') || 'One of the greats'}</div>
+      {g.withYou > 0 && <div class="gold fw-small">{g.withYou} season{g.withYou > 1 ? 's' : ''} with your {save.teams[save.userTeamId].name}.</div>}
+      <div class="dim fw-small">Every summer, the league remembers one of its greatest.</div>
+    </div>
+  );
+}

@@ -32,6 +32,8 @@ export interface ArcadeSetup {
   /** All-Star weekend: one player alone on the floor, one attempt. `offense[0]` is the contestant. */
   contest?: Contest;
   scenario?: Scenario;
+  /** A player chasing a milestone tonight: he gets the ball in the key moments (if he is on the floor). */
+  feature?: number;
   /** Consecutive makes this game by player id: hot hands aim steadier and draw a double team. */
   hot?: Record<number, number>;
   /** The team's heat: 1 heating up (everyone aims steadier), 2 on fire (steadier still, flames, a double team on the ball). */
@@ -432,6 +434,9 @@ export class Arcade {
     this.mv = { x: 0, y: 0 };
     this.phase = 'live';
     this.setupScenario(this.practice && setup.scenario !== 'freethrows' ? 'halfcourt' : setup.scenario ?? 'halfcourt');
+    // a milestone chase: he takes the place of whoever had the ball, so the play is the same, only it is his
+    const fi = setup.feature !== undefined && !this.practice && !setup.contest && this.scenario !== 'freethrows' ? this.off.findIndex(e => e.p.id === setup.feature) : -1;
+    if (fi >= 0 && fi !== this.handler) { const a = this.off[fi], h = this.off[this.handler]; [a.p, h.p] = [h.p, a.p]; }
     if (this.contest) {
       // alone on the floor: everyone else is kept out of sight and out of the play
       const c = this.contest;

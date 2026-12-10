@@ -1,4 +1,6 @@
 // Playing games, advancing weeks, playoffs.
+import { chasesTonight, settleMarks, snapshotMarks } from '../org/marks';
+import { RING_CREDITS, applyRingNight, ringNightDue } from '../org/rings';
 import { noteLegacy } from '../org/legacy';
 import { GAME_RECORD_FLOOR, settleRecords } from '../org/records';
 import { noteMeeting, noteSeries, rivalStakes, simFight } from '../org/rivalry';
@@ -125,6 +127,8 @@ export const SIM_PAY = 0.5;
  * `simmed`: he did not coach it himself, so the club's takings and his own XP are cut to SIM_PAY.
  */
 export function finishUserGame(save: Save, g: ScheduledGame, result: GameResult, highlights: string[], rng: Rng, objective?: Objective | null, simmed = false): PostGame {
+  // before the box score lands: who was chasing a milestone, and whether tonight was ring night
+  const chases = chasesTonight(save), marksBefore = snapshotMarks(save), rings = ringNightDue(save, g);
   applyGame(save, g, result, rng);
   const home = g.homeId === save.userTeamId;
   const my = home ? result.homeScore : result.awayScore, their = home ? result.awayScore : result.homeScore;
@@ -170,7 +174,8 @@ export function finishUserGame(save: Save, g: ScheduledGame, result: GameResult,
     if (simmed) { const f = simFight(save, g, rng); if (f) notes.push({ text: `It got heated: ${f}`, good: false }); }
   }
   // club records falling, and the chases worth a headline
-  for (const line of [...gameRecords, ...settleRecords(save)]) notes.push({ text: line, good: true });
+  for (const line of [...gameRecords, ...settleRecords(save), ...settleMarks(save, marksBefore, chases)]) notes.push({ text: line, good: true });
+  if (rings) { notes.push({ text: applyRingNight(save), good: true }); credits.push({ label: 'Ring night', amount: RING_CREDITS }); }
   // the record against every club, the heat with the rival, a grudge with anyone else
   const turned = noteMeeting(save, home ? g.awayId : g.homeId, won, Math.abs(my - their), !!g.playoff);
   if (turned) notes.push({ text: turned, good: true });

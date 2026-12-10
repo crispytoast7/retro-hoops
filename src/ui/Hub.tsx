@@ -1,4 +1,5 @@
 import { chaseText, recordChases } from '../core/org/records';
+import { chasesTonight } from '../core/org/marks';
 import { HEAT_CLASS, h2hText, heatLevel, peekRivalry, rivalStakes } from '../core/org/rivalry';
 import { allStarPending, allStarState, finishAllStar } from '../core/org/allstar';
 import { badgeOf } from '../core/badges';
@@ -192,7 +193,12 @@ export function HubScreen(_p: { params: Record<string, any> }) {
   // the weekly move is asked for on the way to the game, so nobody forgets it
   const [ask, setAsk] = useState<null | 'play' | 'sim' | 'week' | 'pick'>(null);
   const run = (what: 'play' | 'sim' | 'week' | 'pick') => { if (what === 'pick') return; if (what === 'play' && g) nav('game', { gameId: g.id }); else if (what === 'sim') sim('simGame'); else simWeek(); };
-  const go = (what: 'play' | 'sim' | 'week') => { if (planWaiting) setAsk(what); else run(what); };
+  const go = async (what: 'play' | 'sim' | 'week') => {
+    // a milestone in reach tonight is worth playing: say so before simming it away
+    const ch = what !== 'play' ? chasesTonight(save)[0] : null;
+    if (ch && !(await confirmDialog(`${ch.text} tonight. Sim, and it happens without you?`, 'Sim anyway'))) return;
+    if (planWaiting) setAsk(what); else run(what);
+  };
   const sponsor = sponsorOf(save);
   const [explain, setExplain] = useState<null | keyof typeof METER_HELP>(null);
   const fresh = save.phase !== 'offseason' ? freshRanking(save, prog(save).seen) : null;

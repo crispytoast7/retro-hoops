@@ -280,6 +280,15 @@ function ageAndRetire(save: Save, rng: Rng): void {
     }
     off.retired.push(id);
   }
+  // no great retired this summer: remember one from the past instead (the best not yet honored, one a summer)
+  if (!off.farewells?.length) {
+    const done = new Set(save.tributed ?? []);
+    const list = allTime(save, 25);
+    const i = list.findIndex(g => !g.active && !done.has(g.id) && !off.retired.includes(g.id));
+    if (i >= 0) { off.tribute = { id: list[i].id, rank: i + 1 }; (save.tributed ??= []).push(list[i].id); }
+  }
+  // a great who retires now has had his moment: no tribute for him later
+  for (const f of off.farewells ?? []) if (!(save.tributed ??= []).includes(f.id)) save.tributed.push(f.id);
 }
 
 /** Chances at each of the top three picks for the eight teams that missed the playoffs, worst record first. */

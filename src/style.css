@@ -129,6 +129,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .gline { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .leaders { margin-bottom: 10px; } .leaders .head { margin-bottom: 2px; }
 .farewell { position: relative; text-align: center; padding: 18px 14px 16px; margin-bottom: 12px; border: 4px solid var(--gold); background: radial-gradient(ellipse at 50% 30%, rgba(255,210,60,.22), transparent 60%), linear-gradient(180deg, #2a2340, #14121f); box-shadow: 0 0 0 4px var(--edge), 0 0 28px rgba(255,210,60,.25); animation: modalin .5s steps(6); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.farewell.tribute { border-color: #cfcaea; background: radial-gradient(ellipse at 50% 30%, rgba(207,202,234,.18), transparent 60%), linear-gradient(180deg, #24203a, #14121f); box-shadow: 0 0 0 4px var(--edge); }
+.tribute .fw-rank { color: #e6e3f5; text-shadow: 3px 3px 0 #5a5496, 6px 6px 0 var(--edge); }
+.ringnight, .chasecard { max-width: 330px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; border: 3px solid var(--gold); }
+.rn-banner { font-family: var(--head); font-size: 11px; line-height: 1.6; color: var(--edge); background: var(--gold); padding: 8px 12px 14px; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); animation: unroll .8s steps(8) both; transform-origin: top; }
+@keyframes unroll { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 .fw-kicker { font-family: var(--head); font-size: 10px; letter-spacing: 3px; color: var(--accent); text-shadow: none; }
 .fw-rank { font-family: var(--head); font-size: 30px; color: var(--gold); text-shadow: 3px 3px 0 #7a5a14, 6px 6px 0 var(--edge); line-height: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; animation: pop .6s steps(6); }
 .fw-rank span { font-size: 10px; color: var(--ink); text-shadow: none; letter-spacing: 2px; }
@@ -626,7 +631,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 @keyframes ring { 0%, 100% { transform: none; } 20% { transform: translateX(-3px) rotate(-1deg); } 40% { transform: translateX(3px) rotate(1deg); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
 .tierpop, .resultpop { display: inline-block; animation: pop .35s steps(4) both; }
 @media (prefers-reduced-motion: reduce) {
-  .farewell, .fw-rank, .fw-cup, .greats .item, .modal, .toast, .inbox .item, .inbox .dot, .badge, .meter .fill, .minibar i, .btn.pulse, .paper, .np-new, .np-score, .ring, .tierpop, .resultpop { animation: none !important; }
+  .rn-banner, .farewell, .fw-rank, .fw-cup, .greats .item, .modal, .toast, .inbox .item, .inbox .dot, .badge, .meter .fill, .minibar i, .btn.pulse, .paper, .np-new, .np-score, .ring, .tierpop, .resultpop { animation: none !important; }
 }
 .np-yours { border-left: 5px solid; padding-left: 8px; margin: 6px 0 2px -4px; background: rgba(255, 255, 255, .35); }
 .np-league .np-story { font-size: 16px; color: #4a4536; }

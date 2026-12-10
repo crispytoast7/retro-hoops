@@ -1,5 +1,7 @@
 import { QUARTER_SECONDS } from '../core/constants';
 import { Confetti } from './fx';
+import { chasesTonight } from '../core/org/marks';
+import { ringNightDue, ringWinners } from '../core/org/rings';
 import { BADGES, badgeOf } from '../core/badges';
 import { DESKTOP } from '../state/device';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -87,6 +89,9 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
   // read once: the edge is spent when the game ends
   const edge = useRef(edgeFor(save)).current;
   const info = useRef(intel(save, g)).current;
+  // tonight's milestone chase and ring night, as the game starts
+  const chases = useRef(chasesTonight(save)).current;
+  const rings = useRef(ringNightDue(save, g) ? ringWinners(save) : null).current;
   const [fast, setFast] = useState(false);
   const tipsRef = useRef<string[]>([]);
 
@@ -209,7 +214,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
             offColors: kitColors, defColors: (iAmHome ? away : home).colors,
             ocStars: me.staff.oc?.stars ?? 0, difficulty: save.settings.difficulty,
             perks: { shooting: perk(save, 'shooting') + (adjust === 'shoot' ? 2 : 0) + (edge?.kind === 'shoot' ? 1 : 0), handles: perk(save, 'handles'), passing: perk(save, 'passing'), rim: perk(save, 'rim') + (adjust === 'rim' ? 2 : 0) },
-            scenario: sc, fire: fireOf(heat), challenge: challenge(save), keys: DESKTOP,
+            scenario: sc, fire: fireOf(heat), challenge: challenge(save), keys: DESKTOP, feature: chases[0]?.playerId,
           });
           if (c.cancel) break;
           setPlaying(false);
@@ -346,6 +351,21 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
             <div class="bigcall">{away.name.toUpperCase()}<br />AT<br />{home.name.toUpperCase()}</div>
             {info.rival && (() => { const rv = peekRivalry(save), lv = rivalHeat(rv.heat); return <div class="head gold">RIVALRY GAME · <span class={HEAT_CLASS[lv]}>{lv}</span> · {h2hText(save, rv.teamId).toUpperCase()}</div>; })()}
             {edge && <div class="good" style={{ maxWidth: '330px' }}>EDGE · {edge.label}</div>}
+            {rings && (
+              <div class="panel ringnight">
+                <Confetti n={70} />
+                <div class="head gold">RING NIGHT</div>
+                <div class="rn-banner">CHAMPIONS<br />S{save.year - 1}</div>
+                <div style={{ fontSize: '18px' }}>{rings.length ? `Rings for ${rings.slice(0, 6).join(', ')}${rings.length > 6 ? ` and ${rings.length - 6} more` : ''}.` : 'The banner goes up for the champions.'}</div>
+              </div>
+            )}
+            {chases.length > 0 && (
+              <div class="panel chasecard">
+                <div class="head gold">MILESTONE CHASE</div>
+                {chases.slice(0, 2).map(c => <div style={{ fontSize: '19px' }}>{c.text}.</div>)}
+                <div class="dim" style={{ fontSize: '16px' }}>He gets the ball in the key moments.</div>
+              </div>
+            )}
             {early && (
               <div class="panel tutcard" style={{ fontSize: '20px' }}>
                 <div>You play the big moments. Score, and your team goes on a run.</div>

@@ -314,6 +314,8 @@ export interface OffseasonState {
   step: OffseasonStep;
   /** All-time greats (top 10 ever) who retired this summer, with where they rank: they get a farewell. */
   farewells?: { id: number; rank: number }[];
+  /** A summer without a farewell honors one great from the past instead (each one once). */
+  tribute?: { id: number; rank: number };
   /** Draft order as team ids (2 rounds, 32 entries) and index of the pick on the clock. */
   draftOrder: { teamId: number; round: 1 | 2; pick: number }[];
   /** Award stories held back until Awards Night is over. */
@@ -401,6 +403,10 @@ export interface Save {
   history: SeasonHistory[];
   records: RecordBook;
   hallOfFame: HallOfFamer[];
+  /** Retired greats who have had their summer tribute. */
+  tributed?: number[];
+  /** The season whose ring night has been held (the season after a title). */
+  ringNight?: number;
   offseason: OffseasonState | null;
   settings: Settings;
   /** Set when the owner fires the coach: team ids offering a job. */
