@@ -1644,8 +1644,9 @@ export class Arcade {
     const side = Math.random() < 0.5 ? 1 : -1;
     const sx = clamp(onD.x + (-hy / hl) * 9 * side, SIDE_L + 8, SIDE_R - 8), sy = onD.y + (hx / hl) * 9 * side;
     const roll = big.p.ratings.fin >= big.p.ratings.sht;
-    if (roll) this.send(big, [{ x: sx, y: sy, speed: 1.05, hold: 1.5, screen: true }, { x: HOOP.x + side * 10, y: HOOP.y + 18, speed: 1.05, hold: 0.8 }], side > 0 ? 'RB' : 'LB');
-    else this.send(big, [{ x: sx, y: sy, speed: 1.05, hold: 1.5, screen: true }], this.openSlot(['LW', 'RW', 'TOP', 'LS', 'RS'], big));
+    // a quick, solid screen, then a hard dive to the rim (or a quick pop out)
+    if (roll) this.send(big, [{ x: sx, y: sy, speed: 1.2, hold: 0.9, screen: true }, { x: HOOP.x + side * 10, y: HOOP.y + 18, speed: 1.55, hold: 0.8 }], side > 0 ? 'RB' : 'LB');
+    else this.send(big, [{ x: sx, y: sy, speed: 1.2, hold: 0.9, screen: true }], this.openSlot(['LW', 'RW', 'TOP', 'LS', 'RS'], big));
   }
 
   /** Arrange the floor for the situation this key moment starts from. */

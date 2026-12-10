@@ -176,10 +176,10 @@ export function AllStarScreen(_p: { params: Record<string, any> }) {
         <div class="mid">ALL-STAR WEEKEND<b>{stage === 'three' || stage === 'threeDone' ? 'THREE-POINT CONTEST' : stage === 'intro' ? `SEASON ${save.year}` : stage === 'done' ? 'RESULTS' : 'DUNK CONTEST'}</b></div>
         <div class="side r"><span class="pts">{stage === 'three' || stage === 'threeDone' ? three : stage === 'intro' || stage === 'done' ? '' : dunkTotal}</span></div>
       </div>
+      {onCourt && <div class={`coachline coachbar${stage === 'three' ? '' : ' off'}`}>{stage === 'three' && <>{ball.rack >= RACKS ? 'FROM THE LOGO · WORTH 3' : `${SPOT_NAMES[ball.rack]} · BALL ${ball.ball + 1} OF ${BALLS}${ball.ball === BALLS - 1 ? ' · MONEY BALL' : ''}`}{ball.hot ? ' · ON FIRE +1' : ''}</>}</div>}
       <div class="courtwrap" ref={wrap}>
         <canvas ref={canvas} style={{ display: onCourt ? undefined : 'none' }} />
         <canvas ref={stage2} style={{ display: onCourt ? 'none' : undefined, touchAction: 'none' }} />
-        {stage === 'three' && <div class="coachline">{ball.rack >= RACKS ? 'FROM THE LOGO · WORTH 3' : `${SPOT_NAMES[ball.rack]} · BALL ${ball.ball + 1} OF ${BALLS}${ball.ball === BALLS - 1 ? ' · MONEY BALL' : ''}`}{ball.hot ? ' · ON FIRE +1' : ''}</div>}
         {!playing && (
           <div class="overlay dimmed scroll">
             {stage === 'intro' && (

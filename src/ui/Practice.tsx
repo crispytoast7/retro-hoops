@@ -148,9 +148,9 @@ export function PracticeScreen(_p: { params: Record<string, any> }) {
         <div class="mid">{required ? 'TUTORIAL' : 'PRACTICE'}<b>{state === 'done' ? 'DONE' : `${step + 1} / ${DRILLS.length}`}</b></div>
         <div class="side r"><span>{state === 'done' ? '' : d.title}</span></div>
       </div>
+      <div class={`coachline coachbar${state === 'play' ? '' : ' off'}`}>{state === 'play' ? d.say[phase] ?? d.say.live : ''}</div>
       <div class="courtwrap" ref={wrap}>
         <canvas ref={canvas} />
-        {state === 'play' && <div class="coachline">{d.say[phase] ?? d.say.live}</div>}
         {state !== 'play' && (
           <div class="overlay dimmed">
             {state === 'done' ? (

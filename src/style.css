@@ -127,6 +127,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .overlay.scroll { justify-content: flex-start; overflow-y: auto; padding-top: 10px; }
 .overlay.scroll .bigcall { font-size: 13px; }
 .coachline { position: absolute; left: 6px; right: 6px; top: 6px; background: rgba(11,10,20,.88); border: 3px solid var(--gold); padding: 8px 10px; font-family: var(--head); font-size: 10px; line-height: 1.5; color: var(--gold); text-align: center; pointer-events: none; z-index: 3; }
+/* the same coach's line, but in its own strip above the court: it never covers the shot clock or the rim */
+.coachbar { position: static; flex: none; margin: 6px 6px 0; min-height: 52px; display: flex; align-items: center; justify-content: center; }
+.coachbar.off { visibility: hidden; }
+@media (min-width: 560px) { .coachbar { min-height: 37px; } }
 .bigcall { font-family: var(--head); font-size: 18px; color: var(--gold); text-shadow: 3px 3px 0 var(--edge); animation: pop .3s steps(4); }
 @keyframes pop { from { transform: scale(1.8); opacity: 0; } to { transform: none; opacity: 1; } }
 .ticker { background: var(--panel); border-top: 3px solid var(--edge); padding: 6px 10px calc(6px + var(--safe-bottom)); display: flex; flex-direction: column; gap: 4px; min-height: 104px; }
@@ -144,10 +148,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .floor .tbl { font-size: 17px; } .floor .tbl td { padding: 2px 3px; } .floor .stars svg { width: 10px; height: 10px; }
 @media (orientation: portrait) and (min-aspect-ratio: 1/3) and (max-aspect-ratio: 11/20) { .floor { display: block; } }
 @media (orientation: landscape) and (max-height: 520px) {
-  .game { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 38%); grid-template-rows: auto minmax(0, 1fr); }
+  .game { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 38%); grid-template-rows: auto auto minmax(0, 1fr); }
   .game .scorebar { grid-column: 1 / -1; padding-top: 4px; padding-bottom: 4px; }
-  .game .courtwrap { grid-column: 1; grid-row: 2; min-height: 0; }
-  .game .ticker { grid-column: 2; grid-row: 2; border-top: 0; border-left: 3px solid var(--edge); min-height: 0; }
+  .game .courtwrap { grid-column: 1; grid-row: 2 / 4; min-height: 0; }
+  .game .coachbar { grid-column: 2; grid-row: 2; margin: 6px; }
+  .game .ticker { grid-column: 2; grid-row: 3; border-top: 0; border-left: 3px solid var(--edge); min-height: 0; }
   .game .ticker .lines { height: auto; }
   .game .floor { display: none; }
 }
