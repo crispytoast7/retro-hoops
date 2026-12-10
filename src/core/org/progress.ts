@@ -23,6 +23,8 @@ export interface Progress {
   kits?: { home: string; away: string; rival: string | null };
   /** The floor you put together yourself (used when `court` is 'custom'): a wood and a pattern you have earned. */
   floor?: { wood: string; pattern: PatternId };
+  /** Floors you have paid to lay (as "wood:pattern"): free to go back to. */
+  laid?: string[];
   /** What sits in the center circle ('letters' unless you bought something else), and the logos bought. */
   logo?: string; logos?: string[];
   /** How each building is painted inside, and the styles bought. */
@@ -102,7 +104,7 @@ const SIM_TIP: Tip = { id: 'u_sim', title: 'Short on time?', text: ['You can Sim
  */
 export const WHATS_NEW: { id: string; text: string }[] = [
   { id: 'n_rooms', text: 'Facilities: open a building to walk inside. Each room changes as you upgrade, and you can paint it.' },
-  { id: 'n_floor2', text: 'Club > Look: lay your own floor from woods and patterns you have earned, and pick a center logo.' },
+  { id: 'n_floor2', text: 'Club > Look: build your floor from any wood and pattern you have earned, and pick a center logo.' },
   { id: 'n_tour', text: 'World leaderboard: open a coach to tour their buildings.' },
   { id: 'n_sim', text: 'Simming a game pays half the credits and half the XP. Play the ones that matter.' },
   { id: 'n_heat', text: 'The heat meter: score and stop them to heat up. ON FIRE makes your shooters deadly.' },
@@ -404,16 +406,44 @@ export function customCourt(wood: string, pattern: PatternId): CourtStyle {
   const w = woodCourt(wood), pt = PATTERNS.find(x => x.id === pattern) ?? PATTERNS[0];
   return { id: 'custom', name: pt.wood ? `${WOODS.find(x => x.id === wood)?.name ?? 'Maple'}, ${pt.name.toLowerCase()}` : pt.name === 'Night' ? 'Night Court' : 'The Blacktop', wood: w.wood, wood2: w.wood2, grain: w.grain, how: 'Your own.', ok: () => true, design: { ...pt.design } };
 }
-/** What the floor crew charges to lay a floor you put together. */
+/** The wood and pattern a floor is made of. */
+export function floorParts(c: CourtStyle): { wood: string; pattern: PatternId } {
+  const pattern = patternOf(c);
+  const w = WOODS.find(x => sameWood(woodCourt(x.id), c));
+  return { wood: w?.id ?? 'classic', pattern };
+}
+/** The finished floor that is exactly this wood and pattern, if there is one (the street and night courts match on pattern). */
+export function presetFor(wood: string, pattern: PatternId): CourtStyle | undefined {
+  const pt = PATTERNS.find(x => x.id === pattern);
+  return COURTS.find(c => patternOf(c) === pattern && (!pt?.wood || sameWood(c, woodCourt(wood))));
+}
+/** What earns a wood or a pattern: the first floor that has it. */
+export const woodHow = (id: string): string => COURTS.find(c => sameWood(c, woodCourt(id)) && c.design?.floor !== 'asphalt' && c.design?.floor !== 'neon')?.how ?? '';
+export const patternHow = (id: PatternId): string => COURTS.find(c => patternOf(c) === id)?.how ?? '';
+/** The floor as wood and pattern (what the picker shows), and its name. */
+export const myFloor = (save: Save): { wood: string; pattern: PatternId } => { const p = prog(save); return p.court === 'custom' && p.floor ? p.floor : floorParts(courtStyle(save)); };
+export const floorName = (wood: string, pattern: PatternId): string => presetFor(wood, pattern)?.name ?? customCourt(wood, pattern).name;
+/** Free to use: a finished floor you have earned, or one you have laid before. */
+export function floorFree(save: Save, wood: string, pattern: PatternId): boolean {
+  const pre = presetFor(wood, pattern);
+  return (!!pre && pre.ok(save)) || (prog(save).laid ?? []).includes(`${wood}:${pattern}`);
+}
+/** What the floor crew charges to lay a floor you put together (once: after that it is yours). */
 export const FLOOR_COST = 4;
-export function layFloor(save: Save, wood: string, pattern: PatternId): string | null {
-  if (!woodOk(save, wood)) return 'That wood is still locked.';
-  if (!patternOk(save, pattern)) return 'That pattern is still locked.';
-  const p = prog(save);
-  if (p.court === 'custom' && p.floor?.wood === wood && p.floor.pattern === pattern) return 'That is the floor you have.';
-  if (save.credits < FLOOR_COST) return `Needs ${FLOOR_COST} credits.`;
-  save.credits -= FLOOR_COST;
-  p.floor = { wood, pattern }; p.court = 'custom';
+export function setFloor(save: Save, wood: string, pattern: PatternId): string | null {
+  const pt = PATTERNS.find(x => x.id === pattern);
+  if (!pt) return 'No such pattern.';
+  if (pt.wood && !woodOk(save, wood)) return `That wood is still locked. ${woodHow(wood)}`.trim();
+  if (!patternOk(save, pattern)) return `That pattern is still locked. ${patternHow(pattern)}`.trim();
+  const p = prog(save), now = myFloor(save);
+  if (now.pattern === pattern && (!pt.wood || now.wood === wood)) return 'That is the floor you have.';
+  if (!floorFree(save, wood, pattern)) {
+    if (save.credits < FLOOR_COST) return `Needs ${FLOOR_COST} credits.`;
+    save.credits -= FLOOR_COST;
+    p.laid = [...(p.laid ?? []), `${wood}:${pattern}`];
+  }
+  const pre = presetFor(wood, pattern);
+  if (pre && pre.ok(save)) { p.court = pre.id; delete p.floor; } else { p.court = 'custom'; p.floor = { wood, pattern }; }
   return null;
 }
 

@@ -724,3 +724,4 @@ canvas.room { width: 100%; display: block; image-rendering: pixelated; border: 3
 .woodchip span { width: 16px; height: 12px; display: inline-block; border: 1px solid var(--edge); }
 canvas.logochip { width: 52px; height: 44px; image-rendering: pixelated; display: block; margin: 0 auto; }
 .kitnote { font-size: 13px; color: var(--gold); text-align: center; }
+.woodchip.locked { opacity: .45; border-style: dashed; }

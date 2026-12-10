@@ -1,7 +1,7 @@
 // The club's look: which floor the home court has, and which kit the team wears where.
 import { showPack } from '../state/support';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { COURTS, FLOOR_COST, KITS, LOGOS, PATTERNS, WOODS, courtFor, courtStyle, customCourt, kitChoice, layFloor, logoChoice, logoOwned, patternOf, patternOk, pickLogo, prog, woodOk } from '../core/org/progress';
+import { COURTS, FLOOR_COST, KITS, LOGOS, PATTERNS, WOODS, courtFor, customCourt, floorFree, floorName, kitChoice, logoChoice, logoOwned, myFloor, patternHow, patternOk, pickLogo, presetFor, prog, setFloor, woodHow, woodOk } from '../core/org/progress';
 import type { CourtStyle, KitSlot, KitStyle, PatternId } from '../core/org/progress';
 import type { Player, Save } from '../core/types';
 import { TOP, VIEW_H, W, drawCrowd, drawHoop, drawLogo, drawPlayer, makeCourt, raftersSpan } from '../game/render';
@@ -11,21 +11,6 @@ import { touch, useSave } from '../state/store';
 import { Btn, Panel, Screen, Tabs, toast } from './kit';
 
 const SLOTS: [KitSlot, string][] = [['home', 'HOME GAMES'], ['away', 'ROAD GAMES'], ['rival', 'RIVALRY GAMES']];
-
-/** One court per style, built once: the big preview and the little floor samples both draw from it. */
-function useCourts(save: Save, named: boolean): Map<string, HTMLCanvasElement> {
-  const me = save.teams[save.userTeamId];
-  return useMemo(() => {
-    const m = new Map<string, HTMLCanvasElement>();
-    const rafters = { years: me.titles, retired: (me.retired ?? []).map(r => r.num) };
-    for (const c of COURTS) {
-      const f = courtFor(save, me.id, c);
-      if (!named) delete f.design.wordmark;
-      m.set(c.id, makeCourt(me.colors.primary, me.colors.secondary, me.titles.length, f.wood, rafters, f.design));
-    }
-    return m;
-  }, [named, me.id]);
-}
 
 /** One floor, built for the preview: any style (yours, or one you are trying), with a logo in the middle. */
 function buildCourt(save: Save, c: CourtStyle, logo: string, named: boolean): HTMLCanvasElement {
@@ -76,17 +61,6 @@ function Preview({ save, court, kit }: { save: Save; court: HTMLCanvasElement; k
   return <canvas ref={ref} width={W} height={VIEW_H} class="lookcanvas" />;
 }
 
-/** A slice of the floor at the corner of the paint and the arc, so the list shows what each one looks like. */
-function FloorSample({ court }: { court: HTMLCanvasElement }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const g = ref.current!.getContext('2d')!;
-    g.imageSmoothingEnabled = false;
-    g.drawImage(court, 142, 78 + TOP, 90, 50, 0, 0, 90, 50);
-  }, [court]);
-  return <canvas ref={ref} width={90} height={50} class="floorsample" />;
-}
-
 function KitChip({ k, team, on, locked, onPick }: { k: KitStyle | null; team: { primary: string; secondary: string }; on: boolean; locked: boolean; onPick: () => void }) {
   const c = k ? k.colors(team) : null;
   return (
@@ -103,24 +77,23 @@ export function LookScreen(_p: { params: Record<string, any> }) {
   const me = save.teams[save.userTeamId];
   const [tab, setTab] = useState<'Court' | 'Kits'>('Court');
   const named = prog(save).floorName !== false;
-  const courts = useCourts(save, named);
-  const current = courtStyle(save);
   const choice = kitChoice(save);
-  // what the preview shows: the floor, logo and kit last looked at (locked ones too, so you can see what you are working toward)
-  const [look, setLook] = useState<{ court: CourtStyle; kit: string; slot: KitSlot; logo: string }>({ court: current, kit: choice.home, slot: 'home', logo: logoChoice(save) });
-  const p = prog(save);
-  const [mix, setMix] = useState<{ wood: string; pattern: PatternId }>(p.floor ?? { wood: WOODS.find(w => w.id === current.id) ? current.id : 'classic', pattern: patternOf(current) });
-  const shownCourt = useMemo(() => buildCourt(save, look.court, look.logo, named), [look.court, look.logo, named]);
-  const tryMix = (m: { wood: string; pattern: PatternId }) => { setMix(m); setLook(l => ({ ...l, court: customCourt(m.wood, m.pattern) })); sfx.click(); };
-  const mixOn = p.court === 'custom' && p.floor?.wood === mix.wood && p.floor.pattern === mix.pattern;
-  const mixDirty = !p.floor || p.floor.wood !== mix.wood || p.floor.pattern !== mix.pattern;
-  const mixOk = woodOk(save, mix.wood) && patternOk(save, mix.pattern);
+  // the floor as a wood and a pattern: what you have, and what you are trying on (locked ones too, to see what you are working toward)
+  const have = myFloor(save);
+  const [mix, setMix] = useState<{ wood: string; pattern: PatternId }>(have);
+  const [look, setLook] = useState<{ kit: string; slot: KitSlot; logo: string }>({ kit: choice.home, slot: 'home', logo: logoChoice(save) });
   const pat = PATTERNS.find(x => x.id === mix.pattern)!;
-  const lay = () => {
+  const trying = presetFor(mix.wood, mix.pattern) ?? customCourt(mix.wood, mix.pattern);
+  const shownCourt = useMemo(() => buildCourt(save, trying, look.logo, named), [mix.wood, mix.pattern, look.logo, named]);
+  const isMine = have.pattern === mix.pattern && (!pat.wood || have.wood === mix.wood);
+  const woodLocked = pat.wood && !woodOk(save, mix.wood), patLocked = !patternOk(save, mix.pattern);
+  const free = floorFree(save, mix.wood, mix.pattern);
+  const tryMix = (m: { wood: string; pattern: PatternId }) => { setMix(m); sfx.click(); };
+  const useFloor = () => {
     let err: string | null = null;
-    touch(s => { err = layFloor(s, mix.wood, mix.pattern); });
+    touch(s => { err = setFloor(s, mix.wood, mix.pattern); });
     if (err) { toast(err); return; }
-    sfx.coin(); toast('The new floor is down.', true);
+    if (free) sfx.select(); else { sfx.coin(); toast('The new floor is down. It is yours to come back to.', true); }
   };
   const tryLogo = (id: string) => {
     const l = LOGOS.find(x => x.id === id)!;
@@ -136,11 +109,6 @@ export function LookScreen(_p: { params: Record<string, any> }) {
   const kitOf = (id: string | null) => KITS.find(k => k.id === id) ?? null;
   const shownKit = (kitOf(look.kit) ?? KITS[0]).colors(me.colors);
 
-  const pickCourt = (c: CourtStyle) => {
-    setLook(l => ({ ...l, court: c }));
-    if (!c.ok(save)) { toast(`Locked. ${c.how}`); return; }
-    touch(s => { prog(s).court = c.id; }); sfx.select();
-  };
   const pickKit = (slot: KitSlot, k: KitStyle | null) => {
     const usual = slot === 'rival' ? choice.home : choice[slot];
     setLook(l => ({ ...l, kit: k?.id ?? usual, slot }));
@@ -153,7 +121,7 @@ export function LookScreen(_p: { params: Record<string, any> }) {
       <Panel team>
         <Preview save={save} court={shownCourt} kit={shownKit} />
         <div class="row between" style={{ marginTop: '4px' }}>
-          <span>{look.court.name}{look.court.ok(save) ? '' : ' (locked)'}</span>
+          <span>{floorName(mix.wood, mix.pattern)}{woodLocked || patLocked ? ' (locked)' : ''}</span>
           <span class="dim">{(kitOf(look.kit) ?? KITS[0]).name} kit</span>
         </div>
       </Panel>
@@ -161,54 +129,28 @@ export function LookScreen(_p: { params: Record<string, any> }) {
       {tab === 'Court' && (
         <>
           <Panel title="HOME FLOOR">
-            <div class="list">
-              {p.floor && (() => {
-                const mine = customCourt(p.floor.wood, p.floor.pattern), on = current.id === 'custom';
-                return (
-                  <div class={`item tap ${look.court.id === 'custom' && !mixDirty ? 'sel' : ''}`} onClick={() => { setLook(l => ({ ...l, court: mine })); setMix(p.floor!); if (!on) { touch(s => { prog(s).court = 'custom'; }); sfx.select(); } }}>
-                    <FloorSample court={buildCourt(save, mine, look.logo, named)} />
-                    <div class="grow"><div>Your floor</div><div class="dim" style={{ fontSize: '16px' }}>{mine.name}</div></div>
-                    {on ? <span class="tag good">IN USE</span> : <span class="tag">USE</span>}
-                  </div>
-                );
-              })()}
-              {COURTS.filter(c => c.how !== 'Support Pack.' || showPack()).map(c => {
-                const ok = c.ok(save), on = current.id === c.id;
-                return (
-                  <div class={`item tap ${look.court.id === c.id ? 'sel' : ''}`} style={{ opacity: ok ? 1 : 0.6 }} onClick={() => pickCourt(c)}>
-                    <FloorSample court={courts.get(c.id)!} />
-                    <div class="grow"><div>{c.name}</div>{!ok && <div class="dim" style={{ fontSize: '16px' }}>{c.how}</div>}</div>
-                    {on ? <span class="tag good">IN USE</span> : ok ? <span class="tag">USE</span> : <span class="tag">LOCKED</span>}
-                  </div>
-                );
+            <div class="dim" style={{ fontSize: '16px' }}>Pick a wood and a pattern. You earn more as you win.</div>
+            <div class="head dim" style={{ marginTop: '6px' }}>WOOD</div>
+            <div class="woodrow" style={{ opacity: pat.wood ? 1 : 0.4 }}>
+              {WOODS.filter(w => !['royal', 'ice', 'sunset'].includes(w.id) || showPack()).map(w => {
+                const c = COURTS.find(x => x.id === w.id)!, ok = woodOk(save, w.id);
+                return <button class={`woodchip ${pat.wood && mix.wood === w.id ? 'sel' : ''} ${ok ? '' : 'locked'}`} onClick={() => { tryMix({ wood: w.id, pattern: pat.wood ? mix.pattern : 'planks' }); if (!ok) toast(`${w.name} is locked. ${woodHow(w.id)}`); }}>
+                  <span style={{ background: `repeating-linear-gradient(90deg, ${c.wood} 0 6px, ${c.wood2} 6px 11px, ${c.grain} 11px 12px)` }} />{w.name}
+                </button>;
               })}
             </div>
-          </Panel>
-          <Panel title="YOUR OWN FLOOR">
-            <div class="dim" style={{ fontSize: '16px' }}>Any wood you have earned, with any pattern you have earned.</div>
-            {pat.wood && (
-              <>
-                <div class="head dim" style={{ marginTop: '6px' }}>WOOD</div>
-                <div class="woodrow">
-                  {WOODS.filter(w => !['royal', 'ice', 'sunset'].includes(w.id) || showPack()).map(w => {
-                    const c = COURTS.find(x => x.id === w.id)!, ok = woodOk(save, w.id);
-                    return <button class={`woodchip ${mix.wood === w.id ? 'sel' : ''}`} style={{ opacity: ok ? 1 : 0.45 }} title={ok ? w.name : `Locked. ${c.how}`} onClick={() => { tryMix({ ...mix, wood: w.id }); if (!ok) toast(`${w.name} is locked. ${c.how}`); }}>
-                      <span style={{ background: `repeating-linear-gradient(90deg, ${c.wood} 0 6px, ${c.wood2} 6px 11px, ${c.grain} 11px 12px)` }} />{w.name}
-                    </button>;
-                  })}
-                </div>
-              </>
-            )}
-            <div class="head dim" style={{ marginTop: '6px' }}>PATTERN</div>
+            <div class="head dim">PATTERN</div>
             <div class="woodrow">
               {PATTERNS.map(x => {
                 const ok = patternOk(save, x.id);
-                return <button class={`woodchip ${mix.pattern === x.id ? 'sel' : ''}`} style={{ opacity: ok ? 1 : 0.45 }} onClick={() => { tryMix({ ...mix, pattern: x.id }); if (!ok) toast(`${x.name} is locked. Earn a floor that has it.`); }}>{x.name}</button>;
+                return <button class={`woodchip ${mix.pattern === x.id ? 'sel' : ''} ${ok ? '' : 'locked'}`} onClick={() => { tryMix({ ...mix, pattern: x.id }); if (!ok) toast(`${x.name} is locked. ${patternHow(x.id)}`); }}>{x.name}</button>;
               })}
             </div>
-            <Btn kind={mixOk && !mixOn && save.credits >= FLOOR_COST ? 'primary' : ''} class="block" disabled={!mixOk || mixOn || save.credits < FLOOR_COST} onClick={lay}>
-              {mixOn ? 'This is your floor' : !mixOk ? 'Locked' : `Lay this floor · ◉ ${FLOOR_COST}`}
-            </Btn>
+            {isMine ? <Btn class="block" disabled>This is your floor</Btn>
+              : woodLocked || patLocked ? <Btn class="block" disabled>Locked: {woodLocked ? woodHow(mix.wood) : patternHow(mix.pattern)}</Btn>
+              : free ? <Btn kind="primary" class="block" onClick={useFloor}>Use this floor</Btn>
+              : <Btn kind={save.credits >= FLOOR_COST ? 'primary' : ''} class="block" disabled={save.credits < FLOOR_COST} onClick={useFloor}>New floor · ◉ {FLOOR_COST}</Btn>}
+            {!isMine && !woodLocked && !patLocked && !free && <div class="dim" style={{ fontSize: '15px', textAlign: 'center' }}>You pay once. After that, this floor is yours.</div>}
           </Panel>
           <Panel title="CENTER COURT">
             <div class="kitrow">
