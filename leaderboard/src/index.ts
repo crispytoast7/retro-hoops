@@ -6,7 +6,7 @@
 import { NAME_MAX, nameProblem } from '../../src/core/names/clean';
 
 interface Env { DB: D1Database }
-interface Look { skin: number; hair: number; hairColor: number; primary: string; secondary: string }
+interface Look { skin: number; hair: number; hairColor: number; primary: string; secondary: string; court?: string; club?: string; abbr?: string; titles?: number[] }
 interface Detail {
   clubs: { name: string; seasons: number; titles: number }[];
   coy: number; mvps: number; hofs: number;
@@ -63,7 +63,13 @@ function cleanLook(v: unknown): Look | null {
   const x = v as Record<string, unknown>, hex = (c: unknown) => (typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c) ? c : null);
   const primary = hex(x.primary), secondary = hex(x.secondary);
   if (!isInt(x.skin, 0, 4) || !isInt(x.hair, 0, 5) || !isInt(x.hairColor, 0, 4) || !primary || !secondary) return null;
-  return { skin: x.skin, hair: x.hair, hairColor: x.hairColor, primary, secondary };
+  const look: Look = { skin: x.skin, hair: x.hair, hairColor: x.hairColor, primary, secondary };
+  // the home court: a floor style by name, the club's name and short name on it, and the banners
+  if (typeof x.court === 'string' && /^[a-z]{2,12}$/.test(x.court)) look.court = x.court;
+  if (okName(x.club) && x.club.length <= 16) look.club = x.club;
+  if (typeof x.abbr === 'string' && /^[A-Z]{2,4}$/.test(x.abbr)) look.abbr = x.abbr;
+  if (Array.isArray(x.titles)) look.titles = x.titles.filter((y): y is number => isInt(y, 1, 500)).slice(0, 12);
+  return look;
 }
 
 async function idFor(key: unknown): Promise<string | null> {

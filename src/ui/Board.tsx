@@ -2,7 +2,8 @@
 // as their own coaches, in their clubs' colors; everyone else is a row with a tier badge; you are always shown.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Player } from '../core/types';
-import { TOP, W, drawCrowd, drawPlayer } from '../game/render';
+import { TOP, VIEW_H, W, drawCrowd, drawHoop, drawPlayer, makeCourt, raftersSpan } from '../game/render';
+import { COURTS } from '../core/org/progress';
 import { bestCareer, boardChoice, loadBoard, onBoard, setBoardChoice, syncBoard } from '../state/board';
 import type { BoardCache, BoardLook, BoardRow } from '../state/board';
 import { getSave, hasSave } from '../state/store';
@@ -48,6 +49,32 @@ function Crowd() {
   return <canvas ref={ref} width={W} height={64} class="bd-crowd" />;
 }
 
+/** His home court on a game night: his floor and club name, the crowd in his colors, the banners in the rafters. */
+function HomeCourt({ look }: { look: BoardLook }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const style = COURTS.find(c => c.id === look.court) ?? COURTS[0];
+    const years = (look.titles ?? []).slice(-12);
+    const court = makeCourt(look.primary, look.secondary, years.length, style, { years }, { ...style.design, ...(look.club && look.abbr ? { wordmark: { name: look.club, abbr: look.abbr } } : {}) });
+    const g = ref.current!.getContext('2d')!;
+    g.imageSmoothingEnabled = false;
+    const span = raftersSpan(years.length, 0);
+    let raf = 0; const t0 = performance.now();
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const frame = (now: number) => {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.drawImage(court, 0, 0);
+      g.translate(0, TOP);
+      drawCrowd(g, still ? 0.4 : (now - t0) / 1000, 92, look.primary, look.secondary, span.left, span.right);
+      drawHoop(g, 0, 0, 0, 0);
+      if (!still) raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} width={W} height={VIEW_H} class="homecourt" />;
+}
+
 /** One coach's career, opened from the board. */
 function CoachCard({ r, rank, onClose }: { r: BoardRow; rank: number; onClose: () => void }) {
   const d = r.detail;
@@ -63,6 +90,12 @@ function CoachCard({ r, rank, onClose }: { r: BoardRow; rank: number; onClose: (
             <div class="row" style={{ gap: '6px' }}><span class={`tierchip ${TIER_CLASS[r.tier] ?? 't0'}`}>{r.tier}</span><span class="bpts">{n(r.pts)}</span>{r.active && <span class="dim" style={{ fontSize: '16px' }}><span class="livedot" /> still coaching</span>}</div>
           </div>
         </div>
+        {r.look && (
+          <div class="hc-wrap">
+            <HomeCourt look={r.look} />
+            <div class="hc-label">{r.look.club ? `${r.look.club.toUpperCase()} HOME COURT` : 'HOME COURT'}</div>
+          </div>
+        )}
         <div class="fw-stats">
           <div><b>{r.titles}</b><span>TITLES</span></div>
           <div><b>{r.w}-{r.l}</b><span>RECORD</span></div>
