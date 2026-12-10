@@ -21,7 +21,7 @@ import { VIEW_H } from '../game/render';
 import { Arcade, SCENARIOS, Scenario } from '../game/arcade';
 import type { UserPossessionSetup } from '../core/sim/api';
 import { setCrowd, sfx, stopCrowd } from '../audio/sfx';
-import { act, getSave } from '../state/store';
+import { act, getSave, touchQuiet, flush } from '../state/store';
 import { Btn, FormTag, Stars, short } from './kit';
 import { announce } from '../game/announcer';
 import { HEAT_COLOR, HEAT_HELP, HEAT_NAMES, fireOf, heatAfterMoment, heatAfterRun, heatLevel } from '../game/heat';
@@ -150,6 +150,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
       lastQ = r.quarter;
       setLines(ls => [...ls.slice(-5), { text: r.text, cls: r.points > 0 ? (mine ? 'mine' : 'theirs') : '' }]);
       setScore({ home: r.homeScore, away: r.awayScore, q: r.quarter });
+      touchQuiet(s => { if (s.liveGame?.gameId === g.id) { s.liveGame.me = iAmHome ? r.homeScore : r.awayScore; s.liveGame.them = iAmHome ? r.awayScore : r.homeScore; } });
       if (clockEl.current) clockEl.current.textContent = fmtClock(r.clockEnd);
       arcade.setCrowd(live.crowd); setCrowdLevel(userCrowd()); setCrowd(live.crowd);
     };
@@ -167,6 +168,8 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
     let fought = false;
     const run = async () => {
       await new Promise<void>(res => { c.started = res; });
+      // from tip-off the game counts: leave it now and it is finished without you (a loss if you were behind)
+      touchQuiet(s => { s.liveGame = { gameId: g.id, me: 0, them: 0 }; }); void flush();
       sfx.whistle();
       let crunched = false;
       const when = (q: number, clock: number) => `${q > 4 ? 'OT' : `Q${q}`} · ${fmtClock(clock)}`;

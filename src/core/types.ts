@@ -417,6 +417,9 @@ export interface Save {
   ringNight?: number;
   /** The summer whose invite was turned down. */
   inviteDone?: number;
+  /** A game of yours being played right now, and the score when last seen: if it is left unfinished (a reload, the app
+   *  closed), it is finished without you, and a game you were losing is a loss. */
+  liveGame?: { gameId: number; me: number; them: number };
   /** What each club was expected to win this season (win share by team id), set as the season starts. */
   expect?: { year: number; pct: number[] };
   offseason: OffseasonState | null;

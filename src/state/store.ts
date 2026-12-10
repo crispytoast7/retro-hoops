@@ -52,6 +52,8 @@ export function act<T>(fn: (save: Save, rng: Rng) => T): T {
     scheduleSave();
   }
 }
+/** A change kept without redrawing anything (the score of a game in progress, noted as it goes). */
+export function touchQuiet(fn: (save: Save) => void): void { if (save) { fn(save); scheduleSave(); } }
 /** A change that needs no randomness. */
 export function touch(fn?: (save: Save) => void): void {
   fn?.(save!);

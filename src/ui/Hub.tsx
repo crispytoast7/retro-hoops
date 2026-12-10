@@ -194,6 +194,14 @@ export function HubScreen(_p: { params: Record<string, any> }) {
   // the weekly move is asked for on the way to the game, so nobody forgets it
   const [ask, setAsk] = useState<null | 'play' | 'sim' | 'week' | 'pick'>(null);
   const run = (what: 'play' | 'sim' | 'week' | 'pick') => { if (what === 'pick') return; if (what === 'play' && g) nav('game', { gameId: g.id }); else if (what === 'sim') sim('simGame'); else simWeek(); };
+  // a game you walked out of (a reload, the app closed, Back mid-game) is finished without you, now
+  useEffect(() => {
+    if (!save.liveGame) return;
+    // only the game he actually started, and only if it is still the next one to play
+    if (g?.id !== save.liveGame.gameId || g.played) { touch(s => { delete s.liveGame; }); return; }
+    const posts = act((s, rng) => advance(s, rng, 'simGame'));
+    if (posts.length) { toast('You left your last game: it was finished without you.'); nav('postgame', { post: posts[posts.length - 1], simmed: true }); }
+  }, []);
   const go = async (what: 'play' | 'sim' | 'week') => {
     // a milestone in reach tonight is worth playing: say so before simming it away
     const ch = what !== 'play' ? chasesTonight(save)[0] : null;

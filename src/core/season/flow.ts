@@ -127,6 +127,7 @@ export const SIM_PAY = 0.5;
  * `simmed`: he did not coach it himself, so the club's takings and his own XP are cut to SIM_PAY.
  */
 export function finishUserGame(save: Save, g: ScheduledGame, result: GameResult, highlights: string[], rng: Rng, objective?: Objective | null, simmed = false): PostGame {
+  if (save.liveGame?.gameId === g.id) delete save.liveGame; // played to the end
   // before the box score lands: who was chasing a milestone, and whether tonight was ring night
   const chases = chasesTonight(save), marksBefore = snapshotMarks(save), rings = ringNightDue(save, g);
   applyGame(save, g, result, rng);
@@ -222,7 +223,21 @@ export function finishUserGame(save: Save, g: ScheduledGame, result: GameResult,
 
 function simGame(save: Save, g: ScheduledGame, rng: Rng): PostGame | null {
   fixLineup(save, save.teams[g.homeId]); fixLineup(save, save.teams[g.awayId]);
-  const result = simulateGame(buildSetup(save, g, 0), rng);
+  const setup = buildSetup(save, g, 0);
+  let result = simulateGame(setup, rng);
+  // a game he walked out of: finished without him, and walking out while behind does not get him a win
+  const left = save.liveGame?.gameId === g.id ? save.liveGame : null;
+  if (left) {
+    delete save.liveGame;
+    const home = g.homeId === save.userTeamId;
+    const won = (r: typeof result) => (home ? r.homeScore > r.awayScore : r.awayScore > r.homeScore);
+    if (left.me < left.them) {
+      for (let i = 0; i < 30 && won(result); i++) result = simulateGame(setup, rng);
+      if (won(result)) result = { ...result, homeScore: result.awayScore, awayScore: result.homeScore };
+    }
+    const opp = save.teams[home ? g.awayId : g.homeId], my = home ? result.homeScore : result.awayScore, their = home ? result.awayScore : result.homeScore;
+    pushNews(save, 'team', `You left the game against the ${opp.name}${left.me < left.them ? ` down ${left.them - left.me}` : ''}: it was finished without you, ${my}-${their}.`, true, true);
+  }
   if (g.homeId === save.userTeamId || g.awayId === save.userTeamId) return finishUserGame(save, g, result, [], rng, null, true);
   applyGame(save, g, result, rng);
   return null;
