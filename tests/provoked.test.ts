@@ -23,7 +23,7 @@ describe('a rivalry game boils over after a poster or a crossover', () => {
     expect(rate(other.id)).toBe(0);
     r.heat = 30; const cool = rate(r.teamId);
     r.heat = 70; const hot = rate(r.teamId);
-    expect(cool).toBeGreaterThan(0.13); expect(cool).toBeLessThan(0.23);
+    expect(cool).toBeGreaterThan(0.04); expect(cool).toBeLessThan(0.1);
     expect(hot).toBeGreaterThan(cool);
     r.lastFight = { year: save.year, week: 1 };
     expect(rate(r.teamId)).toBe(0);

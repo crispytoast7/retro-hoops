@@ -135,8 +135,8 @@ export function provokedFight(save: Save, g: ScheduledGame, rng: Rng, byId: numb
   if (!mine || mine.injury || !theirs.length) return null;
   const hot = theirs.filter(p => p.trait === 'Hothead');
   const hotheads = hot.length + (mine.trait === 'Hothead' ? 1 : 0);
-  const chance = (r.heat >= 50 ? 0.28 : 0.18) * (1 + 0.5 * hotheads);
-  if (!rng.chance(Math.min(0.6, chance))) return null;
+  const chance = (r.heat >= 50 ? 0.12 : 0.07) * (1 + 0.5 * hotheads);
+  if (!rng.chance(Math.min(0.3, chance))) return null;
   return { mine: mine.id, theirs: (hot.length ? rng.pick(hot) : rng.pick(theirs)).id, at: 0 };
 }
 
