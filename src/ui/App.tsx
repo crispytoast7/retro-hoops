@@ -4,7 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { kickMusic, setTrack } from '../audio/music';
 import { unlockAudio } from '../audio/sfx';
 import { markTip, prog } from '../core/org/progress';
-import { applyUpdate, checkForUpdate, onUpdate, setCanAuto, updateWaiting } from '../state/pwa';
+import { updateNow, checkForUpdate, onUpdate, setCanAuto, updateWaiting } from '../state/pwa';
 import { onAndroidBack } from '../state/native';
 import { flush, hasSave, touch, useSave } from '../state/store';
 import { ConfirmHost, ToastHost } from './kit';
@@ -124,7 +124,7 @@ function UpdateBar() {
   return (
     <div class="updatebar">
       <span class="grow">A new version of Retro Hoops is ready.</span>
-      <button class="btn small good" onClick={() => { void flush().then(applyUpdate); }}>Update</button>
+      <button class="btn small good" onClick={() => updateNow(flush)}>Update</button>
     </div>
   );
 }

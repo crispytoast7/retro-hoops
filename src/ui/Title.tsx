@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { applyUpdate, onUpdate, updateWaiting } from '../state/pwa';
+import { updateNow, onUpdate, updateWaiting } from '../state/pwa';
 import { flush, hasSave, getSave } from '../state/store';
 import { loadHall } from '../state/hall';
 import { Btn, confirmDialog, fullName } from './kit';
@@ -26,7 +26,7 @@ export function TitleScreen(_p: { params: Record<string, any> }) {
         <Btn kind={ready ? '' : 'primary big'} onClick={fresh}>New Game</Btn>
         {hall > 0 && <Btn onClick={() => nav('hall')}>Hall of Coaches</Btn>}
         <Btn onClick={() => nav('settings')}>Settings</Btn>
-        {upd && <Btn kind="good" onClick={() => { void flush().then(applyUpdate); }}>Update available: reload</Btn>}
+        {upd && <Btn kind="good" onClick={() => updateNow(flush)}>Update available: reload</Btn>}
       </div>
     </div>
   );
