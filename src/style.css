@@ -116,7 +116,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .coachcard { display: flex; gap: 12px; align-items: center; border: 3px solid var(--gold); text-align: left; animation: modalin .3s steps(5); }
 .cc-sprite { width: 40px; height: 68px; image-rendering: pixelated; flex: none; }
 .cc-main { flex: 1; min-width: 0; }
-.cc-name { font-family: var(--head); font-size: 11px; color: var(--gold); text-shadow: none; }
+.cc-name { font-family: var(--head); font-size: 11px; color: var(--gold); text-shadow: none; display: flex; justify-content: space-between; gap: 8px; }
+.cc-rank { color: var(--ink); white-space: nowrap; }
+.boardlist .item { gap: 10px; align-items: center; }
+.boardlist .item.me { background: var(--panel2); outline: 3px solid var(--gold); }
+.brank { font-family: var(--head); font-size: 11px; color: var(--dim); min-width: 28px; text-align: right; text-shadow: none; }
+.bname { display: flex; gap: 6px; align-items: center; }
+.bline { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bpts { font-family: var(--head); font-size: 12px; color: var(--gold); text-shadow: none; }
 .cc-club { font-size: 19px; margin-top: 2px; }
 .cc-tier { display: flex; justify-content: space-between; gap: 8px; font-size: 18px; margin-top: 4px; }
 .cc-bar { height: 10px; background: var(--edge); border: 2px solid var(--edge); }

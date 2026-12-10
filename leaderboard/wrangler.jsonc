@@ -1,0 +1,13 @@
+{
+  // The world leaderboard: one small Worker and a D1 database. The game works without it.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "retro-hoops-board",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-09",
+  "routes": [{ "pattern": "retrohoops-api.austinf.me", "custom_domain": true }],
+  "workers_dev": false,
+  "d1_databases": [
+    { "binding": "DB", "database_name": "retro-hoops-board", "database_id": "5d66b875-6c91-4f87-8314-78321ef95306" }
+  ],
+  "observability": { "enabled": true }
+}

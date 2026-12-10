@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { updateNow, onUpdate, updateWaiting } from '../state/pwa';
 import { flush, hasSave, getSave } from '../state/store';
 import { loadHall } from '../state/hall';
+import { boardChoice, loadBoard, onBoard } from '../state/board';
 import { legacyOf } from '../core/org/legacy';
 import { courtFor } from '../core/org/progress';
 import type { Player, Save } from '../core/types';
@@ -73,13 +74,15 @@ export function TitleScreen(_p: { params: Record<string, any> }) {
   const [upd, setUpd] = useState(updateWaiting());
   const hall = loadHall().length;
   useEffect(() => onUpdate(() => setUpd(true)), []);
+  const [rank, setRank] = useState(() => (boardChoice() === 'yes' ? loadBoard()?.rank ?? null : null));
+  useEffect(() => onBoard(c => setRank(boardChoice() === 'yes' ? c.rank : null)), []);
   const fresh = async () => {
     if (ready && !(await confirmDialog('A new game is a new career: your name carries over, but your reputation and legacy start again from zero. This career stays in the Hall of Coaches.', 'New game'))) return;
     nav('newgame');
   };
   const l = ready ? legacyOf(ready) : null;
   const me = ready ? ready.teams[ready.userTeamId] : null;
-  const small = [hall > 0 && <Btn onClick={() => nav('hall')}>Hall of Coaches</Btn>, ready && <Btn onClick={fresh}>New Game</Btn>, <Btn onClick={() => nav('settings')}>Settings</Btn>].filter(Boolean);
+  const small = [<Btn onClick={() => nav('board')}>Leaderboard</Btn>, hall > 0 && <Btn onClick={() => nav('hall')}>Hall of Coaches</Btn>, ready && <Btn onClick={fresh}>New Game</Btn>, <Btn onClick={() => nav('settings')}>Settings</Btn>].filter(Boolean);
   return (
     <div class="screen title2">
       <div class="arenawrap"><Arena save={ready} /></div>
@@ -92,7 +95,7 @@ export function TitleScreen(_p: { params: Record<string, any> }) {
           <div class="panel coachcard">
             <CoachSprite save={ready} />
             <div class="cc-main">
-              <div class="cc-name">{ready.coach.name.toUpperCase()}</div>
+              <div class="cc-name"><span>{ready.coach.name.toUpperCase()}</span>{rank != null && <span class="cc-rank">#{rank} WORLD</span>}</div>
               <div class="dim cc-club">{fullName(me)} · Season {ready.year} · {me.record.w}-{me.record.l}</div>
               <div class="cc-tier"><span>{l.tier}</span><span class="dim">{l.next ? `${l.next.need} to ${l.next.name}` : `${l.pts} pts`}</span></div>
               <div class="cc-bar"><div style={{ width: `${l.pct}%` }} /></div>

@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { NAME_MAX, nameProblem } from '../core/names/clean';
 import { loadMe, saveMe } from '../state/coach';
+import { boardChoice, setBoardChoice } from '../state/board';
 import type { Difficulty } from '../core/types';
 import { setMusic } from '../audio/music';
 import { setSound, sfx } from '../audio/sfx';
@@ -37,6 +38,17 @@ function SaveSettings() {
         <div class="dim" style={{ fontSize: '17px', marginTop: '6px' }}>Every week your assistant maintains run-down facilities, spends level-up points, replaces injured starters and uses scouting reports. Trades, signings, the draft and every big decision stay yours.</div>
       </Panel>
     </>
+  );
+}
+
+/** On the world leaderboard or not. Off takes your row off the board. */
+function BoardSetting() {
+  const [on, setOn] = useState(boardChoice() === 'yes');
+  return (
+    <Panel title="WORLD LEADERBOARD">
+      <Tabs tabs={['On', 'Off'] as const} value={on ? 'On' : 'Off'} onChange={v => { setOn(v === 'On'); void setBoardChoice(v === 'On', hasSave() ? getSave() : null); }} />
+      <div class="dim" style={{ fontSize: '17px', marginTop: '6px' }}>On: your coach name and best career are on the board. Off: they come off it.</div>
+    </Panel>
   );
 }
 
@@ -110,6 +122,7 @@ export function SettingsScreen(_p: { params: Record<string, any> }) {
         <Tabs tabs={['Normal', 'Large'] as const} value={big ? 'Large' : 'Normal'} onChange={setText} />
       </Panel>
       <CoachName />
+      <BoardSetting />
       {has && <SaveSettings />}
       <Panel title="YOUR SAVE">
         <div class="dim" style={{ fontSize: '17px', marginBottom: '8px' }}>The game saves by itself on this device.</div>
