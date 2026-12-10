@@ -124,6 +124,22 @@ export function rollFight(save: Save, g: ScheduledGame, rng: Rng, moments: numbe
   return { mine: pick(mine).id, theirs: pick(theirs).id, at: rng.int(3, Math.max(3, moments - 2)) };
 }
 
+/** Right after one of yours posterizes or crosses up one of theirs in a rivalry game, tempers can go: far likelier
+ *  than out of nowhere (and hotter rivalries, hotheads, likelier still). Not twice in a season. */
+export function provokedFight(save: Save, g: ScheduledGame, rng: Rng, byId: number | undefined): Fight | null {
+  const r = peekRivalry(save);
+  const opp = g.homeId === save.userTeamId ? g.awayId : g.homeId;
+  if (opp !== r.teamId || g.playoff || (r.lastFight && r.lastFight.year === save.year)) return null;
+  const mine = byId !== undefined ? save.players[byId] : undefined;
+  const theirs = save.teams[opp].lineup.map(id => save.players[id]).filter((p): p is Player => !!p && !p.injury);
+  if (!mine || mine.injury || !theirs.length) return null;
+  const hot = theirs.filter(p => p.trait === 'Hothead');
+  const hotheads = hot.length + (mine.trait === 'Hothead' ? 1 : 0);
+  const chance = (r.heat >= 50 ? 0.28 : 0.18) * (1 + 0.5 * hotheads);
+  if (!rng.chance(Math.min(0.6, chance))) return null;
+  return { mine: mine.id, theirs: (hot.length ? rng.pick(hot) : rng.pick(theirs)).id, at: 0 };
+}
+
 /** The coach's call when it boils over. Standing by him: both thrown out, his next game too, a fine; the room and the fans love it. */
 export function settleFight(save: Save, f: Fight, stand: boolean): string {
   const r = rivalry(save);

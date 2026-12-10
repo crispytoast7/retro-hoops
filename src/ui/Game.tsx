@@ -13,6 +13,7 @@ import { Rng } from '../core/rng';
 import { CONTROLLED_POSSESSIONS, finishUserGame, startLiveGame, PostGame } from '../core/season/flow';
 import { HEAT_CLASS, Fight, h2hText, heatLevel as rivalHeat, peekRivalry, rollFight, settleFight } from '../core/org/rivalry';
 import { FightScene } from '../game/fight';
+import { provokedFight } from '../core/org/rivalry';
 import { boxStat, recordTargets } from '../core/org/records';
 import type { PossessionResult } from '../core/sim/api';
 import type { Team } from '../core/types';
@@ -245,15 +246,19 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
           const call = now > was && now >= 2 ? `${HEAT_NAMES[now]}!` : now < was && was >= 2 ? 'COOLED OFF' : '';
           if (call) { setSwing({ text: call, color: HEAT_COLOR[now] }); await sleep(now === 3 ? 1200 : 900); setSwing(null); }
           await celebrate();
-          if (fight && !fought && moments >= fight.at && !c.skip) {
+          // a poster dunk or a crossover that drops a man is how a rivalry game boils over
+          const provoked = !fought && !c.skip && (res.highlights.includes('posterdunk') || res.highlights.includes('ankles'))
+            ? provokedFight(save, g, new Rng(((save.rng ^ (g.id * 7919) ^ (moments * 104729)) + 11) >>> 0), madeBy ?? res.outcome.events.find(e => e.t === 'shot')?.by) : null;
+          const brawl = provoked ?? (fight && !fought && moments >= fight.at && !c.skip ? fight : null);
+          if (brawl) {
             fought = true;
             sfx.whistle();
-            setOverlay({ kind: 'fight', fight });
+            setOverlay({ kind: 'fight', fight: brawl });
             const stand = await new Promise<boolean>(res => { c.fight = res; });
             c.fight = null;
             if (c.cancel) break;
-            const text = act(s2 => settleFight(s2, fight, stand));
-            if (stand) live.eject([fight.mine, fight.theirs]);
+            const text = act(s2 => settleFight(s2, brawl, stand));
+            if (stand) live.eject([brawl.mine, brawl.theirs]);
             setLines(ls => [...ls.slice(-5), { text, cls: stand ? 'theirs' : '' }]);
             setOverlay(null);
           }
