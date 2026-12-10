@@ -159,7 +159,7 @@ export function BoardScreen(_p: { params: Record<string, any> }) {
       {rows.length > 0 && <Podium rows={rows} open={setOpen} />}
 
       {rank != null && mine && (
-        <div class="bd-you">
+        <div class="bd-you tap" onClick={() => { const i = rows.findIndex(r => r.me); if (i >= 0) setOpen(i); }}>
           <div class="bd-yourank">#{rank}</div>
           <div class="grow" style={{ minWidth: 0 }}>
             <div class="gold">YOU · {mine.name}</div>

@@ -6,13 +6,10 @@ import { boardChoice, boardTold, loadBoard, markBoardTold, onBoard } from '../st
 import { legacyOf } from '../core/org/legacy';
 import { courtFor } from '../core/org/progress';
 import type { Player, Save } from '../core/types';
-import { HOOP, RIM_Z, TOP, VIEW_H, W, drawBall, drawCrowd, drawHoop, drawPlayer, makeCourt, raftersSpan } from '../game/render';
+import { TOP, VIEW_H, W, drawBall, drawCrowd, drawHoop, drawPlayer, makeCourt, raftersSpan } from '../game/render';
+import { showFrame } from './titleShow';
 import { Btn, Modal, confirmDialog, fullName } from './kit';
 import { nav, reset } from './router';
-
-/** Where the five stand while they shoot around, and who faces which way. */
-const SPOTS: [number, number, number][] = [[120, 132, 0], [64, 102, 1], [176, 106, -1], [90, 176, 0], [154, 170, 0]];
-const CYCLE = 2.6; // seconds per shot
 
 /** Five made-up players for a first visit, before there is a club. */
 const GUESTS = [0, 1, 2, 3, 4].map(i => ({ id: -10 - i, num: [3, 11, 24, 7, 32][i], look: { skin: (i * 2 + 1) % 5, hair: (i * 3) % 6, hairColor: i % 5, height: [1, 0, 2, 1, 2][i] } }) as unknown as Player);
@@ -38,28 +35,18 @@ function Arena({ save }: { save: Save | null }) {
     const t0 = performance.now();
     const frame = (now: number) => {
       const t = still ? 0.9 : (now - t0) / 1000;
-      const k = Math.floor(t / CYCLE), u = (t % CYCLE) / CYCLE; // which shot, and how far through it
-      const who = k % five.length, [sx, sy] = SPOTS[who];
+      const f = showFrame(t, five.length);
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.drawImage(court, 0, 0);
       g.translate(0, TOP);
       drawCrowd(g, t, fans, colors.primary, colors.secondary, span.left, span.right);
-      // the shot: rises from his hands (0-0.08), flies (0.08-0.5), drops through the net (0.5-0.62), then bounces away
-      let bx = sx, by = sy, bz = 18, kick = 0;
-      if (u < 0.08) bz = 14 + u * 60;
-      else if (u < 0.5) {
-        const f = (u - 0.08) / 0.42;
-        bx = sx + (HOOP.x - sx) * f; by = sy + (HOOP.y - sy) * f;
-        bz = 19 + (RIM_Z + 4 - 19) * f + Math.sin(f * Math.PI) * (28 + Math.hypot(HOOP.x - sx, HOOP.y - sy) * 0.18);
-      } else if (u < 0.62) { bx = HOOP.x; by = HOOP.y; bz = RIM_Z + 4 - ((u - 0.5) / 0.12) * 14; kick = 1 - (u - 0.5) / 0.3; }
-      else { const f = (u - 0.62) / 0.38; bx = HOOP.x + (sx - HOOP.x) * f * 0.8; by = HOOP.y + 6 + (sy - HOOP.y) * f * 0.8; bz = Math.abs(Math.sin(f * Math.PI * 3)) * 14 * (1 - f); kick = Math.max(0, 1 - (u - 0.5) / 0.3); }
-      drawHoop(g, Math.max(0, kick), 0, t, 0);
-      const order = five.map((p, i) => ({ p, i })).sort((a, b) => SPOTS[a.i][1] - SPOTS[b.i][1]);
-      for (const { p, i } of order) {
-        const shooting = i === who && u < 0.12;
-        drawPlayer(g, { x: SPOTS[i][0], y: SPOTS[i][1], player: p, jersey: colors.primary, trim: colors.secondary, run: -1, face: SPOTS[i][2], up: true, lift: shooting ? Math.sin((u / 0.12) * Math.PI) * 6 : 0, armsUp: shooting });
+      // the hoop goes behind anyone standing below it, in front of no one
+      drawHoop(g, Math.max(0, f.kick), f.shake, t, 0);
+      const order = f.acts.map((a, i) => ({ a, i })).sort((x, y) => x.a.y - y.a.y);
+      for (const { a, i } of order) {
+        drawPlayer(g, { x: a.x, y: a.y, player: five[i], jersey: colors.primary, trim: colors.secondary, run: a.run, face: a.face, up: a.pose !== 'celebrate' && a.pose !== 'catch', lift: a.lift, pose: a.pose, ...(a.hands ? { hands: a.hands, offArm: 'up' as const } : {}) });
       }
-      drawBall(g, bx, by, bz);
+      drawBall(g, f.ball.x, f.ball.y, f.ball.z);
       if (!still) raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
