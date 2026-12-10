@@ -5,7 +5,7 @@ import { FA_DAYS, HARD_LIMIT, MAX_CONTRACT_YEARS, MIN_SALARY, ROSTER_MAX, ROSTER
 import { askingContract } from '../core/gm/value';
 import { advanceOffseason, draftDone, expiringPlayers, faNextDay, faOver, resignPlayer } from '../core/offseason/offseason';
 import { payroll, signingPath, statusOf } from '../core/org/finance';
-import { acceptOffer, offerExpectation, stayPut } from '../core/org/jobs';
+import { acceptOffer, offerExpectation, offerPerks, stayPut } from '../core/org/jobs';
 import { JerseyAsk } from './JerseyAsk';
 import type { JobOffer } from '../core/org/jobs';
 import { teamStrength } from '../core/gm/value';
@@ -327,6 +327,25 @@ function offersOf(save: Save): JobOffer[] {
 }
 const FINISH_SHORT: Record<string, string> = { none: 'missed the playoffs', R1: 'out in round one', SF: 'lost in the semis', F: 'lost in the final', champ: 'champions' };
 /** The phone ringing: each club, what it has, what it expects, and the choice to stay. */
+/** Their roster, before you say yes: the eight best, with age and contract. */
+function OfferRoster({ save, teamId }: { save: Save; teamId: number }) {
+  const [open, setOpen] = useState(false);
+  const t = save.teams[teamId];
+  const ps = t.roster.map(id => save.players[id]).filter((p): p is Player => !!p).sort((a, b) => ovr(b) - ovr(a));
+  if (!open) return <Btn kind="small" onClick={() => setOpen(true)}>See their roster ({ps.length})</Btn>;
+  return (
+    <div class="list" style={{ marginTop: '4px' }}>
+      {ps.slice(0, 8).map(p => (
+        <div class="item tap" onClick={() => nav('player', { id: p.id })}>
+          <span class="tag pos">{p.pos}</span><span class="grow nowrap">{p.name}</span><span class="dim">{p.age}</span><Stars v={ovr(p)} />
+        </div>
+      ))}
+      {ps.length > 8 && <div class="dim" style={{ fontSize: '17px' }}>and {ps.length - 8} more</div>}
+      <Btn kind="small" onClick={() => setOpen(false)}>Hide roster</Btn>
+    </div>
+  );
+}
+
 function JobOffers({ save }: { save: Save }) {
   const offers = offersOf(save);
   if (!offers.length) return null;
@@ -360,8 +379,9 @@ function JobOffers({ save }: { save: Save }) {
               {star && <><span class="dim">· star:</span><NameLink id={star.id} name={star.name} /><Stars v={ovr(star)} /></>}
             </div>
             <div class="dim" style={{ fontSize: '18px' }}>{offerExpectation(o)}</div>
-            {o.bonus > 0 && <div class="gold" style={{ fontSize: '19px' }}>Signing bonus: ◉ +{o.bonus} credits</div>}
+            <div class="list offer-perks">{offerPerks(o).map(l => <div class="good" style={{ fontSize: '18px' }}>+ {l}</div>)}</div>
             {o.pitch && <div class="dim" style={{ fontSize: '18px' }}>"{o.pitch}"</div>}
+            <OfferRoster save={save} teamId={o.teamId} />
             <div style={{ height: '6px' }} />
             <Btn kind="primary" class="block" onClick={() => { void take(o); }}>Take the job</Btn>
           </Panel>

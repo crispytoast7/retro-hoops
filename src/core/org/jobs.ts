@@ -4,6 +4,9 @@
 import { teamStrength } from '../gm/value';
 import type { Rng } from '../rng';
 import type { Save, TeamSeason } from '../types';
+import { FACILITY_KEYS } from '../types';
+import { FACILITY_COST } from './economy';
+const FACILITY_MAX = FACILITY_COST.length - 1;
 import { bumpFans, bumpOwner, takeJob } from './people';
 import { pushNews, teamName } from './economy';
 
@@ -35,9 +38,30 @@ export function makeJobOffers(save: Save, rng: Rng, finish: TeamSeason['playoff'
 /** What the new club expects, in a line. */
 export const offerExpectation = (o: JobOffer): string => (o.kind === 'bigger' ? 'Expectations: high. Their owner wants a deep playoff run.' : 'Expectations: low. Their owner wants to see progress.');
 
+/** What comes with the job, besides the club: for a bigger club, better buildings and better pay; for a rebuild, a bonus and a pick. */
+export const BIGGER_PAY = 0.2;
+export function offerPerks(o: JobOffer): string[] {
+  return o.kind === 'bigger'
+    ? ['Every building one level up, freshly repaired', `+${Math.round(BIGGER_PAY * 100)}% pay for every game you coach here`]
+    : [`Signing bonus: ◉ +${o.bonus} credits`, 'An extra first-round pick in next year\'s draft', 'Titles here count 1.5x for your legacy'];
+}
+
 export function acceptOffer(save: Save, o: JobOffer): void {
   takeJob(save, o.teamId, false);
   save.credits += o.bonus;
+  const t = save.teams[o.teamId], stop = save.coach.stops[save.coach.stops.length - 1];
+  if (o.kind === 'bigger') {
+    for (const k of FACILITY_KEYS) { const f = t.facilities[k]; if (f) { f.level = Math.min(FACILITY_MAX, f.level + 1); f.condition = 100; } }
+    if (stop) stop.payBoost = BIGGER_PAY;
+  } else {
+    // the owner buys an extra first-round pick for next year, from a club in the middle of the table
+    const year = save.year + 1;
+    const sellers = save.teams.filter(x => x.id !== t.id).sort((a, b) => teamStrength(save, b) - teamStrength(save, a)).slice(4, 10);
+    for (const s of sellers) {
+      const i = s.picks.findIndex(p => p.year === year && p.round === 1);
+      if (i >= 0) { const [pk] = s.picks.splice(i, 1); t.picks.push(pk); pushNews(save, 'draft', `The ${t.name} get the ${s.name}' first-round pick for next year's draft, part of the deal that brought ${save.coach.name} in.`, true); break; }
+    }
+  }
   if (save.offseason) { save.offseason.offers = []; save.offseason.jobOffers = []; }
 }
 /** Turn them all down: the owner and fans like a coach who stays. */
@@ -46,6 +70,8 @@ export function stayPut(save: Save): void {
   if (!off?.offers?.length) return;
   const names = off.offers.map(o => teamName(save.teams[o.teamId]));
   bumpOwner(save, 5); bumpFans(save, 3);
+  const stop = save.coach.stops[save.coach.stops.length - 1];
+  if (stop) stop.turnedDown = (stop.turnedDown ?? 0) + 1;
   pushNews(save, 'team', `${save.coach.name} turns down the ${names.join(' and the ')} to stay with the ${teamName(save.teams[save.userTeamId])}.`, true);
   off.offers = []; off.jobOffers = [];
 }

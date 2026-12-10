@@ -266,7 +266,9 @@ export interface CoachCareer {
   w: number; l: number; playoffW: number; playoffL: number;
   titles: number; seasons: number; fired: number;
   /** `low`: the club was among the league's weakest when he took over; `afterFire`: the first job after a sacking. */
-  stops: { teamId: number; from: number; to: number | null; w: number; l: number; titles: number; low?: boolean; afterFire?: boolean }[];
+  stops: { teamId: number; from: number; to: number | null; w: number; l: number; titles: number; low?: boolean; afterFire?: boolean;
+    /** A bigger club pays more for every game (0.2 = +20%). */ payBoost?: number;
+    /** Offers turned down to stay at this club. */ turnedDown?: number }[];
   look: { skin: number; hair: number; hairColor: number };
 }
 

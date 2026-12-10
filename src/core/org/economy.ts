@@ -256,6 +256,9 @@ export function gameCredits(save: Save, result: GameResult, highlights: string[]
   const big = highlights.filter(h => h === 'dunk' || h === 'buzzer' || h === 'andone' || h === 'ankles' || h === 'perfect').length;
   if (big >= 3) out.push({ label: 'Highlight plays', amount: Math.min(3, Math.floor(big / 3)) });
   if (highlights.includes('buzzer')) out.push({ label: 'Buzzer beater', amount: 2 });
+  // a bigger club pays more for everything
+  const boost = save.coach.stops[save.coach.stops.length - 1]?.payBoost ?? 0;
+  if (boost > 0) { const sum = out.reduce((s, x) => s + x.amount, 0); if (sum > 0) out.push({ label: 'Big-club pay', amount: r2(sum * boost) }); }
   return out;
 }
 /** One-off payouts. Returns lines for anything newly earned. */

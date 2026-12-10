@@ -23,6 +23,8 @@ export const MILESTONES: Milestone[] = [
     done: s => s.history.some(h => h.userPlayoff === 'champ' && s.history.some(g => g.year === h.year + 1 && g.userPlayoff === 'champ')) },
   { id: 'bounce', text: 'Bounce back: make the playoffs after being fired', pts: 40,
     done: s => s.coach.stops.some(st => st.afterFire && seasonsAt(s, st).some(h => h.userPlayoff !== 'none')) },
+  { id: 'icon', text: 'Franchise icon: turn down an offer, then give that club five seasons', pts: 60,
+    done: s => s.coach.stops.some(st => (st.turnedDown ?? 0) > 0 && seasonsAt(s, st).length >= 5) },
   { id: 'loyal', text: 'Five seasons at one club', pts: 40, done: s => s.coach.stops.some(st => seasonsAt(s, st).length >= 5) },
   { id: 'two', text: 'Win titles at two clubs', pts: 80, done: s => s.coach.stops.filter(st => st.titles > 0).length >= 2 },
   { id: 'w250', text: '250 career wins', pts: 60, done: s => s.coach.w >= 250 },
@@ -38,7 +40,9 @@ export const TIERS = [
 /** Points: every win, more for playoff wins and titles, and each milestone reached. */
 export function legacyPoints(s: Save): number {
   const c = s.coach;
-  return c.w + c.playoffW * 3 + c.titles * 40 + MILESTONES.filter(m => m.done(s)).reduce((t, m) => t + m.pts, 0);
+  // a title won after taking over one of the weakest clubs counts half as much again
+  const lowTitles = c.stops.reduce((n, st, i) => n + (lowStart(s, st, i) ? st.titles : 0), 0);
+  return c.w + c.playoffW * 3 + c.titles * 40 + Math.min(lowTitles, c.titles) * 20 + MILESTONES.filter(m => m.done(s)).reduce((t, m) => t + m.pts, 0);
 }
 export function legacyOf(s: Save): { pts: number; tier: string; next: { name: string; need: number } | null; pct: number } {
   const pts = legacyPoints(s);
