@@ -6,7 +6,7 @@
 import { NAME_MAX, nameProblem } from '../../src/core/names/clean';
 
 interface Env { DB: D1Database }
-interface Look { skin: number; hair: number; hairColor: number; primary: string; secondary: string; court?: string; club?: string; abbr?: string; titles?: number[] }
+interface Look { skin: number; hair: number; hairColor: number; primary: string; secondary: string; court?: string; club?: string; abbr?: string; titles?: number[]; pat?: string; logo?: string; retired?: number[]; fac?: number[]; decor?: string[] }
 interface Detail {
   clubs: { name: string; seasons: number; titles: number }[];
   coy: number; mvps: number; hofs: number;
@@ -69,6 +69,12 @@ function cleanLook(v: unknown): Look | null {
   if (okName(x.club) && x.club.length <= 16) look.club = x.club;
   if (typeof x.abbr === 'string' && /^[A-Z]{2,4}$/.test(x.abbr)) look.abbr = x.abbr;
   if (Array.isArray(x.titles)) look.titles = x.titles.filter((y): y is number => isInt(y, 1, 500)).slice(0, 12);
+  // the floor pattern and centre logo they picked, and their buildings: levels and how each is painted
+  if (typeof x.pat === 'string' && /^[a-z]{2,10}$/.test(x.pat)) look.pat = x.pat;
+  if (typeof x.logo === 'string' && /^[a-z]{2,10}$/.test(x.logo)) look.logo = x.logo;
+  if (Array.isArray(x.retired)) look.retired = x.retired.filter((n): n is number => isInt(n, 0, 99)).slice(0, 6);
+  if (Array.isArray(x.fac) && x.fac.length === 6 && x.fac.every(n => isInt(n, 1, 5))) look.fac = x.fac as number[];
+  if (Array.isArray(x.decor) && x.decor.length === 6 && x.decor.every(d => typeof d === 'string' && /^[a-z]{2,10}$/.test(d))) look.decor = x.decor as string[];
   return look;
 }
 

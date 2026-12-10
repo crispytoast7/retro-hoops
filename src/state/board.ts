@@ -7,12 +7,15 @@ import type { CareerDetail } from '../core/org/legacy';
 import { loadHall } from './hall';
 import { isNative } from './native';
 import { loadMe } from './coach';
-import { courtStyle } from '../core/org/progress';
+import { courtStyle, decorOf, logoChoice, prog } from '../core/org/progress';
+import { FACILITY_KEYS } from '../core/types';
 
 export const BOARD_API = 'https://retrohoops-api.austinf.me';
 export interface BoardLook { skin: number; hair: number; hairColor: number; primary: string; secondary: string;
   /** His home court: the floor style, the club's name on it, and the title years in the rafters. */
-  court?: string; club?: string; abbr?: string; titles?: number[] }
+  court?: string; club?: string; abbr?: string; titles?: number[];
+  /** A floor they put together (the court is then its wood), the centre logo, retired numbers, and their buildings: levels and paint. */
+  pat?: string; logo?: string; retired?: number[]; fac?: number[]; decor?: string[] }
 export interface BoardRow { detail?: CareerDetail | null; name: string; pts: number; tier: string; titles: number; w: number; l: number; seasons: number; clubs: string[]; active: boolean; me?: boolean; look?: BoardLook | null }
 export interface BoardCache { at: number; rows: BoardRow[]; rank: number | null; total: number }
 
@@ -48,8 +51,20 @@ export function bestCareer(save: Save | null) {
   // how you look on the podium: your coach, in your club's colors
   const me = loadMe(save), team = save ? save.teams[save.userTeamId] : null;
   const look = me ? { ...me.look, primary: team?.colors.primary ?? '#ff8a3c', secondary: team?.colors.secondary ?? '#f4e9d0',
-    ...(save && team ? { court: courtStyle(save).id, club: team.name, abbr: team.abbr, titles: team.titles.slice(-12) } : {}) } : null;
+    ...(save && team ? clubLook(save) : {}) } : null;
   return { name: best.name, pts: best.pts, tier: best.tier, titles: best.titles, w: best.w, l: best.l, seasons: Math.max(1, best.seasons), clubs: best.clubs, active, look, detail: best.detail ?? null };
+}
+
+/** The club's side of the look: its floor, its banners and numbers, and its buildings for a tour. */
+function clubLook(save: Save): Partial<BoardLook> {
+  const team = save.teams[save.userTeamId], p = prog(save);
+  const custom = p.court === 'custom' && p.floor;
+  const logo = logoChoice(save);
+  return {
+    court: custom ? p.floor!.wood : courtStyle(save).id, ...(custom ? { pat: p.floor!.pattern } : {}), ...(logo !== 'letters' ? { logo } : {}),
+    club: team.name, abbr: team.abbr, titles: team.titles.slice(-12), retired: (team.retired ?? []).map(r => r.num).slice(0, 6),
+    fac: FACILITY_KEYS.map(k => Math.max(1, Math.min(5, team.facilities[k]?.level ?? 1))), decor: FACILITY_KEYS.map(k => decorOf(save, k)),
+  };
 }
 
 let busy: Promise<BoardCache | null> | null = null;

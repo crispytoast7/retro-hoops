@@ -694,3 +694,33 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .np-yours { border-left: 5px solid; padding-left: 8px; margin: 6px 0 2px -4px; background: rgba(255, 255, 255, .35); }
 .np-league .np-story { font-size: 16px; color: #4a4536; }
 .np-league .np-sec { color: #4a4536; border-bottom-color: #9a8f74; }
+
+/* ---- facility tour ---- */
+canvas.room { width: 100%; display: block; image-rendering: pixelated; border: 3px solid var(--edge); background: #14121f; }
+.tour-title { text-align: center; color: var(--gold); letter-spacing: 1px; }
+.tour-nav { display: flex; align-items: center; gap: 8px; }
+.tour-nav .btn { min-width: 44px; }
+.tour-name { text-align: center; letter-spacing: 1px; }
+.tour-dots { display: flex; justify-content: center; gap: 4px; margin-top: 3px; }
+.tour-dots i { width: 6px; height: 6px; background: var(--line); display: block; }
+.tour-dots i.on { background: var(--gold); }
+.decor-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+.decor-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; background: var(--bg); border: 2px solid var(--line); color: inherit; font: inherit; cursor: pointer; }
+.decor-chip.sel { border-color: var(--gold); }
+.decor-sw { width: 34px; height: 18px; border: 2px solid var(--edge); display: block; }
+.decor-name { font-size: 15px; line-height: 1.1; text-align: center; }
+.decor-cost { font-size: 14px; color: var(--gold); }
+.sw-auto { background: linear-gradient(90deg, #6a6470 33%, #b8ae98 33% 66%, var(--team, #2f6fd6) 66%); }
+.sw-team { background: var(--team, #2f6fd6); }
+.sw-classic { background: #d8ccb0; }
+.sw-retro { background: linear-gradient(180deg, #c8642a 55%, #7a3a1a 55% 70%, #f0c860 70% 80%, #c8642a 80%); }
+.sw-dark { background: #24222e; box-shadow: inset 0 -4px 0 var(--team, #2f6fd6); }
+.sw-marble { background: linear-gradient(135deg, #e8e4ec 40%, #c8c4d2 40% 46%, #e8e4ec 46%); box-shadow: inset 0 -3px 0 #d4a82a; }
+
+/* ---- your own floor and the center logo ---- */
+.woodrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.woodchip { display: flex; align-items: center; gap: 5px; padding: 4px 7px; background: var(--bg); border: 2px solid var(--line); color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
+.woodchip.sel { border-color: var(--gold); }
+.woodchip span { width: 16px; height: 12px; display: inline-block; border: 1px solid var(--edge); }
+canvas.logochip { width: 52px; height: 44px; image-rendering: pixelated; display: block; margin: 0 auto; }
+.kitnote { font-size: 13px; color: var(--gold); text-align: center; }

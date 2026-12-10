@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Player } from '../core/types';
 import { TOP, VIEW_H, W, drawCrowd, drawHoop, drawPlayer, makeCourt, raftersSpan } from '../game/render';
-import { COURTS } from '../core/org/progress';
+import { COURTS, PATTERNS } from '../core/org/progress';
+import { Tour, lookRooms } from './Tour';
 import { bestCareer, boardChoice, loadBoard, onBoard, setBoardChoice, syncBoard } from '../state/board';
 import type { BoardCache, BoardLook, BoardRow } from '../state/board';
 import { getSave, hasSave } from '../state/store';
@@ -54,8 +55,9 @@ function HomeCourt({ look }: { look: BoardLook }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const style = COURTS.find(c => c.id === look.court) ?? COURTS[0];
+    const pat = PATTERNS.find(p => p.id === look.pat);
     const years = (look.titles ?? []).slice(-12);
-    const court = makeCourt(look.primary, look.secondary, years.length, style, { years }, { ...style.design, ...(look.club && look.abbr ? { wordmark: { name: look.club, abbr: look.abbr } } : {}) });
+    const court = makeCourt(look.primary, look.secondary, years.length, style, { years, retired: look.retired ?? [] }, { ...(pat ? pat.design : style.design), ...(look.club && look.abbr ? { wordmark: { name: look.club, abbr: look.abbr } } : {}), ...(look.logo ? { logo: look.logo } : {}) });
     const g = ref.current!.getContext('2d')!;
     g.imageSmoothingEnabled = false;
     const span = raftersSpan(years.length, 0);
@@ -79,6 +81,9 @@ function HomeCourt({ look }: { look: BoardLook }) {
 function CoachCard({ r, rank, onClose }: { r: BoardRow; rank: number; onClose: () => void }) {
   const d = r.detail;
   const games = r.w + r.l;
+  const [tour, setTour] = useState(false);
+  // the tour takes the card's place, and closing it comes back to the card
+  if (tour && r.look?.fac) return <Tour rooms={lookRooms(r.look)} start="arena" title={r.look.club ? `HOME OF THE ${r.look.club.toUpperCase()}` : r.name.toUpperCase()} onClose={() => setTour(false)} />;
   return (
     <Modal onClose={onClose}>
       <div class="cc-card">
@@ -96,6 +101,7 @@ function CoachCard({ r, rank, onClose }: { r: BoardRow; rank: number; onClose: (
             <div class="hc-label">{r.look.club ? `${r.look.club.toUpperCase()} HOME COURT` : 'HOME COURT'}</div>
           </div>
         )}
+        {r.look?.fac && <Btn onClick={() => setTour(true)}>Tour their facilities</Btn>}
         <div class="fw-stats">
           <div><b>{r.titles}</b><span>TITLES</span></div>
           <div><b>{r.w}-{r.l}</b><span>RECORD</span></div>

@@ -69,6 +69,46 @@ export interface CourtDesign {
   wordmark?: { name: string; abbr: string };
   /** Seventies stripes down the aprons and across the paint. */
   stripes?: boolean;
+  /** A picture in the centre circle instead of the letters (see LOGO_ART). */
+  logo?: string;
+}
+
+/** Centre-court logos in pixels. o: outline, a: the club's second colour, b: the detail colour, h: a highlight. */
+export const LOGO_ART: Record<string, { rows: string[]; b: string; a?: string }> = {
+  star: { b: '#fff4b0', rows: [
+    '.......o.......', '......oao......', '......oao......', '.....oaaao.....', 'oooooaahaaooooo', 'oaaaaaahaaaaaao', '.oaaaaaaaaaaao.',
+    '..oaaaaaaaaao..', '...oaaaaaaao...', '...oaaaoaaao...', '..oaaao.oaaao..', '..oaao...oaao..', '.oaao.....oaao.', '.ooo.......ooo.'] },
+  flame: { b: '#ffd23c', rows: [
+    '......o......', '.....oao.....', '.....oaao....', '....oaaao....', '...oaaaaao...', '..oaaabaaao..', '..oaabbaaao.o', '.oaaabbbaaoao',
+    '.oaabbbbbaaao', 'oaaabbbbbaaao', 'oaabbbbbbbaao', 'oaabbhbbbbaao', '.oaabbbbbaao.', '..oaaabaaao..', '...ooooooo...'] },
+  bolt: { b: '#ffd23c', rows: [
+    '......oooo.', '.....oaao..', '....oaao...', '...oaao....', '..oaaaoooo.', '.oaaaaaaao.', '.ooooaaao..', '....oaao...',
+    '...oaao....', '..oaao.....', '.oaao......', '.oao.......', '.oo........'] },
+  ball: { b: '#1b1726', a: '#e07a30', rows: [
+    '....ooooo....', '..oaaabaaao..', '.oaaaabaaaao.', '.obaaabaaabo.', 'oaabaabaabaao', 'oaaabbbbbaaao', 'obbbbbbbbbbbo',
+    'oaaabbbbbaaao', 'oaabaabaabaao', '.obaaabaaabo.', '.oaaaabaaaao.', '..oaaabaaao..', '....ooooo....'] },
+  shield: { b: 'paint', rows: [
+    'ooooooooooooo', 'oaaaaaaaaaaao', 'oabbbbabbbbao', 'oabbbbabbbbao', 'oaaaaaaaaaaao', 'oabbbbabbbbao', 'oabbbbabbbbao',
+    '.oabbbabbbao.', '.oaaaaaaaaao.', '..oabbabbao..', '...oaaaaao...', '....oaaao....', '.....oao.....', '......o......'] },
+  diamond: { b: '#ffffff', rows: [
+    '......o......', '.....oao.....', '....oabao....', '...oaabaao...', '..oaaabaaao..', '.oaaaabaaaao.', 'oaaaaabaaaaao',
+    '.oaaaabaaaao.', '..oaaabaaao..', '...oaabaao...', '....oabao....', '.....oao.....', '......o......'] },
+  crown: { b: '#e04040', a: '#ffd23c', rows: [
+    '.o.....o.....o.', 'oao...oao...oao', 'oaao..oao..oaao', 'oaaao.oao.oaaao', 'oaaaaoaaaoaaaao', 'oaaaaaaaaaaaaao',
+    'oabaabaaabaabao', 'oaaaaaaaaaaaaao', 'ooooooooooooooo'] },
+};
+/** Draw a logo centred at (cx, bottom). */
+export function drawLogo(g: CanvasRenderingContext2D, id: string, cx: number, bottom: number, accent: string, paint: string, scale = 1): void {
+  const art = LOGO_ART[id];
+  if (!art) return;
+  const h = art.rows.length, w = art.rows[0].length;
+  const x0 = Math.round(cx - (w * scale) / 2), y0 = Math.round(bottom - h * scale);
+  const col: Record<string, string> = { o: '#0e0c18', a: art.a ?? accent, b: art.b === 'paint' ? paint : art.b, h: '#ffffff' };
+  for (let r = 0; r < h; r++) for (let k = 0; k < w; k++) {
+    const ch = art.rows[r][k];
+    if (ch === '.') continue;
+    g.fillStyle = col[ch]; g.fillRect(x0 + k * scale, y0 + r * scale, scale, scale);
+  }
 }
 /** The brightest true colour a club has, for lines that glow; a club in white and grey glows cyan. */
 function neonOf(accent: string, paint: string): string {
@@ -185,7 +225,10 @@ export function makeCourt(paint: string, accent: string, banners: number, wood?:
     const half = Math.floor(Math.sqrt(26 * 26 - (HALF_Y - y) * (HALF_Y - y)));
     g.fillStyle = floor === 'neon' ? shade(paint, 0.5) : paint; g.fillRect(HOOP.x - half, y, half * 2, 1);
   }
-  if (design.wordmark) {
+  if (design.logo && LOGO_ART[design.logo]) {
+    const ink = Math.abs(lum(accent) - lum(paint)) >= 0.28 ? accent : '#f4e9d0';
+    drawLogo(g, design.logo, HOOP.x, HALF_Y - 2, floor === 'neon' ? LC : ink, floor === 'neon' ? shade(paint, 0.5) : paint);
+  } else if (design.wordmark) {
     // the letters glow on the night court; elsewhere the second colour, unless it would vanish into the circle
     const ink = floor === 'neon' ? LC : Math.abs(lum(accent) - lum(paint)) >= 0.28 ? accent : '#f4e9d0';
     drawText(g, design.wordmark.abbr, HOOP.x, HALF_Y - 17, ink, { align: 'center', scale: 2, outline: '#0e0c18' });

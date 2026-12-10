@@ -1,6 +1,6 @@
 // Coach progression: feature unlocks, levels, perks, trophies, unlockable courts and kits.
 import { clamp, ovr } from '../ratings';
-import type { GameResult, Save } from '../types';
+import type { FacilityKey, GameResult, Save } from '../types';
 import { FACILITY_KEYS } from '../types';
 import { cal } from '../season/calendar';
 
@@ -21,6 +21,12 @@ export interface Progress {
   floorName?: boolean;
   /** Which kit to wear at home, on the road, and against the rival (null: whatever the venue says). */
   kits?: { home: string; away: string; rival: string | null };
+  /** The floor you put together yourself (used when `court` is 'custom'): a wood and a pattern you have earned. */
+  floor?: { wood: string; pattern: PatternId };
+  /** What sits in the center circle ('letters' unless you bought something else), and the logos bought. */
+  logo?: string; logos?: string[];
+  /** How each building is painted inside, and the styles bought. */
+  decor?: { owned: string[]; rooms: Partial<Record<FacilityKey, string>> };
 }
 /** The progress block, created on first use (older saves do not have it). */
 export function prog(save: Save): Progress {
@@ -95,6 +101,9 @@ const SIM_TIP: Tip = { id: 'u_sim', title: 'Short on time?', text: ['You can Sim
  * Add a line here whenever a new feature or explainer ships.
  */
 export const WHATS_NEW: { id: string; text: string }[] = [
+  { id: 'n_rooms', text: 'Facilities: open a building to walk inside. Each room changes as you upgrade, and you can paint it.' },
+  { id: 'n_floor2', text: 'Club > Look: lay your own floor from woods and patterns you have earned, and pick a center logo.' },
+  { id: 'n_tour', text: 'World leaderboard: open a coach to tour their buildings.' },
   { id: 'n_sim', text: 'Simming a game pays half the credits and half the XP. Play the ones that matter.' },
   { id: 'n_heat', text: 'The heat meter: score and stop them to heat up. ON FIRE makes your shooters deadly.' },
   { id: 'n_crunch', text: 'Close games go live in the last two minutes: you call every trip, at both ends.' },
@@ -327,7 +336,7 @@ export function checkTrophies(save: Save): string[] {
 
 // ---- court styles and kits -----------------------------------------------------------
 /** How a floor is laid beyond its wood colour. Plain data: the renderer draws it. */
-export interface FloorDesign { floor?: 'planks' | 'parquet' | 'asphalt' | 'neon'; twoTone?: boolean; stripes?: boolean }
+export interface FloorDesign { floor?: 'planks' | 'parquet' | 'asphalt' | 'neon'; twoTone?: boolean; stripes?: boolean; logo?: string }
 export interface CourtStyle { id: string; name: string; wood: string; wood2: string; grain: string; how: string; ok: (save: Save) => boolean; design?: FloorDesign }
 const MAPLE = { wood: '#d9a066', wood2: '#cf955a', grain: '#b97f47' };
 const HONEY = { wood: '#e8bd72', wood2: '#deb064', grain: '#c0924a' };
@@ -356,9 +365,113 @@ export const COURTS: CourtStyle[] = [
   { id: 'sunset', name: 'Sunset Parquet', wood: '#e08a4c', wood2: '#d47d40', grain: '#a85a2a', how: PACK, ok: () => supporter, design: { floor: 'parquet' } },
 ];
 export const courtStyle = (save: Save): CourtStyle => {
-  const c = COURTS.find(x => x.id === prog(save).court);
+  const p = prog(save);
+  if (p.court === 'custom' && p.floor) return customCourt(p.floor.wood, p.floor.pattern);
+  const c = COURTS.find(x => x.id === p.court);
   return c && c.ok(save) ? c : COURTS[0];
 };
+
+// ---- your own floor: any wood you have earned with any pattern you have earned ----------------
+export type PatternId = 'planks' | 'twotone' | 'stripes' | 'parquet' | 'asphalt' | 'neon';
+export const PATTERNS: { id: PatternId; name: string; design: FloorDesign; wood: boolean }[] = [
+  { id: 'planks', name: 'Plain boards', design: {}, wood: true },
+  { id: 'twotone', name: 'Two-tone', design: { twoTone: true }, wood: true },
+  { id: 'stripes', name: 'Stripes', design: { stripes: true }, wood: true },
+  { id: 'parquet', name: 'Parquet', design: { floor: 'parquet' }, wood: true },
+  { id: 'asphalt', name: 'Blacktop', design: { floor: 'asphalt' }, wood: false },
+  { id: 'neon', name: 'Night', design: { floor: 'neon', twoTone: true }, wood: false },
+];
+export const patternOf = (c: CourtStyle): PatternId => {
+  const d = c.design ?? {};
+  return d.floor === 'parquet' || d.floor === 'asphalt' || d.floor === 'neon' ? d.floor : d.stripes ? 'stripes' : d.twoTone ? 'twotone' : 'planks';
+};
+/** The woods: one per distinct finish among the floors (the street and night courts have none). */
+export const WOODS: { id: string; name: string }[] = [
+  { id: 'classic', name: 'Maple' }, { id: 'honey', name: 'Honey Oak' }, { id: 'slate', name: 'Slate' }, { id: 'walnut', name: 'Walnut' },
+  { id: 'parquet', name: 'Garden' }, { id: 'beach', name: 'Boardwalk' }, { id: 'gold', name: 'Gold' },
+  { id: 'royal', name: 'Royal Purple' }, { id: 'ice', name: 'Ice' }, { id: 'sunset', name: 'Sunset' },
+];
+const sameWood = (a: CourtStyle, b: CourtStyle): boolean => a.wood === b.wood && a.grain === b.grain;
+const woodCourt = (id: string): CourtStyle => COURTS.find(c => c.id === id) ?? COURTS[0];
+/** A wood is yours once any floor in that wood is. */
+export const woodOk = (save: Save, id: string): boolean => {
+  const w = woodCourt(id);
+  return COURTS.some(c => sameWood(c, w) && (c.design?.floor ?? 'planks') !== 'asphalt' && c.design?.floor !== 'neon' && c.ok(save));
+};
+/** A pattern is yours once any floor with it is. */
+export const patternOk = (save: Save, id: PatternId): boolean => id === 'planks' || COURTS.some(c => patternOf(c) === id && c.ok(save));
+export function customCourt(wood: string, pattern: PatternId): CourtStyle {
+  const w = woodCourt(wood), pt = PATTERNS.find(x => x.id === pattern) ?? PATTERNS[0];
+  return { id: 'custom', name: pt.wood ? `${WOODS.find(x => x.id === wood)?.name ?? 'Maple'}, ${pt.name.toLowerCase()}` : pt.name === 'Night' ? 'Night Court' : 'The Blacktop', wood: w.wood, wood2: w.wood2, grain: w.grain, how: 'Your own.', ok: () => true, design: { ...pt.design } };
+}
+/** What the floor crew charges to lay a floor you put together. */
+export const FLOOR_COST = 4;
+export function layFloor(save: Save, wood: string, pattern: PatternId): string | null {
+  if (!woodOk(save, wood)) return 'That wood is still locked.';
+  if (!patternOk(save, pattern)) return 'That pattern is still locked.';
+  const p = prog(save);
+  if (p.court === 'custom' && p.floor?.wood === wood && p.floor.pattern === pattern) return 'That is the floor you have.';
+  if (save.credits < FLOOR_COST) return `Needs ${FLOOR_COST} credits.`;
+  save.credits -= FLOOR_COST;
+  p.floor = { wood, pattern }; p.court = 'custom';
+  return null;
+}
+
+// ---- the center-court logo ------------------------------------------------------------------
+export interface LogoStyle { id: string; name: string; cost: number; how?: string; ok: (save: Save) => boolean }
+export const LOGOS: LogoStyle[] = [
+  { id: 'letters', name: 'Letters', cost: 0, ok: () => true },
+  { id: 'star', name: 'Star', cost: 3, ok: () => true },
+  { id: 'flame', name: 'Flame', cost: 3, ok: () => true },
+  { id: 'bolt', name: 'Lightning', cost: 3, ok: () => true },
+  { id: 'ball', name: 'Ball', cost: 3, ok: () => true },
+  { id: 'shield', name: 'Shield', cost: 4, ok: () => true },
+  { id: 'diamond', name: 'Diamond', cost: 4, ok: () => true },
+  { id: 'crown', name: 'Crown', cost: 5, how: 'Win a championship.', ok: s => s.coach.titles >= 1 },
+];
+export const logoOwned = (save: Save, id: string): boolean => id === 'letters' || (prog(save).logos ?? []).includes(id);
+export const logoChoice = (save: Save): string => { const l = prog(save).logo ?? 'letters'; return logoOwned(save, l) ? l : 'letters'; };
+/** Put a logo in the center circle, buying it first if it is new. */
+export function pickLogo(save: Save, id: string): string | null {
+  const l = LOGOS.find(x => x.id === id);
+  if (!l) return 'No such logo.';
+  const p = prog(save);
+  if (!logoOwned(save, id)) {
+    if (!l.ok(save)) return `Locked. ${l.how ?? ''}`.trim();
+    if (save.credits < l.cost) return `Needs ${l.cost} credits.`;
+    save.credits -= l.cost;
+    p.logos = [...(p.logos ?? []), id];
+  }
+  p.logo = id;
+  return null;
+}
+
+// ---- how the buildings are painted inside ---------------------------------------------------
+export interface DecorStyle { id: string; name: string; cost: number }
+export const DECORS: DecorStyle[] = [
+  { id: 'auto', name: 'As built', cost: 0 },
+  { id: 'team', name: 'Club colors', cost: 3 },
+  { id: 'classic', name: 'Cream', cost: 3 },
+  { id: 'retro', name: 'Seventies', cost: 4 },
+  { id: 'dark', name: 'Midnight', cost: 4 },
+  { id: 'marble', name: 'Marble', cost: 6 },
+];
+export const decorOwned = (save: Save, id: string): boolean => id === 'auto' || (prog(save).decor?.owned ?? []).includes(id);
+export const decorOf = (save: Save, k: FacilityKey): string => { const d = prog(save).decor?.rooms[k] ?? 'auto'; return decorOwned(save, d) ? d : 'auto'; };
+/** Paint a building in a style, buying the style first if it is new (then it is free for every building). */
+export function pickDecor(save: Save, k: FacilityKey, id: string): string | null {
+  const d = DECORS.find(x => x.id === id);
+  if (!d) return 'No such style.';
+  const p = prog(save);
+  p.decor ??= { owned: [], rooms: {} };
+  if (!decorOwned(save, id)) {
+    if (save.credits < d.cost) return `Needs ${d.cost} credits.`;
+    save.credits -= d.cost;
+    p.decor.owned.push(id);
+  }
+  p.decor.rooms[k] = id;
+  return null;
+}
 /** The floors other clubs play on: the plainer ones, picked once per club. */
 const CLUB_FLOORS = ['classic', 'twotone', 'honey', 'walnut', 'parquet', 'twotone', 'classic', 'slate'];
 /** Everything the renderer needs for a club's home floor: the wood, the pattern, its name on the floor. */
@@ -367,7 +480,8 @@ export function courtFor(save: Save, teamId: number, style?: CourtStyle): { wood
   const mine = teamId === save.userTeamId;
   const c = style ?? (mine ? courtStyle(save) : COURTS.find(x => x.id === CLUB_FLOORS[teamId % CLUB_FLOORS.length])!);
   const named = mine ? prog(save).floorName !== false : true;
-  return { wood: c, design: { ...c.design, ...(named && t ? { wordmark: { name: t.name, abbr: t.abbr } } : {}) } };
+  const logo = mine ? logoChoice(save) : 'letters';
+  return { wood: c, design: { ...c.design, ...(named && t ? { wordmark: { name: t.name, abbr: t.abbr } } : {}), ...(logo !== 'letters' ? { logo } : {}) } };
 }
 
 export interface KitStyle { id: string; name: string; how: string; ok: (save: Save) => boolean; colors: (c: { primary: string; secondary: string }) => { primary: string; secondary: string } }
