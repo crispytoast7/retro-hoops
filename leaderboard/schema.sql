@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS coaches (
   seasons INTEGER NOT NULL,
   clubs TEXT NOT NULL,
   active INTEGER NOT NULL,
-  updated INTEGER NOT NULL
+  updated INTEGER NOT NULL,
+  look TEXT
 );
 CREATE INDEX IF NOT EXISTS coaches_pts ON coaches (pts DESC, updated ASC);

@@ -6,7 +6,8 @@
 import { NAME_MAX, nameProblem } from '../../src/core/names/clean';
 
 interface Env { DB: D1Database }
-interface Entry { name: string; pts: number; tier: string; titles: number; w: number; l: number; seasons: number; clubs: string[]; active: boolean }
+interface Look { skin: number; hair: number; hairColor: number; primary: string; secondary: string }
+interface Entry { name: string; pts: number; tier: string; titles: number; w: number; l: number; seasons: number; clubs: string[]; active: boolean; look: Look | null }
 
 const ORIGINS = new Set(['https://retrohoops.austinf.me', 'capacitor://localhost', 'https://localhost', 'http://localhost', 'http://localhost:5173']);
 const TIERS: [string, number][] = [['Unknown', 0], ['Journeyman', 100], ['Respected', 250], ['Elite', 500], ['Legend', 900], ['Hall of Famer', 1400]];
@@ -29,7 +30,16 @@ function clean(e: unknown): Entry | string {
   // at most about 100 points a season from games and titles, plus every milestone (740)
   if (!isInt(x.pts, 0, 760 + seasons * 100)) return 'bad points';
   const clubs = Array.isArray(x.clubs) ? x.clubs.filter((c): c is string => typeof c === 'string' && /^[A-Za-z .'-]{1,24}$/.test(c)).slice(0, 16) : [];
-  return { name, pts: x.pts, tier: tierFor(x.pts), titles: x.titles, w: x.w, l: x.l, seasons, clubs, active: x.active === true };
+  return { name, pts: x.pts, tier: tierFor(x.pts), titles: x.titles, w: x.w, l: x.l, seasons, clubs, active: x.active === true, look: cleanLook(x.look) };
+}
+
+/** How the coach looks on the podium: the game's own sprite options and two club colors. */
+function cleanLook(v: unknown): Look | null {
+  if (!v || typeof v !== 'object') return null;
+  const x = v as Record<string, unknown>, hex = (c: unknown) => (typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c) ? c : null);
+  const primary = hex(x.primary), secondary = hex(x.secondary);
+  if (!isInt(x.skin, 0, 4) || !isInt(x.hair, 0, 5) || !isInt(x.hairColor, 0, 4) || !primary || !secondary) return null;
+  return { skin: x.skin, hair: x.hair, hairColor: x.hairColor, primary, secondary };
 }
 
 async function idFor(key: unknown): Promise<string | null> {
@@ -38,10 +48,10 @@ async function idFor(key: unknown): Promise<string | null> {
   return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-type Row = Omit<Entry, 'active' | 'clubs'> & { id: string; clubs: string; active: number };
+type Row = Omit<Entry, 'active' | 'clubs' | 'look'> & { id: string; clubs: string; active: number; look: string | null };
 async function board(env: Env) {
-  const { results } = await env.DB.prepare('SELECT id, name, pts, tier, titles, w, l, seasons, clubs, active FROM coaches ORDER BY pts DESC, updated ASC LIMIT ?').bind(TOP).all<Row>();
-  return results.map(r => ({ ...r, clubs: JSON.parse(r.clubs) as string[], active: !!r.active }));
+  const { results } = await env.DB.prepare('SELECT id, name, pts, tier, titles, w, l, seasons, clubs, active, look FROM coaches ORDER BY pts DESC, updated ASC LIMIT ?').bind(TOP).all<Row>();
+  return results.map(r => ({ ...r, clubs: JSON.parse(r.clubs) as string[], active: !!r.active, look: r.look ? (JSON.parse(r.look) as Look) : null }));
 }
 
 function cors(req: Request): Record<string, string> {
@@ -85,11 +95,11 @@ export default {
           const now = Date.now();
           // keep the best career: a lower one never replaces a higher one (a rename of the same one does)
           await env.DB.prepare(
-            `INSERT INTO coaches (id, name, pts, tier, titles, w, l, seasons, clubs, active, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `INSERT INTO coaches (id, name, pts, tier, titles, w, l, seasons, clubs, active, updated, look) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(id) DO UPDATE SET name = excluded.name, pts = excluded.pts, tier = excluded.tier, titles = excluded.titles, w = excluded.w,
-               l = excluded.l, seasons = excluded.seasons, clubs = excluded.clubs, active = excluded.active, updated = excluded.updated
+               l = excluded.l, seasons = excluded.seasons, clubs = excluded.clubs, active = excluded.active, updated = excluded.updated, look = excluded.look
              WHERE excluded.pts >= coaches.pts AND coaches.updated <= ?`,
-          ).bind(id, e.name, e.pts, e.tier, e.titles, e.w, e.l, e.seasons, JSON.stringify(e.clubs), e.active ? 1 : 0, now, now - MIN_GAP_MS).run();
+          ).bind(id, e.name, e.pts, e.tier, e.titles, e.w, e.l, e.seasons, JSON.stringify(e.clubs), e.active ? 1 : 0, now, e.look ? JSON.stringify(e.look) : null, now - MIN_GAP_MS).run();
         }
       }
       const rows = await board(env);
