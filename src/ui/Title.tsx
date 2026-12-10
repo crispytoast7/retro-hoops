@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { updateNow, onUpdate, updateWaiting } from '../state/pwa';
 import { flush, hasSave, getSave } from '../state/store';
 import { loadHall } from '../state/hall';
-import { boardChoice, boardTold, loadBoard, markBoardTold, onBoard, setBoardChoice } from '../state/board';
+import { boardChoice, boardTold, loadBoard, markBoardTold, onBoard } from '../state/board';
 import { legacyOf } from '../core/org/legacy';
 import { courtFor } from '../core/org/progress';
 import type { Player, Save } from '../core/types';
@@ -78,7 +78,7 @@ export function TitleScreen(_p: { params: Record<string, any> }) {
   useEffect(() => onBoard(c => setRank(boardChoice() === 'yes' ? c.rank : null)), []);
   // once: you are on the world leaderboard, and here is how to come off it
   const [told, setTold] = useState(boardTold());
-  const tell = (leave: boolean) => { markBoardTold(); setTold(true); if (leave) { setRank(null); void setBoardChoice(false, ready); } };
+  const tell = () => { markBoardTold(); setTold(true); };
   const fresh = async () => {
     if (ready && !(await confirmDialog('A new game is a new career: your name carries over, but your reputation and legacy start again from zero. This career stays in the Hall of Coaches.', 'New game'))) return;
     nav('newgame');
@@ -109,11 +109,10 @@ export function TitleScreen(_p: { params: Record<string, any> }) {
         <div class={`titlegrid ${small.length % 2 ? 'odd' : ''}`}>{small}</div>
         {upd && <Btn kind="good" class="wide" onClick={() => updateNow(flush)}>Update available: reload</Btn>}
         {!told && rank != null && ready && (
-          <Modal onClose={() => tell(false)}>
+          <Modal onClose={tell}>
             <h2>YOU ARE ON THE BOARD</h2>
-            <div>{ready.coach.name} is #{rank} on the world leaderboard, with your best career. Only your coach name and career numbers are shown; leave any time in Settings.</div>
-            <div class="row"><Btn kind="primary" onClick={() => { tell(false); nav('board'); }}>See the board</Btn><Btn onClick={() => tell(false)}>OK</Btn></div>
-            <Btn kind="small" onClick={() => tell(true)}>Take me off</Btn>
+            <div>{ready.coach.name} is #{rank} on the world leaderboard. To opt out, go to Settings.</div>
+            <Btn kind="primary" onClick={tell}>OK</Btn>
           </Modal>
         )}
       </div>

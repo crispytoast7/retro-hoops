@@ -19,6 +19,6 @@ if (import.meta.env.DEV && location.search.includes('arcade')) {
     if (checkOldSite(has)) return;
     render(<App />, root);
     // the leaderboard, when online: never in the way of starting the game
-    setTimeout(() => void syncBoard(hasSave() ? getSave() : null), 1500);
+    setTimeout(() => void syncBoard(hasSave() ? getSave() : null), 300);
   }, () => render(<App />, root));
 }
