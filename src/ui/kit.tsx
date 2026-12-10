@@ -12,7 +12,6 @@ import { drawPlayer } from '../game/render';
 import { back, replace, route } from './router';
 import { getSave, hasSave } from '../state/store';
 import { isUnlocked, perkPoints, unlockHint } from '../core/org/progress';
-import { unreadNews } from '../core/org/economy';
 import type { Feature } from '../core/org/progress';
 
 export const money = (v: number): string => `$${v.toFixed(1)}M`;
@@ -37,9 +36,9 @@ export const SECTIONS = {
 export type Section = keyof typeof SECTIONS;
 /** The first tab of a section that is open yet. */
 export const sectionStart = (save: Save, s: Section): string | null => SECTIONS[s].tabs.map(t => t[0]).find(n => isUnlocked(save, n as Feature)) ?? null;
-/** What is waiting on a tab, as a number for its badge: new stories on News, perk points on Coach. */
+/** What is waiting on a tab, as a number for its badge: perk points on Coach. (News gets no badge: the hub already shows the headlines.) */
 export const tabCount = (save: Save, tab: string): number =>
-  tab === 'news' ? unreadNews(save) : tab === 'coach' ? Math.max(0, perkPoints(save)) : 0;
+  tab === 'coach' ? Math.max(0, perkPoints(save)) : 0;
 /** Where a section's tile should take you: the tab its badge is counting, if there is one; else the first open tab. */
 export function sectionEntry(save: Save, s: Section): { to: string | null; count: number } {
   const hot = SECTIONS[s].tabs.map(t => t[0] as string).find(n => isUnlocked(save, n as Feature) && tabCount(save, n) > 0);

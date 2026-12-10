@@ -520,7 +520,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .strip .mini b { color: var(--ink); font-weight: 400; }
 .minibar { height: 6px; background: var(--edge); margin-top: 2px; } .minibar i { display: block; height: 100%; }
 .strip .goals { grid-column: 1 / -1; font-size: 17px; border-top: 1px dashed var(--line); padding-top: 5px; }
-.btn.simb { flex-direction: column; gap: 3px; } .btn.simb small { font-family: var(--body); font-size: 15px; color: var(--bad); text-transform: none; }
+.btn.simb { flex-direction: column; gap: 3px; } .btn.simb small { font-family: var(--body); font-size: 24px; line-height: 1; color: var(--bad); text-transform: none; }
 
 /* the news as a weekly paper */
 .paper { background: #efe6cf; color: #1d1a2c; border: 3px solid var(--edge); box-shadow: 0 3px 0 var(--edge); padding: 10px 12px; }
