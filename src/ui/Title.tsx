@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { updateNow, onUpdate, updateWaiting } from '../state/pwa';
-import { flush, hasSave, getSave } from '../state/store';
+import { currentSlot, flush, hasSave, getSave, peekSlot, switchSlot, useSave } from '../state/store';
+import { hasSupportPack, showPack } from '../state/support';
+import { SLOTS } from '../state/slots';
 import { loadHall } from '../state/hall';
 import { boardChoice, boardTold, loadBoard, markBoardTold, onBoard } from '../state/board';
 import { legacyOf } from '../core/org/legacy';
 import { courtFor } from '../core/org/progress';
 import type { Player, Save } from '../core/types';
 import { TOP, VIEW_H, W, drawBall, drawCrowd, drawHoop, drawPlayer, makeCourt, raftersSpan } from '../game/render';
-import { showFrame } from './titleShow';
+import { Warmup } from './titleShow';
 import { Btn, Modal, confirmDialog, fullName } from './kit';
 import { nav, reset } from './router';
 
@@ -26,16 +28,19 @@ function Arena({ save }: { save: Save | null }) {
       court = makeCourt(colors.primary, colors.secondary, me.titles.length, f.wood, { years: me.titles, retired: (me.retired ?? []).map(r => r.num) }, f.design);
     } else court = makeCourt(colors.primary, colors.secondary, 0);
     const span = raftersSpan(me?.titles.length ?? 0, (me?.retired ?? []).length);
-    const five = me ? me.lineup.map(id => save!.players[id]).filter((p): p is Player => !!p) : GUESTS;
+    // the starting five (a club between lineups borrows the guests so the floor is never empty)
+    const mine = me ? me.lineup.map(id => save!.players[id]).filter((p): p is Player => !!p) : [];
+    const five = mine.length >= 5 ? mine.slice(0, 5) : [...mine, ...GUESTS].slice(0, 5);
     const fans = save ? Math.max(40, save.fans) : 70;
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const g = ref.current!.getContext('2d')!;
     g.imageSmoothingEnabled = false;
     let raf = 0;
     const t0 = performance.now();
+    const warmup = new Warmup(five.length);
     const frame = (now: number) => {
       const t = still ? 0.9 : (now - t0) / 1000;
-      const f = showFrame(t, five.length);
+      const f = warmup.frame(t);
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.drawImage(court, 0, 0);
       g.translate(0, TOP);
@@ -44,9 +49,9 @@ function Arena({ save }: { save: Save | null }) {
       drawHoop(g, Math.max(0, f.kick), f.shake, t, 0);
       const order = f.acts.map((a, i) => ({ a, i })).sort((x, y) => x.a.y - y.a.y);
       for (const { a, i } of order) {
-        drawPlayer(g, { x: a.x, y: a.y, player: five[i], jersey: colors.primary, trim: colors.secondary, run: a.run, face: a.face, up: a.pose !== 'celebrate' && a.pose !== 'catch', lift: a.lift, pose: a.pose, ...(a.hands ? { hands: a.hands, offArm: 'up' as const } : {}) });
+        drawPlayer(g, { x: a.x, y: a.y, player: five[i], jersey: colors.primary, trim: colors.secondary, run: a.run, face: a.face, up: a.pose !== 'celebrate' && a.pose !== 'catch', lift: a.lift, pose: a.pose, ...(a.hands ? { hands: a.hands, offArm: a.offArm ?? 'up' } : {}) });
       }
-      drawBall(g, f.ball.x, f.ball.y, f.ball.z);
+      for (const b of f.balls) drawBall(g, b.x, b.y, b.z);
       if (!still) raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -56,6 +61,7 @@ function Arena({ save }: { save: Save | null }) {
 }
 
 export function TitleScreen(_p: { params: Record<string, any> }) {
+  useSave(); // redraw when the save changes (switching slots, a new game)
   const save = hasSave() ? getSave() : null;
   const ready = save && save.schedule.length > 0 ? save : null;
   const [upd, setUpd] = useState(updateWaiting());
@@ -72,15 +78,16 @@ export function TitleScreen(_p: { params: Record<string, any> }) {
   };
   const l = ready ? legacyOf(ready) : null;
   const me = ready ? ready.teams[ready.userTeamId] : null;
-  const small = [<Btn onClick={() => nav('board')}>Leaderboard</Btn>, hall > 0 && <Btn onClick={() => nav('hall')}>Hall of Coaches</Btn>, ready && <Btn onClick={fresh}>New Game</Btn>, <Btn onClick={() => nav('settings')}>Settings</Btn>].filter(Boolean);
+  const small = [<Btn onClick={() => nav('board')}>Leaderboard</Btn>, showPack() && <Btn onClick={() => nav('support')}>{hasSupportPack() ? '♥ Supporter' : '♥ Support Pack'}</Btn>, hall > 0 && <Btn onClick={() => nav('hall')}>Hall of Coaches</Btn>, ready && <Btn onClick={fresh}>New Game</Btn>, <Btn onClick={() => nav('settings')}>Settings</Btn>].filter(Boolean);
   return (
     <div class="screen title2">
-      <div class="arenawrap"><Arena save={ready} /></div>
+      <div class="arenawrap"><Arena key={ready ? `${ready.createdAt}-${ready.userTeamId}` : "none"} save={ready} /></div>
       <div class="arenashade" />
       <div class="titlebody">
         <div class="logo">RETRO<span>HOOPS</span></div>
         <div class="dim tagline">Run the franchise. Play the big possessions.</div>
         <div class="grow" />
+        {hasSupportPack() && <SlotPicker />}
         {ready && me && l && (
           <div class="panel coachcard">
             <CoachSprite save={ready} />
@@ -103,6 +110,26 @@ export function TitleScreen(_p: { params: Record<string, any> }) {
           </Modal>
         )}
       </div>
+    </div>
+  );
+}
+
+/** With the Support Pack: two franchises, one tap apart. */
+function SlotPicker() {
+  const [peek, setPeek] = useState<(Awaited<ReturnType<typeof peekSlot>>)[]>([]);
+  const cur = currentSlot();
+  useEffect(() => { void Promise.all(Array.from({ length: SLOTS }, (_, i) => peekSlot(i + 1))).then(setPeek); }, [cur]);
+  return (
+    <div class="slots">
+      {Array.from({ length: SLOTS }, (_, i) => {
+        const n = i + 1, p = peek[i];
+        return (
+          <button class={`slot ${n === cur ? 'on' : ''}`} onClick={() => { if (n !== cur) void switchSlot(n); }}>
+            <span class="slot-n">SLOT {n}</span>
+            <span class="slot-who">{p ? `${p.coach} · S${p.year}` : 'Empty'}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

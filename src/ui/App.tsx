@@ -38,6 +38,7 @@ import { StandingsScreen } from './Standings';
 import { StatsScreen } from './Stats';
 import { TitleScreen } from './Title';
 import { BoardScreen } from './Board';
+import { SupportScreen } from './Support';
 import { TradesScreen } from './Trades';
 
 type ScreenFn = (p: { params: Record<string, any> }) => any;
@@ -47,7 +48,7 @@ const SCREENS: Record<string, ScreenFn> = {
   trades: TradesScreen, standings: StandingsScreen, schedule: ScheduleScreen, stats: StatsScreen,
   history: HistoryScreen, news: NewsScreen, rankings: RankingsScreen, game: GameScreen, postgame: PostGameScreen,
   offseason: OffseasonScreen, scouting: ScoutingScreen, settings: SettingsScreen, fired: FiredScreen, coach: CoachScreen, look: LookScreen, street: StreetScreen, practice: PracticeScreen, allstar: AllStarScreen,
-  bracket: BracketScreen, champion: ChampionScreen, hall: HallScreen, board: BoardScreen,
+  bracket: BracketScreen, champion: ChampionScreen, hall: HallScreen, board: BoardScreen, support: SupportScreen,
 };
 
 function WithSave(p: { C: ScreenFn; params: Record<string, any>; route: string }) {

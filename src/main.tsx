@@ -6,6 +6,7 @@ import { initPwa } from './state/pwa';
 import { boot } from './state/store';
 import { checkOldSite } from './state/moved';
 import { syncBoard } from './state/board';
+import { initSupport } from './state/support';
 import { getSave, hasSave } from './state/store';
 import { App } from './ui/App';
 
@@ -15,6 +16,7 @@ if (import.meta.env.DEV && location.search.includes('arcade')) {
   void import('./dev/arcadeTest').then(m => m.runArcadeTest(root));
 } else {
   initPwa();
+  initSupport();
   void boot().then(has => {
     if (checkOldSite(has)) return;
     render(<App />, root);

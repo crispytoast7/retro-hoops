@@ -1,4 +1,5 @@
 // The club's look: which floor the home court has, and which kit the team wears where.
+import { showPack } from '../state/support';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { COURTS, KITS, courtFor, courtStyle, kitChoice, prog } from '../core/org/progress';
 import type { CourtStyle, KitSlot, KitStyle } from '../core/org/progress';
@@ -105,7 +106,7 @@ export function LookScreen(_p: { params: Record<string, any> }) {
         <>
           <Panel title="HOME FLOOR">
             <div class="list">
-              {COURTS.map(c => {
+              {COURTS.filter(c => c.how !== 'Support Pack.' || showPack()).map(c => {
                 const ok = c.ok(save), on = current.id === c.id;
                 return (
                   <div class={`item tap ${look.court.id === c.id ? 'sel' : ''}`} style={{ opacity: ok ? 1 : 0.6 }} onClick={() => pickCourt(c)}>
@@ -129,7 +130,7 @@ export function LookScreen(_p: { params: Record<string, any> }) {
           <Panel title={title}>
             <div class="kitrow">
               {slot === 'rival' && <KitChip k={null} team={me.colors} on={sel === null} locked={false} onPick={() => pickKit(slot, null)} />}
-              {KITS.map(k => <KitChip k={k} team={me.colors} on={sel === k.id} locked={!k.ok(save)} onPick={() => pickKit(slot, k)} />)}
+              {KITS.filter(k => k.how !== 'Support Pack.' || showPack()).map(k => <KitChip k={k} team={me.colors} on={sel === k.id} locked={!k.ok(save)} onPick={() => pickKit(slot, k)} />)}
             </div>
           </Panel>
         );

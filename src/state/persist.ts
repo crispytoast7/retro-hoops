@@ -6,7 +6,10 @@ import type { Save } from '../core/types';
 import { FACILITY_KEYS } from '../core/types';
 import { fileGet, fileSet } from './native';
 
-const DB = 'retro-hoops', STORE = 'kv', KEY = 'save', LS_KEY = 'retro-hoops-save';
+const DB = 'retro-hoops', STORE = 'kv';
+// a save slot's keys: slot 1 keeps the names it always had, so nobody's save moves
+const keyFor = (slot: number) => (slot === 1 ? 'save' : `save-${slot}`);
+const lsFor = (slot: number) => (slot === 1 ? 'retro-hoops-save' : `retro-hoops-save-${slot}`);
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((res, rej) => {
@@ -16,19 +19,19 @@ function openDb(): Promise<IDBDatabase> {
     r.onerror = () => rej(r.error);
   });
 }
-async function idbGet(): Promise<string | null> {
+async function idbGet(slot: number): Promise<string | null> {
   const db = await openDb();
   return new Promise((res, rej) => {
-    const r = db.transaction(STORE).objectStore(STORE).get(KEY);
+    const r = db.transaction(STORE).objectStore(STORE).get(keyFor(slot));
     r.onsuccess = () => res((r.result as string) ?? null);
     r.onerror = () => rej(r.error);
   });
 }
-async function idbSet(v: string | null): Promise<void> {
+async function idbSet(v: string | null, slot: number): Promise<void> {
   const db = await openDb();
   return new Promise((res, rej) => {
     const tx = db.transaction(STORE, 'readwrite');
-    if (v === null) tx.objectStore(STORE).delete(KEY); else tx.objectStore(STORE).put(v, KEY);
+    if (v === null) tx.objectStore(STORE).delete(keyFor(slot)); else tx.objectStore(STORE).put(v, keyFor(slot));
     tx.oncomplete = () => res();
     tx.onerror = () => rej(tx.error);
   });
@@ -57,20 +60,20 @@ function parse(text: string | null): Save | null {
   try { return migrate(JSON.parse(text)); } catch { return null; }
 }
 
-export async function loadStored(): Promise<Save | null> {
+export async function loadStored(slot = 1): Promise<Save | null> {
   let a: Save | null = null, b: Save | null = null;
-  try { a = parse(await idbGet()); } catch { /* IndexedDB unavailable */ }
-  try { b = parse(localStorage.getItem(LS_KEY)); } catch { /* storage blocked */ }
+  try { a = parse(await idbGet(slot)); } catch { /* IndexedDB unavailable */ }
+  try { b = parse(localStorage.getItem(lsFor(slot))); } catch { /* storage blocked */ }
   // in the phone apps, a third copy lives in the app's own files: the newest of the three wins
-  const c = parse(await fileGet());
+  const c = parse(await fileGet(slot));
   return [a, b, c].filter((x): x is Save => !!x).sort((x, y) => y.savedAt - x.savedAt)[0] ?? null;
 }
-export async function store(save: Save | null): Promise<boolean> {
+export async function store(save: Save | null, slot = 1): Promise<boolean> {
   const text = save ? JSON.stringify(save) : null;
   let ok = false;
-  try { await idbSet(text); ok = true; } catch { /* fall through to localStorage */ }
-  try { if (text === null) localStorage.removeItem(LS_KEY); else localStorage.setItem(LS_KEY, text); ok = true; } catch { /* quota or blocked */ }
-  if (await fileSet(text)) ok = true;
+  try { await idbSet(text, slot); ok = true; } catch { /* fall through to localStorage */ }
+  try { if (text === null) localStorage.removeItem(lsFor(slot)); else localStorage.setItem(lsFor(slot), text); ok = true; } catch { /* quota or blocked */ }
+  if (await fileSet(text, slot)) ok = true;
   return ok;
 }
 export function askPersistent(): void {

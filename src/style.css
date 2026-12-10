@@ -195,6 +195,18 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .cc-head h2 { font-size: 14px; color: var(--ink); }
 .cc-rankline { font-family: var(--head); font-size: 9px; color: var(--accent); letter-spacing: 2px; text-shadow: none; }
 .cc-honors { display: flex; flex-wrap: wrap; gap: 6px; }
+.slots { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; max-width: 380px; }
+.slot { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; background: var(--panel); border: 3px solid var(--edge); color: var(--dim); font: inherit; text-align: left; cursor: pointer; }
+.slot.on { border-color: var(--gold); color: var(--ink); background: var(--panel2); }
+.slot-n { font-family: var(--head); font-size: 8px; color: var(--gold); letter-spacing: 1px; }
+.slot-who { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pack-hero { text-align: center; padding: 14px 8px; border: 4px solid var(--gold); background: radial-gradient(ellipse at 50% 40%, rgba(255,210,60,.22), transparent 65%), #14121f; box-shadow: 0 0 0 4px var(--edge); }
+.pack-heart { font-size: 40px; color: var(--bad); line-height: 1; animation: crownbob 1s steps(2) infinite; text-shadow: 3px 3px 0 var(--edge); }
+.pack-title { font-family: var(--head); font-size: 18px; color: var(--gold); text-shadow: 3px 3px 0 #7a5a14, 5px 5px 0 var(--edge); margin-top: 8px; }
+.pack-price { font-family: var(--head); font-size: 10px; color: var(--ink); margin-top: 8px; letter-spacing: 1px; }
+.pack-ico { font-family: var(--head); font-size: 14px; min-width: 28px; text-align: center; color: var(--accent); }
+.pack-swatches { display: flex; gap: 6px; margin: 6px 0 4px; flex-wrap: wrap; }
+.pack-sw { width: 30px; height: 30px; border: 3px solid var(--edge); display: inline-flex; align-items: center; justify-content: center; font-family: var(--head); font-size: 10px; }
 .bd-list { display: flex; flex-direction: column; gap: 4px; }
 .bd-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--panel); border: 3px solid var(--edge); animation: rowin .35s steps(5) both; }
 .bd-row.me { border-color: var(--accent); background: var(--panel2); }

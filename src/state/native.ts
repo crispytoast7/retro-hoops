@@ -4,23 +4,24 @@ import { Capacitor } from '@capacitor/core';
 
 export const isNative = (): boolean => { try { return Capacitor.isNativePlatform(); } catch { return false; } };
 
-const FILE = 'retro-hoops-save.json';
+/** The save file for a slot: slot 1 keeps the name it always had. */
+const fileFor = (slot: number) => (slot === 1 ? 'retro-hoops-save.json' : `retro-hoops-save-${slot}.json`);
 
 /** The save as kept in the app's own files (survives the phone clearing web storage). */
-export async function fileGet(): Promise<string | null> {
+export async function fileGet(slot = 1): Promise<string | null> {
   if (!isNative()) return null;
   try {
     const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
-    const r = await Filesystem.readFile({ path: FILE, directory: Directory.Data, encoding: Encoding.UTF8 });
+    const r = await Filesystem.readFile({ path: fileFor(slot), directory: Directory.Data, encoding: Encoding.UTF8 });
     return typeof r.data === 'string' ? r.data : null;
   } catch { return null; }
 }
-export async function fileSet(text: string | null): Promise<boolean> {
+export async function fileSet(text: string | null, slot = 1): Promise<boolean> {
   if (!isNative()) return false;
   try {
     const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
-    if (text === null) await Filesystem.deleteFile({ path: FILE, directory: Directory.Data }).catch(() => undefined);
-    else await Filesystem.writeFile({ path: FILE, directory: Directory.Data, data: text, encoding: Encoding.UTF8 });
+    if (text === null) await Filesystem.deleteFile({ path: fileFor(slot), directory: Directory.Data }).catch(() => undefined);
+    else await Filesystem.writeFile({ path: fileFor(slot), directory: Directory.Data, data: text, encoding: Encoding.UTF8 });
     return true;
   } catch { return false; }
 }

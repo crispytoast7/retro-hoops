@@ -331,6 +331,12 @@ export interface CourtStyle { id: string; name: string; wood: string; wood2: str
 const MAPLE = { wood: '#d9a066', wood2: '#cf955a', grain: '#b97f47' };
 const HONEY = { wood: '#e8bd72', wood2: '#deb064', grain: '#c0924a' };
 const rivalWins = (s: Save): number => prog(s).counters.rivalWins ?? 0;
+/** The Support Pack is owned on this device (set by the app at start-up): its courts and kits are open. */
+let supporter = false;
+export const setSupporter = (on: boolean): void => { supporter = on; };
+export const isSupporter = (): boolean => supporter;
+const PACK = 'Support Pack.';
+
 export const COURTS: CourtStyle[] = [
   { id: 'classic', name: 'Classic Maple', ...MAPLE, how: 'Yours from day one.', ok: () => true },
   { id: 'twotone', name: 'Two-Tone Maple', ...MAPLE, how: 'Reach coach level 2.', ok: s => coachLevel(s) >= 2, design: { twoTone: true } },
@@ -343,6 +349,10 @@ export const COURTS: CourtStyle[] = [
   { id: 'blacktop', name: 'The Blacktop', ...MAPLE, how: 'Earn 10 trophies.', ok: s => prog(s).trophies.length >= 10, design: { floor: 'asphalt' } },
   { id: 'beach', name: 'Boardwalk', wood: '#e9d8a6', wood2: '#e0cd96', grain: '#c7b27a', how: 'Earn 15 trophies.', ok: s => prog(s).trophies.length >= 15 },
   { id: 'gold', name: 'Champions\' Gold', wood: '#e6b422', wood2: '#d9a81c', grain: '#b88a12', how: 'Win a championship.', ok: s => s.coach.titles >= 1 },
+  // the Support Pack's floors
+  { id: 'royal', name: 'Royal Purple', wood: '#4b3576', wood2: '#433069', grain: '#33244f', how: PACK, ok: () => supporter, design: { stripes: true } },
+  { id: 'ice', name: 'Ice Palace', wood: '#cfe3ee', wood2: '#c3d9e6', grain: '#a7c2d2', how: PACK, ok: () => supporter, design: { twoTone: true } },
+  { id: 'sunset', name: 'Sunset Parquet', wood: '#e08a4c', wood2: '#d47d40', grain: '#a85a2a', how: PACK, ok: () => supporter, design: { floor: 'parquet' } },
 ];
 export const courtStyle = (save: Save): CourtStyle => {
   const c = COURTS.find(x => x.id === prog(save).court);
@@ -366,6 +376,10 @@ export const KITS: KitStyle[] = [
   { id: 'swap', name: 'Color Swap', how: 'Yours from day one.', ok: () => true, colors: c => ({ primary: c.secondary, secondary: c.primary }) },
   { id: 'throwback', name: 'Throwback', how: 'Reach coach level 4.', ok: s => coachLevel(s) >= 4, colors: () => ({ primary: '#efe3c2', secondary: '#7a3b1e' }) },
   { id: 'city', name: 'City Blackout', how: 'Beat your rival 3 times.', ok: s => rivalWins(s) >= 3, colors: c => ({ primary: '#1d1a24', secondary: c.secondary }) },
+  // the Support Pack's kits
+  { id: 'supgold', name: 'Supporter Gold', how: PACK, ok: () => supporter, colors: () => ({ primary: '#ffd23c', secondary: '#14121f' }) },
+  { id: 'retroteal', name: 'Retro Teal', how: PACK, ok: () => supporter, colors: () => ({ primary: '#2ec4b6', secondary: '#ff8a3c' }) },
+  { id: 'galaxy', name: 'Galaxy', how: PACK, ok: () => supporter, colors: () => ({ primary: '#3b2a5a', secondary: '#8fd3ff' }) },
 ];
 export type KitSlot = 'home' | 'away' | 'rival';
 export const kitChoice = (save: Save): { home: string; away: string; rival: string | null } => prog(save).kits ?? { home: 'home', away: 'home', rival: null };
