@@ -66,7 +66,40 @@ export function noteLegacy(s: Save): void {
 }
 
 // ---- the Hall of Coaches: finished careers, kept across saves ------------------------------------
-export interface HallEntry { id: string; name: string; seasons: number; w: number; l: number; titles: number; fired: number; tier: string; pts: number; clubs: string[]; ended: number }
+/** The story of a career, for the leaderboard: where he coached, what he won, and the best players he had. */
+export interface CareerDetail {
+  clubs: { name: string; seasons: number; titles: number }[];
+  coy: number; mvps: number; hofs: number;
+  stars: { name: string; pos: string; peak: number; mvps: number; hof: boolean }[];
+}
+export interface HallEntry { id: string; name: string; seasons: number; w: number; l: number; titles: number; fired: number; tier: string; pts: number; clubs: string[]; ended: number; detail?: CareerDetail }
+
+export function careerDetail(s: Save): CareerDetail {
+  const c = s.coach;
+  const byClub = new Map<number, { name: string; seasons: number; titles: number }>();
+  for (const st of c.stops) {
+    const t = s.teams[st.teamId]; if (!t) continue;
+    const e = byClub.get(t.id) ?? { name: t.name, seasons: 0, titles: 0 };
+    e.seasons += seasonsAt(s, st).length; e.titles += st.titles;
+    byClub.set(t.id, e);
+  }
+  // the players he coached: seasons spent at his club while he was there
+  const coached = (teamId: number, year: number) => c.stops.some(st => st.teamId === teamId && year >= st.from && (st.to == null || year <= st.to));
+  const hof = new Set(s.hallOfFame.map(h => h.playerId));
+  const rows: (CareerDetail['stars'][number] & { score: number })[] = [];
+  let mvps = 0, hofs = 0;
+  for (const id in s.players) {
+    const p = s.players[id];
+    const mine = p.seasons.filter(ps => coached(ps.teamId, ps.year));
+    if (!mine.length) continue;
+    const peak = Math.max(...mine.map(ps => ps.ovr));
+    const m = p.awards.filter(a => { const y = /^MVP \(Y(\d+)\)$/.exec(a); return y && mine.some(ps => ps.year === Number(y[1])); }).length;
+    mvps += m; if (hof.has(p.id)) hofs++;
+    rows.push({ name: p.name, pos: p.pos, peak, mvps: m, hof: hof.has(p.id), score: peak + m * 6 + (hof.has(p.id) ? 4 : 0) + mine.length * 0.3 });
+  }
+  const stars = rows.sort((a, b) => b.score - a.score).slice(0, 5).map(({ score: _s, ...r }) => r);
+  return { clubs: [...byClub.values()].sort((a, b) => b.seasons - a.seasons), coy: c.coy?.length ?? 0, mvps, hofs, stars };
+}
 
 /** One career, as the Hall keeps it. The id stays the same for a save, so a career is never listed twice. */
 export function hallEntry(s: Save, ended = Date.now()): HallEntry {
@@ -74,7 +107,7 @@ export function hallEntry(s: Save, ended = Date.now()): HallEntry {
   const clubs: string[] = [];
   for (const st of c.stops) { const t = s.teams[st.teamId]; if (t && !clubs.includes(t.name)) clubs.push(t.name); }
   const l = legacyOf(s);
-  return { id: `${s.createdAt}-${c.name}`, name: c.name, seasons: c.seasons, w: c.w + c.playoffW, l: c.l + c.playoffL, titles: c.titles, fired: c.fired, tier: l.tier, pts: l.pts, clubs, ended };
+  return { id: `${s.createdAt}-${c.name}`, name: c.name, seasons: c.seasons, w: c.w + c.playoffW, l: c.l + c.playoffL, titles: c.titles, fired: c.fired, tier: l.tier, pts: l.pts, clubs, ended, detail: careerDetail(s) };
 }
 /** Worth keeping: a career that got past its first game. */
 export const hallWorthy = (s: Save): boolean => s.coach.w + s.coach.l > 0;

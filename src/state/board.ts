@@ -3,13 +3,14 @@
 // The last board seen is kept, so offline it still shows.
 import type { Save } from '../core/types';
 import { hallEntry, hallWorthy } from '../core/org/legacy';
+import type { CareerDetail } from '../core/org/legacy';
 import { loadHall } from './hall';
 import { isNative } from './native';
 import { loadMe } from './coach';
 
 export const BOARD_API = 'https://retrohoops-api.austinf.me';
 export interface BoardLook { skin: number; hair: number; hairColor: number; primary: string; secondary: string }
-export interface BoardRow { name: string; pts: number; tier: string; titles: number; w: number; l: number; seasons: number; clubs: string[]; active: boolean; me?: boolean; look?: BoardLook | null }
+export interface BoardRow { detail?: CareerDetail | null; name: string; pts: number; tier: string; titles: number; w: number; l: number; seasons: number; clubs: string[]; active: boolean; me?: boolean; look?: BoardLook | null }
 export interface BoardCache { at: number; rows: BoardRow[]; rank: number | null; total: number }
 
 const KEY = 'retro-hoops-board-key', JOIN = 'retro-hoops-board', CACHE = 'retro-hoops-board-cache', LEAVE = 'retro-hoops-board-leave';
@@ -44,7 +45,7 @@ export function bestCareer(save: Save | null) {
   // how you look on the podium: your coach, in your club's colors
   const me = loadMe(save), team = save ? save.teams[save.userTeamId] : null;
   const look = me ? { ...me.look, primary: team?.colors.primary ?? '#ff8a3c', secondary: team?.colors.secondary ?? '#f4e9d0' } : null;
-  return { name: best.name, pts: best.pts, tier: best.tier, titles: best.titles, w: best.w, l: best.l, seasons: Math.max(1, best.seasons), clubs: best.clubs, active, look };
+  return { name: best.name, pts: best.pts, tier: best.tier, titles: best.titles, w: best.w, l: best.l, seasons: Math.max(1, best.seasons), clubs: best.clubs, active, look, detail: best.detail ?? null };
 }
 
 let busy: Promise<BoardCache | null> | null = null;

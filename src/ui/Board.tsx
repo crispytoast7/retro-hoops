@@ -6,7 +6,7 @@ import { TOP, W, drawCrowd, drawPlayer } from '../game/render';
 import { bestCareer, boardChoice, loadBoard, onBoard, setBoardChoice, syncBoard } from '../state/board';
 import type { BoardCache, BoardLook, BoardRow } from '../state/board';
 import { getSave, hasSave } from '../state/store';
-import { Btn, Screen } from './kit';
+import { Btn, Modal, Screen, Stars } from './kit';
 
 const ago = (t: number) => {
   const m = Math.round((Date.now() - t) / 60000);
@@ -48,9 +48,66 @@ function Crowd() {
   return <canvas ref={ref} width={W} height={64} class="bd-crowd" />;
 }
 
-function Podium({ rows }: { rows: BoardRow[] }) {
+/** One coach's career, opened from the board. */
+function CoachCard({ r, rank, onClose }: { r: BoardRow; rank: number; onClose: () => void }) {
+  const d = r.detail;
+  const games = r.w + r.l;
+  return (
+    <Modal onClose={onClose}>
+      <div class="cc-card">
+        <div class="cc-head">
+          <Coach look={r.look} scale={3} seed={r.pts} />
+          <div class="grow" style={{ minWidth: 0 }}>
+            <div class="cc-rankline">#{rank} IN THE WORLD</div>
+            <h2 class="nowrap">{r.name}</h2>
+            <div class="row" style={{ gap: '6px' }}><span class={`tierchip ${TIER_CLASS[r.tier] ?? 't0'}`}>{r.tier}</span><span class="bpts">{n(r.pts)}</span>{r.active && <span class="dim" style={{ fontSize: '16px' }}><span class="livedot" /> still coaching</span>}</div>
+          </div>
+        </div>
+        <div class="fw-stats">
+          <div><b>{r.titles}</b><span>TITLES</span></div>
+          <div><b>{r.w}-{r.l}</b><span>RECORD</span></div>
+          <div><b>{games ? Math.round((r.w / games) * 100) : 0}%</b><span>WINS</span></div>
+          <div><b>{r.seasons}</b><span>SEASONS</span></div>
+        </div>
+        {d ? (
+          <>
+            {(d.coy > 0 || d.mvps > 0 || d.hofs > 0) && (
+              <div class="cc-honors">
+                {d.coy > 0 && <span class="tag gold">{d.coy}x COACH OF THE YEAR</span>}
+                {d.mvps > 0 && <span class="tag">{d.mvps} MVP{d.mvps > 1 ? 'S' : ''} COACHED</span>}
+                {d.hofs > 0 && <span class="tag">{d.hofs} HALL OF FAMER{d.hofs > 1 ? 'S' : ''}</span>}
+              </div>
+            )}
+            {d.clubs.length > 0 && (
+              <div>
+                <div class="head dim">CLUBS</div>
+                {d.clubs.map(c => <div class="lrow"><span class="grow nowrap">{c.name}</span><span class="dim">{c.seasons} season{c.seasons === 1 ? '' : 's'}</span>{c.titles > 0 && <b class="gold">{c.titles}x ♛</b>}</div>)}
+              </div>
+            )}
+            {d.stars.length > 0 && (
+              <div>
+                <div class="head dim">BEST PLAYERS COACHED</div>
+                {d.stars.map(p => (
+                  <div class="lrow"><span class="tag pos">{p.pos}</span><span class="grow nowrap">{p.name}</span>{p.mvps > 0 && <span class="gold">{p.mvps}x MVP</span>}{p.hof && <span class="tag gold">HOF</span>}<Stars v={p.peak} /></div>
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {r.clubs.length > 0 && <div class="dim">Clubs: {r.clubs.join(', ')}</div>}
+            <div class="dim" style={{ fontSize: '17px' }}>More about this career shows once the coach opens the newest version of the game.</div>
+          </>
+        )}
+        <Btn kind="primary" onClick={onClose}>Close</Btn>
+      </div>
+    </Modal>
+  );
+}
+
+function Podium({ rows, open }: { rows: BoardRow[]; open: (i: number) => void }) {
   const spot = (r: BoardRow | undefined, place: 1 | 2 | 3) => (
-    <div class={`pod p${place} ${r?.me ? 'me' : ''}`}>
+    <div class={`pod p${place} ${r?.me ? 'me' : ''} ${r ? 'tap' : ''}`} onClick={() => r && open(place - 1)}>
       {r ? (
         <>
           {place === 1 && <div class="pod-crown">♛</div>}
@@ -72,6 +129,7 @@ export function BoardScreen(_p: { params: Record<string, any> }) {
   const [choice, setChoice] = useState(boardChoice());
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState<number | null>(null);
   useEffect(() => {
     const off = onBoard(setBoard);
     const before = loadBoard()?.at ?? 0;
@@ -98,7 +156,7 @@ export function BoardScreen(_p: { params: Record<string, any> }) {
       {loading && !rows.length && <div class="dim" style={{ textAlign: 'center' }}>Loading...</div>}
       {!loading && !rows.length && <div class="dim" style={{ textAlign: 'center' }}>{board ? 'Nobody is on the board yet. Be the first.' : 'Connect to the internet to see the board.'}</div>}
 
-      {rows.length > 0 && <Podium rows={rows} />}
+      {rows.length > 0 && <Podium rows={rows} open={setOpen} />}
 
       {rank != null && mine && (
         <div class="bd-you">
@@ -116,7 +174,7 @@ export function BoardScreen(_p: { params: Record<string, any> }) {
       {rows.length > 3 && (
         <div class="bd-list">
           {rows.slice(3).map((r, i) => (
-            <div class={`bd-row ${r.me ? 'me' : ''}`} style={{ animationDelay: `${Math.min(i, 14) * 35}ms` }}>
+            <div class={`bd-row tap ${r.me ? 'me' : ''}`} style={{ animationDelay: `${Math.min(i, 14) * 35}ms` }} onClick={() => setOpen(i + 3)}>
               <span class="brank">{i + 4}</span>
               <Coach look={r.look} scale={1} seed={r.pts} />
               <div class="grow" style={{ minWidth: 0 }}>
@@ -129,6 +187,7 @@ export function BoardScreen(_p: { params: Record<string, any> }) {
         </div>
       )}
       {rows.length > 0 && <div class="dim" style={{ fontSize: '16px', textAlign: 'center' }}><span class="livedot" /> still coaching · points come from wins, titles and milestones</div>}
+ {open !== null && rows[open] && <CoachCard r={rows[open]} rank={open + 1} onClose={() => setOpen(null)} />}
       {!loading && <div style={{ textAlign: 'center' }}><Btn kind="small" onClick={() => { setLoading(true); void syncBoard(save).then(c => { setLoading(false); if (c) setBoard(c); }); }}>Refresh</Btn></div>}
     </Screen>
   );

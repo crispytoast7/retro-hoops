@@ -190,6 +190,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .tierchip.t3 { background: #b88cff; } .tierchip.t4 { background: var(--accent); } .tierchip.t5 { background: var(--gold); box-shadow: 0 0 8px rgba(255,210,60,.6); }
 .bd-you { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--panel2); border: 3px solid var(--accent); box-shadow: 0 0 0 3px var(--edge); animation: modalin .4s steps(5); }
 .bd-yourank { font-family: var(--head); font-size: 18px; color: var(--accent); text-shadow: 2px 2px 0 var(--edge); }
+.cc-card { display: flex; flex-direction: column; gap: 10px; }
+.cc-head { display: flex; gap: 12px; align-items: center; }
+.cc-head h2 { font-size: 14px; color: var(--ink); }
+.cc-rankline { font-family: var(--head); font-size: 9px; color: var(--accent); letter-spacing: 2px; text-shadow: none; }
+.cc-honors { display: flex; flex-wrap: wrap; gap: 6px; }
 .bd-list { display: flex; flex-direction: column; gap: 4px; }
 .bd-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--panel); border: 3px solid var(--edge); animation: rowin .35s steps(5) both; }
 .bd-row.me { border-color: var(--accent); background: var(--panel2); }
