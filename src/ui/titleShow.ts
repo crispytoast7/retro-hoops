@@ -170,13 +170,77 @@ function alleyOop(cut: number, cutFrom: number, passAt: number, u: number, t: nu
   return { cutter, passer, ownBall };
 }
 
+// ---- the easter egg: three balls stuck together on the rim --------------------------------------------
+export const EGG_DUR = 8;
+/** Where the three end up: wedged on the rim, side by side, one on top. */
+const STUCK: Ball[] = [{ x: HOOP.x - 3, y: HOOP.y, z: RIM_Z + 3 }, { x: HOOP.x + 3, y: HOOP.y, z: RIM_Z + 3 }, { x: HOOP.x, y: HOOP.y, z: RIM_Z + 9 }];
+interface Egg { t0: number; shooters: number[]; fixer: number; spots: number[]; fixFrom: number }
+/** Three jumpers a beat apart, the pile-up, "what?", the fixer goes up and knocks them loose, a laugh, balls home. */
+function eggFrame(e: Egg, t: number): { outs: Map<number, Out>; ownBall: Ball } {
+  const T = t - e.t0, outs = new Map<number, Out>();
+  e.shooters.forEach((p, k) => {
+    const [x, y] = SPOTS[e.spots[k]], s0 = k * 0.3;
+    const a: Act = { x, y, lift: 0, pose: 'stand', run: -1, face: 0 };
+    let ball: Ball = { x: x + 3, y: y + 1, z: 12 };
+    const u = T - s0;
+    if (u >= 0.75 && u < 1.1) { const f = (u - 0.75) / 0.35; a.pose = 'shoot'; a.lift = Math.sin(f * Math.PI) * 7; ball = { x, y, z: 16 + f * 8 }; }
+    if (u >= 1.0 && u < 2.1) {
+      const f = (u - 1.0) / 1.1, d = Math.hypot(HOOP.x - x, HOOP.y - y), end = STUCK[k];
+      ball = { x: lerp(x, end.x, f), y: lerp(y, end.y, f), z: 22 + (end.z - 22) * f + Math.sin(f * Math.PI) * (28 + d * 0.16) };
+    } else if (u >= 2.1 && T < 4.9) ball = STUCK[k];
+    else if (T >= 4.9) {
+      // knocked loose: each pops out its own way, bounces, and rolls home
+      const f = Math.min(1, (T - 4.9) / 2.6), dir = [-1, 1, 0.3][k];
+      const ox = HOOP.x + dir * 22, oy = HOOP.y + 20 + k * 6;
+      ball = f < 0.35
+        ? { x: lerp(STUCK[k].x, ox, f / 0.35), y: lerp(STUCK[k].y, oy, f / 0.35), z: STUCK[k].z * (1 - f / 0.35) + Math.sin((f / 0.35) * Math.PI) * 14 }
+        : { x: lerp(ox, x + 4, (f - 0.35) / 0.65), y: lerp(oy, y + 1, (f - 0.35) / 0.65), z: Math.abs(Math.sin(((f - 0.35) / 0.65) * Math.PI * 3)) * 8 * (1 - f) + (f > 0.97 ? 11 : 0) };
+    }
+    // "wait, what?" then a laugh when it is fixed
+    if (T >= 2.5 && T < 3.6) { a.pose = 'catch'; a.up = false; }
+    if (T >= 5.1 && T < 6.1) a.pose = 'celebrate';
+    outs.set(p, { a, ball, kick: 0, shake: T >= 4.9 && T < 5.3 ? 0.6 : 0 });
+  });
+  // the fixer: jogs under the rim, goes up, swats the pile loose, lands, celebrates
+  const [fx, fy] = SPOTS[e.fixFrom], rx = HOOP.x + 4, ry = HOOP.y + 12;
+  const a: Act = { x: fx, y: fy, lift: 0, pose: 'stand', run: -1, face: 0 };
+  if (T >= 2.7 && T < 4.6) { const f = ease((T - 2.7) / 1.9); a.x = lerp(fx, rx, f); a.y = lerp(fy, ry, f); a.run = (t * JOG) % 1; a.face = Math.sign(rx - fx) || 1; a.pose = 'dribble'; }
+  else if (T >= 4.6) {
+    a.x = rx; a.y = ry;
+    if (T < 5.3) { const f = (T - 4.6) / 0.7; a.lift = Math.sin(Math.min(1, f) * Math.PI) * 24; a.pose = 'block'; a.face = -1; if (T < 5.0) a.hands = [{ x: HOOP.x + 1, y: HOOP.y - RIM_Z - 8 }]; }
+    else if (T < 6.2) a.pose = 'celebrate';
+    else { const f = ease(Math.min(1, (T - 6.2) / 1.8)); a.x = lerp(rx, fx, f); a.y = lerp(ry, fy, f); a.run = f < 1 ? (t * JOG) % 1 : -1; a.face = Math.sign(fx - rx) || 0; }
+  }
+  outs.set(e.fixer, { a, ball: null, kick: 0, shake: 0 });
+  // he left his own ball at his spot
+  const ownBall: Ball = T < 6.2 || T >= 7.9 ? { x: fx + 6, y: fy + 2, z: T >= 7.9 ? 10 : 0 } : { x: a.x + 5, y: a.y + 1, z: 0 };
+  return { outs, ownBall };
+}
+
 interface State { kind: Kind; t0: number; dur: number; at: number; to: number; partner: number; move: DunkMove }
 
 /** The warmup itself: five players, each deciding his own next move. Call frame(t) with the time in seconds. */
 export class Warmup {
   private st: State[] = [];
   private started = false;
-  constructor(private n: number, private rnd: () => number = Math.random) { this.n = Math.max(0, Math.min(n, 5)); }
+  private egg: Egg | null = null;
+  private eggWanted = false;
+  private eggUntil = 0;
+  /** `eggChance`: how likely each new move is to set off the easter egg instead (rare by default). */
+  constructor(private n: number, private rnd: () => number = Math.random, private eggChance = 0.004) { this.n = Math.max(0, Math.min(n, 5)); }
+
+  /** Once four players are free, three shoot together and the fourth fixes it. */
+  private tryEgg(t: number): void {
+    const free = this.st.map((s, i) => ({ s, i })).filter(({ s }) => s.kind === 'idle' && s.at < 10);
+    // nobody mid-shot or mid-drive: the rim has to be clear for this
+    if (free.length < 4 || this.st.some(s => s.kind !== 'idle' && s.kind !== 'walk')) return;
+    // the fixer is whoever is nearest the rim; the three furthest out shoot
+    const byRim = free.slice().sort((a, b) => dist(a.s.at, 7) - dist(b.s.at, 7));
+    const fixer = byRim[0], shooters = byRim.slice(1, 4);
+    this.egg = { t0: t, shooters: shooters.map(x => x.i), fixer: fixer.i, spots: shooters.map(x => x.s.at), fixFrom: fixer.s.at };
+    for (const { i, s } of [fixer, ...shooters]) this.set(i, 'idle', t, EGG_DUR, s.at);
+    this.eggWanted = false; this.eggUntil = t + EGG_DUR;
+  }
 
   private pick<T>(xs: T[]): T { return xs[Math.floor(this.rnd() * xs.length) % xs.length]; }
   /** Floor spots nobody is standing on or heading to. */
@@ -210,6 +274,15 @@ export class Warmup {
   /** What he does next, from where he is (spot `at`), starting at time t. */
   private next(i: number, t: number): void {
     const cur = this.st[i], at = cur.to;
+    // while the balls are stuck up there, nobody else goes near the rim: a dribble, and wait
+    if (this.egg && t < this.egg.t0 + EGG_DUR) {
+      if (at < 10) { this.set(i, 'idle', t, Math.min(1.5, this.egg.t0 + EGG_DUR - t + 0.2), at); return; }
+      const free = this.freeSpots(i); const to = free.length ? this.pick(free) : 7;
+      this.set(i, 'walk', t, dist(at, to) / WALK, at, to); return;
+    }
+    // waiting for the easter egg: whoever comes free holds still at a spot (after a drive, he gets to one first)
+    if (this.eggWanted && at < 10 && cur.kind !== 'walk' && !DRIVES.includes(cur.kind)) { this.set(i, 'idle', t, 0.25, at); this.tryEgg(t); return; }
+    if (!this.egg && !this.eggWanted && t > this.eggUntil + 20 && this.rnd() < this.eggChance) { this.eggWanted = true; this.set(i, 'idle', t, 0.25, at < 10 ? at : at); return; }
     // after a drive he is under the rim; after a shot he moves on: either way, a jog to somewhere new
     if (cur.kind !== 'walk' && cur.kind !== 'idle' && (DRIVES.includes(cur.kind) || this.rnd() < 0.8)) {
       const free = this.freeSpots(i).filter(x => x !== at && x !== cur.at);
@@ -267,6 +340,7 @@ export class Warmup {
       }
       if (!moved) break;
     }
+    if (this.egg && t >= this.egg.t0 + EGG_DUR) this.egg = null;
     const outs: Out[] = [], extra: Ball[] = [];
     for (let i = 0; i < n; i++) {
       const s = this.st[i], u = Math.max(0, Math.min(1, (t - s.t0) / s.dur));
@@ -288,6 +362,12 @@ export class Warmup {
       const u = Math.max(0, Math.min(1, (t - s.t0) / s.dur));
       const o = alleyOop(i, s.at, this.st[s.partner].at, u, t);
       outs[i] = o.cutter; outs[s.partner] = o.passer; extra.push(o.ownBall);
+    }
+    // the easter egg takes over its four players
+    if (this.egg) {
+      const e = eggFrame(this.egg, t);
+      e.outs.forEach((o, i) => { if (i < n) outs[i] = o; });
+      extra.push(e.ownBall);
     }
     return {
       acts: outs.map(o => o.a),
