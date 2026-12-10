@@ -105,6 +105,25 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .logo { font-family: var(--head); font-size: clamp(26px, 9vw, 44px); line-height: 1.25; color: var(--accent); text-shadow: 4px 4px 0 #7a3414, 8px 8px 0 var(--edge); letter-spacing: 2px; }
 .logo span { color: var(--ink); display: block; }
 .title .btn { width: min(280px, 80vw); }
+/* the title screen: your arena behind, the coach card and the menu in front */
+.title2 { position: relative; overflow: hidden; background: #0b0a14; }
+.title2 .arenawrap { position: absolute; inset: calc(var(--safe-top) + 112px) 0 0; display: flex; justify-content: center; align-items: flex-start; opacity: .7; pointer-events: none; }
+.title2 .arena { width: 100%; max-width: 560px; image-rendering: pixelated; display: block; }
+.title2 .arenashade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(11,10,20,1) 0%, rgba(11,10,20,.6) 14%, rgba(11,10,20,.1) 26%, rgba(11,10,20,.2) 52%, rgba(11,10,20,.97) 72%); }
+.titlebody { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: calc(28px + var(--safe-top)) 16px calc(16px + var(--safe-bottom)); text-align: center; }
+.titlebody .tagline { font-size: 19px; text-shadow: 2px 2px 0 #0b0a14, -1px -1px 0 #0b0a14; }
+.titlebody > .btn.wide, .titlebody .coachcard, .titlebody .titlegrid { width: 100%; max-width: 380px; }
+.coachcard { display: flex; gap: 12px; align-items: center; border: 3px solid var(--gold); text-align: left; animation: modalin .3s steps(5); }
+.cc-sprite { width: 40px; height: 68px; image-rendering: pixelated; flex: none; }
+.cc-main { flex: 1; min-width: 0; }
+.cc-name { font-family: var(--head); font-size: 11px; color: var(--gold); text-shadow: none; }
+.cc-club { font-size: 19px; margin-top: 2px; }
+.cc-tier { display: flex; justify-content: space-between; gap: 8px; font-size: 18px; margin-top: 4px; }
+.cc-bar { height: 10px; background: var(--edge); border: 2px solid var(--edge); }
+.cc-bar div { height: 100%; background: var(--gold); }
+.titlegrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.titlegrid.odd > :first-child { grid-column: 1 / -1; }
+@media (orientation: landscape) and (max-height: 520px) { .titlebody { padding-top: 12px; gap: 6px; } .title2 .arenawrap { inset: 0; opacity: .5; } .title2 .arena { max-width: 380px; } }
 
 /* game */
 .game { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #0b0a14; }
