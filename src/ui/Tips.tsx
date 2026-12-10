@@ -1,5 +1,6 @@
 // Explainers and trophy pop-ups, shown over the hub and the offseason screens.
 import { anniversaryDue } from './Anniversary';
+import { inviteOpen } from '../core/org/street';
 import { pcText } from '../state/device';
 import { Confetti } from './fx';
 import { TROPHIES, markTip, nextTip, prog } from '../core/org/progress';
@@ -18,13 +19,14 @@ export function ProgressHost({ route }: { route: string }) {
   const save = useSave();
   const show = !held && !anniversaryDue(save) && ((route === 'hub' && !save.pendingEvent && !save.fired && !(save as { moments?: { pending: unknown } }).moments?.pending) || route === 'offseason');
   const fresh = show ? prog(save).fresh : [];
-  const tip = show && !fresh.length ? nextTip(save) : null;
+  // a summer invite waiting for an answer comes before any tip (trophies still come first)
+  const tip = show && !fresh.length && !(route === 'offseason' && inviteOpen(save)) ? nextTip(save) : null;
   useEffect(() => { if (fresh.length) sfx.fanfare(); else if (tip) sfx.select(); }, [fresh.length, tip?.id]);
   if (fresh.length) {
     return (
       <Modal>
         <Confetti n={40} />
-        <h3>TROPHY{fresh.length > 1 ? 'S' : ''} UNLOCKED</h3>
+        <h3>{fresh.length > 1 ? 'TROPHIES' : 'TROPHY'} UNLOCKED</h3>
         <div class="list">
           {fresh.map(id => { const t = TROPHIES.find(x => x.id === id)!; return (
             <div class="item"><span class="gold" style={{ fontSize: '26px' }}>♛</span><div class="grow"><div class="gold">{t.name}</div><div class="dim" style={{ fontSize: '17px' }}>{t.desc}</div></div><span class="tag gold">◉ +{t.credits}</span></div>

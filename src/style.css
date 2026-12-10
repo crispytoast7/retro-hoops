@@ -134,6 +134,15 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .ringnight, .chasecard { max-width: 330px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; border: 3px solid var(--gold); }
 .rn-banner { font-family: var(--head); font-size: 11px; line-height: 1.6; color: var(--edge); background: var(--gold); padding: 8px 12px 14px; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); animation: unroll .8s steps(8) both; transform-origin: top; }
 @keyframes unroll { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.invite { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.invite h2 { font-size: 14px; color: var(--gold); }
+.invite-art { width: 100%; image-rendering: pixelated; border: 3px solid var(--edge); }
+.invite .row { width: 100%; }
+.shootcards { display: flex; gap: 8px; overflow-x: auto; padding: 8px 2px 4px; scroll-snap-type: x mandatory; }
+.shootcard { flex: none; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 84px; padding: 8px 4px; background: var(--panel2); border: 3px solid var(--edge); color: var(--ink); font: inherit; cursor: pointer; }
+.shootcard:active { transform: translateY(2px); } .shootcard:disabled { opacity: .45; cursor: default; }
+.sc-name { font-size: 17px; max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shootcard .stars svg { width: 9px; height: 9px; }
 .fw-kicker { font-family: var(--head); font-size: 10px; letter-spacing: 3px; color: var(--accent); text-shadow: none; }
 .fw-rank { font-family: var(--head); font-size: 30px; color: var(--gold); text-shadow: 3px 3px 0 #7a5a14, 6px 6px 0 var(--edge); line-height: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; animation: pop .6s steps(6); }
 .fw-rank span { font-size: 10px; color: var(--ink); text-shadow: none; letter-spacing: 2px; }

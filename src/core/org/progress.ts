@@ -98,7 +98,7 @@ export const WHATS_NEW: { id: string; text: string }[] = [
   { id: 'n_sim', text: 'Simming a game pays half the credits and half the XP. Play the ones that matter.' },
   { id: 'n_heat', text: 'The heat meter: score and stop them to heat up. ON FIRE makes your shooters deadly.' },
   { id: 'n_crunch', text: 'Close games go live in the last two minutes: you call every trip, at both ends.' },
-  { id: 'n_street2', text: 'Once a summer, at training camp: a Streetball charity game on the Blacktop, first to 11.' },
+  { id: 'n_street2', text: 'Some summers, at training camp: an invite to a Streetball charity game on the Blacktop.' },
   { id: 'n_look', text: 'Club > Look: pick your floor and your kits. More unlock as you win.' },
   { id: 'n_trades', text: 'Trades are easier: Sell, Buy, Offers and Free Agents, with a meter for every deal.' },
   { id: 'n_draft', text: 'A draft lottery for the worst clubs, and some prospects turn out to be steals or busts.' },
@@ -113,6 +113,7 @@ export const WHATS_NEW: { id: string; text: string }[] = [
   { id: 'n_greats', text: 'All-time rankings: the greatest players ever and the career leaders, under History, Records.' },
   { id: 'n_era', text: 'An all-time great retiring gets a farewell, and the league throws a party for its big birthdays.' },
   { id: 'n_chase', text: 'Milestone chase: play the night a player reaches a big career number. Ring night follows a title.' },
+  { id: 'n_invite', text: 'Summer invites: most summers, someone asks your club to come and play. Say yes at camp.' },
   { id: 'n_board', text: 'The world leaderboard: see how your best career ranks against every coach. Find it on the title screen.' },
   { id: 'n_moves', text: 'Players move like players now: passes, catches, layups, steals, blocks, and a fist pump after a bucket.' },
 ];

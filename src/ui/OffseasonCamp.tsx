@@ -9,7 +9,7 @@ import type { Player, RatingKey, Save } from '../core/types';
 import { RATING_KEYS, RATING_NAMES } from '../core/types';
 import { sfx } from '../audio/sfx';
 import { act } from '../state/store';
-import { charityDue } from '../core/org/street';
+import { SummerInvite } from './SummerInvite';
 import { Btn, Modal, Panel, Sprite, Stars, money, toast } from './kit';
 import { NameLink, PlayerLine, STATUS_CLASS, contractText, releaseWithConfirm } from './OffseasonParts';
 import { CampDrill } from './CampDrill';
@@ -31,25 +31,17 @@ export function CampStep({ save }: { save: Save }) {
   const roster = me.roster.map(id => save.players[id]).filter((p): p is Player => !!p).sort((a, b) => ovr(b) - ovr(a));
   const n = me.roster.length;
   const player = sel !== null && me.roster.includes(sel) ? save.players[sel] : null;
-  const [picking, setPicking] = useState(false);
   const [drill, setDrill] = useState<number | null>(null);
   const left = campDrillsLeft(save);
   const startDrill = (id: number) => {
     const err = act(s => startCampDrill(s, id));
-    setPicking(false);
     if (err) { toast(err); return; }
     setDrill(id);
   };
 
   return (
     <>
-      {charityDue(save) && (
-        <Panel team title="SUMMER STREETBALL">
-          <div>A charity game on the Blacktop: your best three against the locals, first to 11. The club earns credits and fans.</div>
-          <div style={{ height: '6px' }} />
-          <Btn kind="primary" class="block" onClick={() => nav('street', { charity: true })}>Play it</Btn>
-        </Panel>
-      )}
+      <SummerInvite save={save} />
       <Panel team title="CAMP BUDGET">
         <div class="ox-stats">
           <div><h3>CREDITS</h3><div class="head gold">◉ {save.credits}</div></div>
@@ -60,10 +52,17 @@ export function CampStep({ save }: { save: Save }) {
         {off.campSpent > 0 && <div class="dim" style={{ fontSize: '18px' }}>Spent at camp so far: ◉ {off.campSpent}</div>}
       </Panel>
 
-      <Panel title={`CAMP SHOOTAROUND · ${left} OF ${CAMP_DRILLS} LEFT`}>
-        <div>Take one of your players onto the court for {CAMP_SHOTS} open looks. Every shot he makes is XP toward his next level.</div>
-        <div style={{ height: '8px' }} />
-        <Btn kind="primary" class="block" disabled={left <= 0} onClick={() => setPicking(true)}>{left > 0 ? 'Run a session' : 'No sessions left'}</Btn>
+      <Panel title={`SHOOTAROUND · ${left} OF ${CAMP_DRILLS} LEFT`}>
+        <div class="dim" style={{ fontSize: '18px' }}>{left > 0 ? `${TAP} a player: ${CAMP_SHOTS} open looks, and every make is XP.` : 'All sessions used this summer.'}</div>
+        <div class="shootcards">
+          {roster.filter(p => !p.injury).sort((a, b) => b.ratings.sht - a.ratings.sht).map(p => (
+            <button class="shootcard" disabled={left <= 0} onClick={() => startDrill(p.id)}>
+              <Sprite player={p} team={me} scale={2} />
+              <span class="sc-name">{p.name.split(' ').slice(-1)[0]}</span>
+              <Stars v={p.ratings.sht} />
+            </button>
+          ))}
+        </div>
       </Panel>
 
       {n > ROSTER_MAX && (
@@ -86,16 +85,6 @@ export function CampStep({ save }: { save: Save }) {
       </div>
 
       {player && <TrainModal save={save} player={player} onClose={() => setSel(null)} />}
-      {picking && (
-        <Modal onClose={() => setPicking(false)}>
-          <h3>WHO SHOOTS?</h3>
-          <div class="dim" style={{ fontSize: '18px' }}>Good shooters make more, but anyone can use the work.</div>
-          <div class="list">
-            {roster.filter(p => !p.injury).map(p => <PlayerLine save={save} player={p} onClick={() => startDrill(p.id)} sub={<span class="row" style={{ gap: '4px' }}>Shooting <Stars v={p.ratings.sht} /></span>} />)}
-          </div>
-          <Btn onClick={() => setPicking(false)}>Cancel</Btn>
-        </Modal>
-      )}
       {drill !== null && save.players[drill] && <CampDrill save={save} playerId={drill} onClose={() => setDrill(null)} />}
     </>
   );

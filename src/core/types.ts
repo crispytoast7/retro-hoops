@@ -407,6 +407,8 @@ export interface Save {
   tributed?: number[];
   /** The season whose ring night has been held (the season after a title). */
   ringNight?: number;
+  /** The summer whose invite was turned down. */
+  inviteDone?: number;
   offseason: OffseasonState | null;
   settings: Settings;
   /** Set when the owner fires the coach: team ids offering a job. */
