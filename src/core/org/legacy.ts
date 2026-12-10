@@ -42,7 +42,7 @@ export function legacyPoints(s: Save): number {
   const c = s.coach;
   // a title won after taking over one of the weakest clubs counts half as much again
   const lowTitles = c.stops.reduce((n, st, i) => n + (lowStart(s, st, i) ? st.titles : 0), 0);
-  return c.w + c.playoffW * 3 + c.titles * 40 + Math.min(lowTitles, c.titles) * 20 + MILESTONES.filter(m => m.done(s)).reduce((t, m) => t + m.pts, 0);
+  return c.w + c.playoffW * 3 + c.titles * 40 + Math.min(lowTitles, c.titles) * 20 + (c.coy?.length ?? 0) * 25 + MILESTONES.filter(m => m.done(s)).reduce((t, m) => t + m.pts, 0);
 }
 export function legacyOf(s: Save): { pts: number; tier: string; next: { name: string; need: number } | null; pct: number } {
   const pts = legacyPoints(s);

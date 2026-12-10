@@ -6,6 +6,7 @@ import { askingContract } from '../core/gm/value';
 import { advanceOffseason, draftDone, expiringPlayers, faNextDay, faOver, resignPlayer } from '../core/offseason/offseason';
 import { payroll, signingPath, statusOf } from '../core/org/finance';
 import { acceptOffer, offerExpectation, offerPerks, stayPut } from '../core/org/jobs';
+import { COY_CREDITS, COY_LEGACY } from '../core/org/coy';
 import { JerseyAsk } from './JerseyAsk';
 import type { JobOffer } from '../core/org/jobs';
 import { teamStrength } from '../core/gm/value';
@@ -299,6 +300,20 @@ function AwardsStep({ save }: { save: Save }) {
       </Panel>
 
       <Ceremony save={save} h={h} />
+      {h.coy && (() => {
+        const ours = h.coy.teamId === h.userTeamId, t = save.teams[h.coy.teamId];
+        return (
+          <Panel class={ours ? 'ring coycard mine' : 'coycard'} title="COACH OF THE YEAR">
+            <div class="row" style={{ gap: '8px' }}>
+              <span class="swatch" style={{ background: t.colors.primary, boxShadow: `4px 0 0 ${t.colors.secondary}`, marginRight: '4px' }} />
+              <div class="grow"><b class={ours ? 'gold' : ''}>{h.coy.name}</b><div class="dim" style={{ fontSize: '17px' }}>{fullName(t)}</div></div>
+              {ours && <span class="tag gold">YOU</span>}
+            </div>
+            <div class="dim" style={{ fontSize: '18px', marginTop: '4px' }}>{h.coy.line}</div>
+            {ours && <div class="good" style={{ fontSize: '18px' }}>◉ +{COY_CREDITS} credits · reputation up · legacy +{COY_LEGACY}</div>}
+          </Panel>
+        );
+      })()}
 
       <Panel title="THE OWNER'S VERDICT">
         <div class="list">

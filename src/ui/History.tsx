@@ -145,6 +145,7 @@ export function HistoryScreen(p: { params: Record<string, any> }) {
               {[
                 ['Career record', `${c.w}-${c.l}`], ['Win %', c.w + c.l ? `${Math.round((c.w / (c.w + c.l)) * 100)}%` : '-'],
                 ['Playoff record', `${c.playoffW}-${c.playoffL}`], ['Titles', String(c.titles)],
+                ['Coach of the Year', c.coy?.length ? c.coy.map(y => `S${y}`).join(', ') : '-'],
                 ['Seasons', String(c.seasons)], ['Times fired', String(c.fired)],
               ].map(([a, b]) => <div class="item between" style={{ minHeight: '34px' }}><span class="dim">{a}</span><b>{b}</b></div>)}
             </div>

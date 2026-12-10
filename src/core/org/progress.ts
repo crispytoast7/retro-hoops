@@ -115,6 +115,7 @@ export const WHATS_NEW: { id: string; text: string }[] = [
   { id: 'n_chase', text: 'Milestone chase: play the night a player reaches a big career number. Ring night follows a title.' },
   { id: 'n_invite', text: 'Summer invites: most summers, someone asks your club to come and play. Say yes at camp.' },
   { id: 'n_jobs2', text: 'Job offers come with perks: better buildings and pay, or a bonus and a pick. Weak-club titles count more.' },
+  { id: 'n_coy', text: 'Coach of the Year: won by doing more with less. Beat expectations and build well to win it.' },
   { id: 'n_board', text: 'The world leaderboard: see how your best career ranks against every coach. Find it on the title screen.' },
   { id: 'n_moves', text: 'Players move like players now: passes, catches, layups, steals, blocks, and a fist pump after a bucket.' },
 ];

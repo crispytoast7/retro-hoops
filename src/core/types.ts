@@ -157,6 +157,8 @@ export interface Team {
   prestige: number;
   /** Mid-level exception already used this season. */
   mleUsed?: boolean;
+  /** The club's head coach, when it is not you (named the first time he is needed). */
+  coachName?: string;
 }
 
 export interface BoxLine extends StatLine { playerId: number; starter: boolean }
@@ -270,12 +272,16 @@ export interface CoachCareer {
     /** A bigger club pays more for every game (0.2 = +20%). */ payBoost?: number;
     /** Offers turned down to stay at this club. */ turnedDown?: number }[];
   look: { skin: number; hair: number; hairColor: number };
+  /** Seasons you were Coach of the Year. */
+  coy?: number[];
 }
 
 export interface SeasonHistory {
   year: number;
   championId: number; runnerUpId: number;
   mvp: { playerId: number; name: string; teamId: number; line: string } | null;
+  /** Coach of the Year: who, for which club, and why. */
+  coy?: { teamId: number; name: string; line: string };
   awards: { award: string; playerId: number; name: string; teamId: number; line?: string }[];
   userTeamId: number; userW: number; userL: number; userPlayoff: TeamSeason['playoff'];
 }
@@ -411,6 +417,8 @@ export interface Save {
   ringNight?: number;
   /** The summer whose invite was turned down. */
   inviteDone?: number;
+  /** What each club was expected to win this season (win share by team id), set as the season starts. */
+  expect?: { year: number; pct: number[] };
   offseason: OffseasonState | null;
   settings: Settings;
   /** Set when the owner fires the coach: team ids offering a job. */

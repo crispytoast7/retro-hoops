@@ -15,6 +15,7 @@ import { bumpFans, bumpOwner, bumpRep, checkFired, evaluateGoals, progressPlayer
 import { releasePlayer, signPlayer } from '../org/roster';
 import { careerStats, clamp, emptyStats, gameScore, ovr, round1 } from '../ratings';
 import { allTime } from '../alltime';
+import { COY_CREDITS, coyRace, setExpectations } from '../org/coy';
 import type { Rng } from '../rng';
 import { cal } from '../season/calendar';
 import { cmpTeams, genSchedule } from '../season/schedule';
@@ -182,11 +183,19 @@ export function beginOffseason(save: Save, rng: Rng): void {
   // the papers wait for Awards Night: the stories run once the envelopes have been opened
   const awardNews = awards.filter(x => !x.award.startsWith('All-League')).slice(0, 7).map(a => ({ text: headline(rng, 'award', { player: a.name, team: save.teams[a.teamId].name, award: a.award }), mine: a.teamId === me.id, big: a.award === 'MVP' }));
   const myFinish = playoffFinish(save, me.id);
+  // Coach of the Year: who did the most with what he had
+  const coyPick = coyRace(save, rng)[0];
   save.history.push({
     year: save.year, championId: champId, runnerUpId: runnerUp,
     mvp: mvp ? { playerId: mvp.playerId, name: mvp.name, teamId: mvp.teamId, line: mvp.line ?? '' } : null,
     awards, userTeamId: me.id, userW: me.record.w, userL: me.record.l, userPlayoff: myFinish,
+    ...(coyPick ? { coy: { teamId: coyPick.teamId, name: coyPick.name, line: coyPick.line } } : {}),
   });
+  if (coyPick) {
+    const mineCoy = coyPick.teamId === me.id;
+    awardNews.push({ text: `${coyPick.name} of the ${save.teams[coyPick.teamId].name} is Coach of the Year.`, mine: mineCoy, big: mineCoy });
+    if (mineCoy) { (save.coach.coy ??= []).push(save.year); save.credits += COY_CREDITS; bumpRep(save, 4); }
+  }
   // coach
   const c = save.coach, stop = c.stops[c.stops.length - 1];
   c.seasons++;
@@ -526,6 +535,8 @@ export function startNewSeason(save: Save, rng: Rng): void {
   pushNews(save, 'league', `Season ${save.year} tips off.`);
   // and the papers look back at old drafts
   draftLookback(save);
+  // what each club is expected to win, for Coach of the Year
+  setExpectations(save);
 }
 
 /** First-time setup after the user picks a franchise. */
@@ -535,6 +546,7 @@ export function chooseTeam(save: Save, teamId: number, rng: Rng): void {
   save.userTeamId = teamId;
   startChallenge(save);
   save.coach.stops = [{ teamId, from: 1, to: null, w: 0, l: 0, titles: 0, low: true }];
+  setExpectations(save);
   save.fans = clamp(Math.round(35 + save.teams[teamId].prestige * 0.3), 20, 75);
   save.schedule = genSchedule(save, rng);
   updateStrategies(save);
