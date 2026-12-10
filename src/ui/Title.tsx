@@ -74,7 +74,7 @@ export function TitleScreen(_p: { params: Record<string, any> }) {
   const hall = loadHall().length;
   useEffect(() => onUpdate(() => setUpd(true)), []);
   const fresh = async () => {
-    if (ready && !(await confirmDialog(`A new game means a new coach: ${ready.coach.name} will not carry on, but their career stays in the Hall of Coaches. To keep this franchise, export it from Settings first.`, 'New game'))) return;
+    if (ready && !(await confirmDialog('A new game is a new career: your name carries over, but your reputation and legacy start again from zero. This career stays in the Hall of Coaches.', 'New game'))) return;
     nav('newgame');
   };
   const l = ready ? legacyOf(ready) : null;

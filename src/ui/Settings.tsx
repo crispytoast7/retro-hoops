@@ -1,12 +1,14 @@
-import { useRef, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
+import { NAME_MAX, nameProblem } from '../core/names/clean';
+import { loadMe, saveMe } from '../state/coach';
 import type { Difficulty } from '../core/types';
 import { setMusic } from '../audio/music';
 import { setSound, sfx } from '../audio/sfx';
 import { PRIVACY, PRIVACY_UPDATED } from '../data/privacy';
 import { OLD_SITE } from '../state/moved';
-import { exportSave, getSave, hasSave, importSave, resetSave, touch, useSave } from '../state/store';
+import { getSave, hasSave, resetSave, touch, useSave } from '../state/store';
 import { DESKTOP } from '../state/device';
-import { isNative, setHaptics, shareFile } from '../state/native';
+import { isNative, setHaptics } from '../state/native';
 import { Btn, Modal, Panel, Screen, Tabs, confirmDialog, toast } from './kit';
 import { nav, reset } from './router';
 
@@ -38,6 +40,32 @@ function SaveSettings() {
   );
 }
 
+/** Your name: the same in every game you start, and changed here for this one too. */
+function CoachName() {
+  const has = hasSave();
+  const [me] = useState(() => loadMe(has ? getSave() : null));
+  const [name, setName] = useState(me?.name ?? '');
+  if (!me) return null;
+  const problem = nameProblem(name), same = name.trim() === me.name;
+  const apply = () => {
+    const n = name.trim();
+    if (problem || !n) return;
+    saveMe({ ...me, name: n }); me.name = n;
+    if (has) touch(s => { s.coach.name = n; });
+    toast('Name changed.', true); setName(n);
+  };
+  return (
+    <Panel title="YOUR NAME">
+      <div class="row">
+        <input class="grow" maxLength={NAME_MAX} value={name} onInput={e => setName((e.target as HTMLInputElement).value)} />
+        <Btn kind="small" disabled={!!problem || same || !name.trim()} onClick={apply}>Change</Btn>
+      </div>
+      {problem && <div class="bad" style={{ fontSize: '18px', marginTop: '6px' }}>{problem}</div>}
+      <div class="dim" style={{ fontSize: '17px', marginTop: '6px' }}>Your name stays the same in every new game.</div>
+    </Panel>
+  );
+}
+
 const HOW_TOUCH: [string, string][] = [
   ['Move', 'drag on the court. Keep dragging at the rim to lay it in or dunk.'],
   ['Shoot', 'hold SHOOT. Let go when the crosshair is on the rim. Green is a swish.'],
@@ -60,32 +88,8 @@ const HOW_PC: [string, string][] = [
 ];
 
 export function SettingsScreen(_p: { params: Record<string, any> }) {
-  const file = useRef<HTMLInputElement>(null);
   const has = hasSave();
   const [policy, setPolicy] = useState(false);
-  const doExport = async () => {
-    const s = getSave();
-    if (isNative()) {
-      // the phone apps have no downloads folder: hand the file to the share sheet instead
-      const ok = await shareFile(`retro-hoops-${s.coach.name.replace(/\W+/g, '-').toLowerCase()}-season-${s.year}.json`, exportSave());
-      if (!ok) toast('Could not open the share sheet.');
-      return;
-    }
-    const blob = new Blob([exportSave()], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `retro-hoops-${s.coach.name.replace(/\W+/g, '-').toLowerCase()}-season-${s.year}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    toast('Save exported.', true);
-  };
-  const doImport = async (e: Event) => {
-    const f = (e.target as HTMLInputElement).files?.[0];
-    if (!f) return;
-    if (has && !(await confirmDialog('Importing replaces your current franchise.', 'Import'))) return;
-    const err = importSave(await f.text());
-    if (err) toast(err); else { toast('Save imported.', true); reset('title'); }
-  };
   const doReset = async () => {
     if (!(await confirmDialog('Delete your franchise for good? This cannot be undone.', 'Delete'))) return;
     await resetSave();
@@ -105,13 +109,11 @@ export function SettingsScreen(_p: { params: Record<string, any> }) {
       <Panel title="TEXT SIZE">
         <Tabs tabs={['Normal', 'Large'] as const} value={big ? 'Large' : 'Normal'} onChange={setText} />
       </Panel>
+      <CoachName />
       {has && <SaveSettings />}
       <Panel title="YOUR SAVE">
-        <div class="dim" style={{ fontSize: '17px', marginBottom: '8px' }}>The game saves automatically on this device. Export a copy now and then: it is the only backup, and the way to move to another device.</div>
+        <div class="dim" style={{ fontSize: '17px', marginBottom: '8px' }}>The game saves by itself on this device.</div>
         <div class="col">
-          {has && <Btn class="block" onClick={doExport}>Export save</Btn>}
-          <Btn class="block" onClick={() => file.current?.click()}>Import save</Btn>
-          <input ref={file} type="file" accept="application/json,.json" style={{ display: 'none' }} onChange={doImport} />
           {has && <Btn class="block" kind="danger" onClick={doReset}>Reset save</Btn>}
         </div>
         {location.hostname === 'retrohoops.austinf.me' && (

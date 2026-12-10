@@ -85,17 +85,6 @@ export async function resetSave(): Promise<void> {
   await store(null);
   notify();
 }
-export const exportSave = (): string => JSON.stringify(save);
-export function importSave(text: string): string | null {
-  let parsed: Save | null = null;
-  try { parsed = migrate(JSON.parse(text)); } catch { /* not JSON */ }
-  if (!parsed) return 'That file is not a Retro Hoops save.';
-  save = parsed;
-  setSound(save.settings.sound); setMusic(save.settings.music !== false); setHaptics(save.settings.haptics !== false);
-  notify();
-  void flush();
-  return null;
-}
 
 // Save before the tab goes away.
 if (typeof document !== 'undefined') {

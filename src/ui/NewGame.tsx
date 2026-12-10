@@ -7,7 +7,8 @@ import { CALENDARS } from '../core/season/calendar';
 import type { Difficulty, Save } from '../core/types';
 import { markTip } from '../core/org/progress';
 import { tutorialDone } from '../state/device';
-import { pickTeam, startLeague, touch } from '../state/store';
+import { getSave, hasSave, pickTeam, startLeague, touch } from '../state/store';
+import { loadMe, saveMe } from '../state/coach';
 import { Btn, Panel, Screen, Sprite, Stars, fullName, teamStarCount } from './kit';
 import { reset } from './router';
 
@@ -18,19 +19,21 @@ const DIFFS: { k: Difficulty; label: string; desc: string }[] = [
 ];
 
 export function NewGameScreen(_p: { params: Record<string, any> }) {
-  const [name, setName] = useState('');
-  const [look, setLook] = useState({ skin: 1, hair: 1, hairColor: 0 });
+  // your name and look carry over from your last game (you can still change them here)
+  const [me0] = useState(() => loadMe(hasSave() ? getSave() : null));
+  const [name, setName] = useState(me0?.name ?? '');
+  const [look, setLook] = useState(me0?.look ?? { skin: 1, hair: 1, hairColor: 0 });
   const [diff, setDiff] = useState<Difficulty>('normal');
   const [league, setLeague] = useState<Save | null>(null);
   const [seed, setSeed] = useState(() => (Date.now() ^ (Math.random() * 1e9)) >>> 0);
 
-  const make = (s = seed) => setLeague(startLeague({ seed: s, coachName: name.trim() || 'Coach', coachLook: look, settings: { sound: true, difficulty: diff, haptics: true }, calendar: CALENDARS.classic }));
+  const make = (s = seed) => { saveMe({ name: name.trim() || 'Coach', look }); setLeague(startLeague({ seed: s, coachName: name.trim() || 'Coach', coachLook: look, settings: { sound: true, difficulty: diff, haptics: true }, calendar: CALENDARS.classic })); };
 
   if (!league) {
     const problem = nameProblem(name);
     const fake: any = { id: -1, look: { ...look, height: 1 } };
     return (
-      <Screen title="New Coach">
+      <Screen title={me0 ? 'New Career' : 'New Coach'}>
         <Panel title="YOUR NAME">
           <input style={{ width: '100%' }} maxLength={NAME_MAX} placeholder="Coach name" value={name} onInput={e => setName((e.target as HTMLInputElement).value)} />
           {problem && <div class="bad" style={{ fontSize: '18px', marginTop: '6px' }}>{problem}</div>}

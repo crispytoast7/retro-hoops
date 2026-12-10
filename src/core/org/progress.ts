@@ -109,6 +109,7 @@ export const WHATS_NEW: { id: string; text: string }[] = [
   { id: 'n_legacy', text: 'Your coach has a legacy now: milestones and a rank, under History > Coach.' },
   { id: 'n_jobs', text: 'Now and then, after a good season, another club calls. You can always stay.' },
   { id: 'n_events', text: 'Locker-room choices now show what they do, and the risky ones can really cost you.' },
+  { id: 'n_me', text: 'Your name now carries over to every new game. Change it any time in Settings.' },
 ];
 const WHATS_NEW_TIP = 'whatsnew';
 const WELCOME: Tip = {
