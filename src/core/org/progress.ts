@@ -110,6 +110,8 @@ export const WHATS_NEW: { id: string; text: string }[] = [
   { id: 'n_jobs', text: 'Now and then, after a good season, another club calls. You can always stay.' },
   { id: 'n_events', text: 'Locker-room choices now show what they do, and the risky ones can really cost you.' },
   { id: 'n_me', text: 'Your name now carries over to every new game. Change it any time in Settings.' },
+  { id: 'n_greats', text: 'All-time rankings: the greatest players ever and the career leaders, under History, Records.' },
+  { id: 'n_era', text: 'An all-time great retiring gets a farewell, and the league throws a party for its big birthdays.' },
   { id: 'n_board', text: 'The world leaderboard: see how your best career ranks against every coach. Find it on the title screen.' },
   { id: 'n_moves', text: 'Players move like players now: passes, catches, layups, steals, blocks, and a fist pump after a bucket.' },
 ];

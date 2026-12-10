@@ -118,6 +118,39 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .cc-main { flex: 1; min-width: 0; }
 .cc-name { font-family: var(--head); font-size: 11px; color: var(--gold); text-shadow: none; display: flex; justify-content: space-between; gap: 8px; }
 .cc-rank { color: var(--ink); white-space: nowrap; }
+/* all-time greats */
+.greats .item { gap: 8px; align-items: center; animation: rowin .35s steps(5) both; }
+.greats .item.mine { outline: 2px solid var(--accent); }
+.grank { font-family: var(--head); font-size: 11px; color: var(--dim); min-width: 24px; text-align: right; text-shadow: none; }
+.greats .medal .grank { font-size: 14px; }
+.greats .m1 { background: linear-gradient(90deg, rgba(255,210,60,.28), transparent 70%); } .greats .m1 .grank { color: var(--gold); }
+.greats .m2 { background: linear-gradient(90deg, rgba(207,202,234,.22), transparent 70%); } .greats .m2 .grank { color: #e6e3f5; }
+.greats .m3 { background: linear-gradient(90deg, rgba(214,134,74,.25), transparent 70%); } .greats .m3 .grank { color: #e0965a; }
+.gline { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.leaders { margin-bottom: 10px; } .leaders .head { margin-bottom: 2px; }
+.farewell { position: relative; text-align: center; padding: 18px 14px 16px; margin-bottom: 12px; border: 4px solid var(--gold); background: radial-gradient(ellipse at 50% 30%, rgba(255,210,60,.22), transparent 60%), linear-gradient(180deg, #2a2340, #14121f); box-shadow: 0 0 0 4px var(--edge), 0 0 28px rgba(255,210,60,.25); animation: modalin .5s steps(6); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.fw-kicker { font-family: var(--head); font-size: 10px; letter-spacing: 3px; color: var(--accent); text-shadow: none; }
+.fw-rank { font-family: var(--head); font-size: 30px; color: var(--gold); text-shadow: 3px 3px 0 #7a5a14, 6px 6px 0 var(--edge); line-height: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; animation: pop .6s steps(6); }
+.fw-rank span { font-size: 10px; color: var(--ink); text-shadow: none; letter-spacing: 2px; }
+.fw-hero { display: flex; align-items: flex-end; gap: 14px; margin: 6px 0 2px; }
+.fw-name { font-family: var(--head); font-size: 16px; color: var(--ink); text-shadow: 2px 2px 0 var(--edge); }
+.fw-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; max-width: 380px; margin-top: 4px; }
+.fw-stats div { background: rgba(11,10,20,.6); border: 2px solid var(--edge); padding: 6px 2px; display: flex; flex-direction: column; }
+.fw-stats b { font-family: var(--head); font-size: 11px; color: var(--gold); text-shadow: none; }
+.fw-stats span { font-size: 14px; color: var(--dim); }
+.fw-cups { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; font-size: 22px; }
+.fw-cup { animation: badgepop .4s steps(4) both; } .fw-cup.mvp { color: var(--accent); } .fw-cup.fmvp { color: #8fd3ff; }
+.fw-line { font-size: 19px; } .fw-small { font-size: 17px; }
+.anniv { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.anniv-big { font-family: var(--head); font-size: 34px; color: var(--gold); text-shadow: 3px 3px 0 #7a5a14, 6px 6px 0 var(--edge); line-height: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; animation: pop .6s steps(6); }
+.anniv-big span { font-size: 11px; color: var(--ink); text-shadow: none; letter-spacing: 3px; }
+.anniv-five { display: flex; justify-content: center; gap: 6px; }
+.anniv-five > div { display: flex; flex-direction: column; align-items: center; gap: 2px; animation: badgepop .4s steps(4) both; }
+.anniv-five > div:nth-child(2) { animation-delay: .1s; } .anniv-five > div:nth-child(3) { animation-delay: .2s; } .anniv-five > div:nth-child(4) { animation-delay: .3s; } .anniv-five > div:nth-child(5) { animation-delay: .4s; }
+.anniv-name { font-size: 16px; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag.yours { background: var(--accent); color: var(--edge); }
+.anniv-five > .yours .anniv-name { color: var(--accent); }
+.lrow { display: flex; gap: 8px; font-size: 19px; padding: 1px 0; } .lrow.mine { color: var(--accent); }
 .boardlist .item { gap: 10px; align-items: center; }
 .boardlist .item.me { background: var(--panel2); outline: 3px solid var(--gold); }
 .brank { font-family: var(--head); font-size: 11px; color: var(--dim); min-width: 28px; text-align: right; text-shadow: none; }
@@ -546,7 +579,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 .strip .mini b { color: var(--ink); font-weight: 400; }
 .minibar { height: 6px; background: var(--edge); margin-top: 2px; } .minibar i { display: block; height: 100%; }
 .strip .goals { grid-column: 1 / -1; font-size: 17px; border-top: 1px dashed var(--line); padding-top: 5px; }
-.btn.simb { flex-direction: column; gap: 3px; } .btn.simb small { font-family: var(--body); font-size: 24px; line-height: 1; color: var(--bad); text-transform: none; }
+.btn.simb { flex-direction: column; gap: 5px; } .btn.simb small { font-family: var(--head); font-size: 8px; line-height: 1; color: var(--edge); background: var(--gold); padding: 3px 4px; text-shadow: none; letter-spacing: 1px; }
 
 /* the news as a weekly paper */
 .paper { background: #efe6cf; color: #1d1a2c; border: 3px solid var(--edge); box-shadow: 0 3px 0 var(--edge); padding: 10px 12px; }
@@ -593,7 +626,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 20px; }
 @keyframes ring { 0%, 100% { transform: none; } 20% { transform: translateX(-3px) rotate(-1deg); } 40% { transform: translateX(3px) rotate(1deg); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
 .tierpop, .resultpop { display: inline-block; animation: pop .35s steps(4) both; }
 @media (prefers-reduced-motion: reduce) {
-  .modal, .toast, .inbox .item, .inbox .dot, .badge, .meter .fill, .minibar i, .btn.pulse, .paper, .np-new, .np-score, .ring, .tierpop, .resultpop { animation: none !important; }
+  .farewell, .fw-rank, .fw-cup, .greats .item, .modal, .toast, .inbox .item, .inbox .dot, .badge, .meter .fill, .minibar i, .btn.pulse, .paper, .np-new, .np-score, .ring, .tierpop, .resultpop { animation: none !important; }
 }
 .np-yours { border-left: 5px solid; padding-left: 8px; margin: 6px 0 2px -4px; background: rgba(255, 255, 255, .35); }
 .np-league .np-story { font-size: 16px; color: #4a4536; }

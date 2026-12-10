@@ -35,6 +35,7 @@ import { act, touch, useSave } from '../state/store';
 import { BadgeTag, Btn, confirmDialog, Meter, Modal, Panel, Stars, fullName, money, recordStr, short, teamStarCount, toast, sectionEntry } from './kit';
 import { nav, replace, reset } from './router';
 import { holdTips } from './Tips';
+import { AnniversaryModal, anniversaryDue } from './Anniversary';
 
 const TILES: [string, string, IconName][] = [
   ['roster', 'Roster', 'roster'], ['lineup', 'Lineup', 'lineup'], ['practice', 'Practice', 'practice'],
@@ -280,7 +281,7 @@ export function HubScreen(_p: { params: Record<string, any> }) {
             <div style={{ height: '10px' }} />
             <div class="row">
               <Btn kind="primary big" class="grow pulse" disabled={me.lineup.length < 5} onClick={() => go('play')}>Play</Btn>
-              {careerGames(save) > 0 && <Btn class="simb" onClick={() => go('sim')}>Sim<small>½ pay</small></Btn>}
+              {careerGames(save) > 0 && <Btn class="simb" onClick={() => go('sim')}>Sim<small>HALF PAY</small></Btn>}
             </div>
             {seriesText && <div class="gold center" style={{ marginTop: '8px' }}>{seriesText} · best of {need * 2 - 1}</div>}
             {save.phase === 'playoffs' && <><div style={{ height: '8px' }} /><Btn kind="small block" onClick={() => nav('bracket')}>View the bracket</Btn></>}
@@ -397,8 +398,8 @@ export function HubScreen(_p: { params: Record<string, any> }) {
           <Btn onClick={() => setShowJerseys(false)}>Close</Btn>
         </Modal>
       )}
-      {pendingMoment(save) ? null : <EventModal save={save} />}
-      <BigMomentHost save={save} />
+      {anniversaryDue(save) ? <AnniversaryModal save={save} /> : pendingMoment(save) ? null : <EventModal save={save} />}
+      {!anniversaryDue(save) && <BigMomentHost save={save} />}
       {ask && planWaiting && (
         <Modal onClose={() => setAsk(null)}>
           <h3>{ask === 'pick' ? 'THIS WEEK' : 'BEFORE THE GAME'}</h3>

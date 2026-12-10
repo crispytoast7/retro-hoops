@@ -7,6 +7,7 @@ import { Btn, Jersey, Meter, Panel, Screen, Tabs, avg, confirmDialog, fullName }
 import { MILESTONES, TIERS, legacyOf } from '../core/org/legacy';
 import { resetSave } from '../state/store';
 import { reset } from './router';
+import { AllTimePanels } from './AllTime';
 
 const TABS = ['Seasons', 'Banners', 'Records', 'Hall of Fame', 'Coach'] as const;
 type Tab = typeof TABS[number];
@@ -103,6 +104,7 @@ export function HistoryScreen(p: { params: Record<string, any> }) {
         </>
       )}
 
+      {tab === 'Records' && <AllTimePanels save={save} />}
       {tab === 'Records' && REC_GROUPS.map(g => {
         const rows = REC_STATS.map(k => [k, save.records[`${g.prefix}.${k}`]] as const).filter(([, r]) => r);
         return (

@@ -14,6 +14,7 @@ import { signingPath } from '../org/finance';
 import { bumpFans, bumpOwner, bumpRep, checkFired, evaluateGoals, progressPlayer, setOwnerGoals } from '../org/people';
 import { releasePlayer, signPlayer } from '../org/roster';
 import { careerStats, clamp, emptyStats, gameScore, ovr, round1 } from '../ratings';
+import { allTime } from '../alltime';
 import type { Rng } from '../rng';
 import { cal } from '../season/calendar';
 import { cmpTeams, genSchedule } from '../season/schedule';
@@ -231,7 +232,8 @@ function ageAndRetire(save: Save, rng: Rng): void {
     if (!save.draftClass.includes(id)) { revealFate(save, p); progressPlayer(p, rng, 1, 0.2); }
   }
   for (const id in save.players) { const p = save.players[id]; if (!p.retired && !save.draftClass.includes(p.id)) p.age++; }
-  // retirements
+  // retirements (the all-time top ten first: one of them going is the end of an era)
+  const greats = allTime(save, 10).map(g => g.id);
   const consider = [...save.teams.flatMap(t => t.roster), ...save.freeAgents];
   for (const id of consider) {
     const p = save.players[id];
@@ -257,7 +259,12 @@ function ageAndRetire(save: Save, rng: Rng): void {
     const peak = Math.max(o, ...p.seasons.map(s => s.ovr));
     const hofScore = career.pts / 350 + p.awards.length * 2.5 + (peak >= 88 ? 4 : peak >= 82 ? 2 : 0) + (p.seasons.length >= 8 ? 2 : 0);
     const mainTeam = p.seasons.length ? p.seasons[p.seasons.length - 1].teamId : teamId ?? 0;
-    if (p.seasons.length >= 3 && hofScore >= 10) {
+    const allTimeRank = greats.indexOf(p.id) + 1;
+    if (allTimeRank > 0) {
+      (off.farewells ??= []).push({ id: p.id, rank: allTimeRank });
+      pushNews(save, 'award', `End of an era: ${p.name} retires as the #${allTimeRank} player of all time.`, wasMine, true);
+    }
+    if (p.seasons.length >= 3 && (hofScore >= 10 || allTimeRank > 0)) {
       save.hallOfFame.push({ playerId: p.id, name: p.name, pos: p.pos, yearRetired: save.year, teamId: mainTeam, career, seasons: p.seasons.length, awards: p.awards.slice(), peakOvr: peak });
       pushNews(save, 'award', headline(rng, 'hof', { player: p.name }), wasMine);
       off.log.push(`${p.name} retires and enters the Hall of Fame.`);

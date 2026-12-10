@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { Farewells } from './Farewell';
 import { Credits } from './fx';
 import { FA_DAYS, HARD_LIMIT, MAX_CONTRACT_YEARS, MIN_SALARY, ROSTER_MAX, ROSTER_MIN, SALARY_CAP } from '../core/constants';
 import { askingContract } from '../core/gm/value';
@@ -399,6 +400,7 @@ function RetirementsStep({ save }: { save: Save }) {
 
   return (
     <>
+      <Farewells save={save} />
       <JerseyAsk save={save} />
       {hung.map(p => {
         const r = me.retired?.find(x => x.playerId === p.id);

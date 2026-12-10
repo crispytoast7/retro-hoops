@@ -312,6 +312,8 @@ export interface FreeAgentOffer { teamId: number; salary: number; years: number;
 
 export interface OffseasonState {
   step: OffseasonStep;
+  /** All-time greats (top 10 ever) who retired this summer, with where they rank: they get a farewell. */
+  farewells?: { id: number; rank: number }[];
   /** Draft order as team ids (2 rounds, 32 entries) and index of the pick on the clock. */
   draftOrder: { teamId: number; round: 1 | 2; pick: number }[];
   /** Award stories held back until Awards Night is over. */

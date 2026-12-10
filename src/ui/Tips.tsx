@@ -1,4 +1,5 @@
 // Explainers and trophy pop-ups, shown over the hub and the offseason screens.
+import { anniversaryDue } from './Anniversary';
 import { pcText } from '../state/device';
 import { Confetti } from './fx';
 import { TROPHIES, markTip, nextTip, prog } from '../core/org/progress';
@@ -15,7 +16,7 @@ export const holdTips = (v: boolean): void => { held = v; };
 
 export function ProgressHost({ route }: { route: string }) {
   const save = useSave();
-  const show = !held && ((route === 'hub' && !save.pendingEvent && !save.fired && !(save as { moments?: { pending: unknown } }).moments?.pending) || route === 'offseason');
+  const show = !held && !anniversaryDue(save) && ((route === 'hub' && !save.pendingEvent && !save.fired && !(save as { moments?: { pending: unknown } }).moments?.pending) || route === 'offseason');
   const fresh = show ? prog(save).fresh : [];
   const tip = show && !fresh.length ? nextTip(save) : null;
   useEffect(() => { if (fresh.length) sfx.fanfare(); else if (tip) sfx.select(); }, [fresh.length, tip?.id]);
