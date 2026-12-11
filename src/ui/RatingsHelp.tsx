@@ -9,14 +9,22 @@ import { Btn, Modal, Stars } from './kit';
 const SEEN = 'h_ratings';
 const LEVELS: [number, string][] = [[5, 'The best in the league'], [4, 'A star'], [3, 'A good starter'], [2, 'A bench player'], [1, 'Barely in the league']];
 
+/** One to five stars, with what each means. */
+export function StarsLegend() {
+  return <div class="rg-levels">{LEVELS.map(([n, text]) => <div class="rg-row"><Stars n={n} /><span>{text}</span></div>)}</div>;
+}
+/** Three energy bars: fresh, getting low, nearly empty. */
+export function EnergyLegend() {
+  const bar = (on: number, tone: string) => <span class={`legs ${tone}`}>{[1, 2, 3, 4, 5].map(i => <i class={i <= on ? 'on' : ''} />)}</span>;
+  return <div class="rg-levels">{([[5, 'ok', 'Fresh'], [3, 'mid', 'Getting tired'], [1, 'low', 'Running on empty']] as const).map(([on, tone, text]) => <div class="rg-row">{bar(on, tone)}<span>{text}</span></div>)}</div>;
+}
+
 export function RatingsGuide({ onClose }: { onClose: () => void }) {
   const close = () => { touch(s => markTip(s, SEEN)); onClose(); };
   return (
     <Modal onClose={close}>
       <h2 class="gold">Reading the stars</h2>
-      <div class="rg-levels">
-        {LEVELS.map(([n, text]) => <div class="rg-row"><Stars n={n} /><span>{text}</span></div>)}
-      </div>
+      <StarsLegend />
       <div class="dim">Half stars sit in between.</div>
       <div class="rg-list">
         <div><b>Skills.</b> {TAP} a player to see his stars for shooting, handles, passing, speed, finishing, defense and rebounding.</div>

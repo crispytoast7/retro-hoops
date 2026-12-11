@@ -3,6 +3,7 @@ import { clamp, ovr } from '../ratings';
 import type { FacilityKey, GameResult, Save } from '../types';
 import { FACILITY_KEYS } from '../types';
 import { cal } from '../season/calendar';
+import { HARD_LIMIT, SALARY_CAP } from '../constants';
 
 // ---- storage -------------------------------------------------------------------------
 export interface Progress {
@@ -81,7 +82,7 @@ export function unlockShort(save: Save, f: Feature): string {
 
 // ---- explainers ----------------------------------------------------------------------
 /** `pages`: show one line at a time with a Next button, so nothing is a wall of text. */
-export interface Tip { id: string; title: string; text: string[]; go?: string; goLabel?: string; pages?: boolean }
+export interface Tip { id: string; title: string; text: string[]; go?: string; goLabel?: string; pages?: boolean; /** A picture to show above the words. */ view?: 'stars' | 'energy' | 'cap' }
 // An area opens quietly unless there is something to do in it right now; then one short card says what.
 const FEATURE_TIPS: Record<Feature, Tip | null> = {
   roster: null, lineup: null, schedule: null, standings: null, stats: null, news: null, finances: null, look: null,
@@ -95,6 +96,32 @@ const FEATURE_TIPS: Record<Feature, Tip | null> = {
 const STEP_TIPS: Record<string, Tip> = {
   awards: { id: 'o_awards', title: 'The offseason', text: ['Six steps: awards, retirements, contracts, the draft, free agency and training camp.'] },
 };
+/**
+ * The basics every coach should know, taught once each when they start to matter: the stars right after the
+ * welcome, energy after a couple of games, the salary cap once Finances and Trades open. A coach who started
+ * before these existed (or skipped past them) gets each one the next time he opens the game.
+ */
+export const LESSONS: { tip: Tip; when: (save: Save) => boolean }[] = [
+  { when: () => true, tip: { id: 'h_ratings', title: 'Reading the stars', view: 'stars', pages: true, text: [
+    'Stars show how good a player is: five is the best in the league.',
+    'Tap a player to see his stars for each skill, like shooting and defense.',
+    'Ceiling is how good a young player could become.',
+    'On the Lineup screen, the stars by a position show how well he plays there.',
+  ] } },
+  { when: s => careerGames(s) >= 2 || s.coach.seasons > 0, tip: { id: 'h_energy', title: 'Energy', view: 'energy', pages: true, go: 'lineup', goLabel: 'Open Lineup', text: [
+    'The bar under each starter on the Lineup screen is his energy.',
+    'Heavy minutes drain it. A week of rest fills it back up.',
+    'Low energy means more missed shots and more injuries.',
+    'Choose how much your bench plays on the Lineup screen.',
+  ] } },
+  { when: s => isUnlocked(s, 'finances') || isUnlocked(s, 'trades'), tip: { id: 'h_cap', title: 'The salary cap', view: 'cap', pages: true, go: 'finances', goLabel: 'Open Finances', text: [
+    `Every club has a salary cap: $${SALARY_CAP}M a year for the whole roster.`,
+    'Under the cap, you can sign any free agent who fits in the space left.',
+    `Over the cap, you can still re-sign your own players, up to a hard limit of $${HARD_LIMIT}M.`,
+    "Over the cap, other clubs' free agents only sign for the minimum.",
+    'Over the cap, a trade has to send out about as much salary as it takes back.',
+  ] } },
+];
 /** After the first game, once: simming exists, and what it costs. */
 const SIM_TIP: Tip = { id: 'u_sim', title: 'Short on time?', text: ['You can Sim a game instead of playing it, but a simmed game pays half the credits and half the XP.'] };
 /**
@@ -103,7 +130,6 @@ const SIM_TIP: Tip = { id: 'u_sim', title: 'Short on time?', text: ['You can Sim
  * Add a line here whenever a new feature or explainer ships.
  */
 export const WHATS_NEW: { id: string; text: string }[] = [
-  { id: 'n_legs', text: 'Energy: heavy minutes drain your starters week by week. Low energy means more misses and more injuries.' },
   { id: 'n_sleeper', text: 'Sleepers hide in the second round. Scout prospects to find them: other clubs cannot see them.' },
   { id: 'n_rooms', text: 'Facilities: open a building to walk inside. Each room changes as you upgrade, and you can paint it.' },
   { id: 'n_floor2', text: 'Club > Look: build your floor from any wood and pattern you have earned, and pick a center logo.' },
@@ -148,6 +174,7 @@ export function nextTip(save: Save): Tip | null {
   if (!seen.includes('welcome')) return WELCOME;
   const fresh = WHATS_NEW.filter(n => !seen.includes(n.id));
   if (fresh.length) return { id: WHATS_NEW_TIP, title: "What's new", text: fresh.map(n => n.text), pages: true };
+  for (const l of LESSONS) if (!seen.includes(l.tip.id) && l.when(save)) return l.tip;
   if (save.phase === 'offseason' && save.offseason) {
     const t = STEP_TIPS[save.offseason.step];
     if (t && !seen.includes(t.id)) return t;

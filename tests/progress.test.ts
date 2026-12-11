@@ -42,6 +42,16 @@ describe('coach progression', () => {
     expect(PERKS.reduce((s, p) => s + p.max, 0)).toBeGreaterThan(MAX_LEVEL - 1);
   });
 
+  test('a coach who has unlocked everything but never had the lessons gets them next time', () => {
+    const { save } = mk();
+    save.coach.seasons = 3;
+    for (const id of ['practice_done', 'welcome']) markTip(save, id);
+    const got: string[] = [];
+    for (let t = nextTip(save); t && got.length < 12; t = nextTip(save)) { got.push(t.id); markTip(save, t.id); }
+    expect(got).toEqual(expect.arrayContaining(['h_ratings', 'h_energy', 'h_cap']));
+    // and once each
+    for (const id of ['h_ratings', 'h_energy', 'h_cap']) expect(got.filter(x => x === id).length).toBe(1);
+  });
   test('the hub opens up as things become useful, with one short card at a time', () => {
     const { save, rng } = mk();
     expect(isUnlocked(save, 'roster')).toBe(true);
@@ -57,6 +67,12 @@ describe('coach progression', () => {
     // one card, one line: then the first game
     expect(welcome.text.length).toBe(1);
     markTip(save, 'welcome');
+    // then how to read the stars, before the first game: a line at a time
+    const stars = nextTip(save)!;
+    expect(stars.id).toBe('h_ratings');
+    expect(stars.pages).toBe(true);
+    for (const line of stars.text) expect(line.length).toBeLessThanOrEqual(100);
+    markTip(save, 'h_ratings');
     expect(nextTip(save)).toBeNull();
     const seen: string[] = [];
     const deadline = CALENDARS.full.deadlineWeek;
@@ -67,7 +83,9 @@ describe('coach progression', () => {
       let cards = 0;
       for (let t = nextTip(save); t; t = nextTip(save)) {
         seen.push(t.id); cards++;
-        expect(t.text.length).toBe(1); expect(t.text[0].length).toBeLessThanOrEqual(100);
+        // a lesson goes a line at a time; any other card is a single line
+        if (t.id.startsWith('h_')) expect(t.pages).toBe(true); else expect(t.text.length).toBe(1);
+        for (const line of t.text) expect(line.length).toBeLessThanOrEqual(100);
         if (t.id === 'u_scouting') scoutWeek = save.week;
         markTip(save, t.id);
       }
@@ -78,7 +96,7 @@ describe('coach progression', () => {
     expect(seen).not.toContain('u_stats');
     expect(seen).not.toContain('u_history');
     expect(isUnlocked(save, 'history')).toBe(false);
-    expect(seen).toEqual(expect.arrayContaining(['u_sim', 'u_staff', 'u_trades']));
+    expect(seen).toEqual(expect.arrayContaining(['u_sim', 'u_staff', 'u_trades', 'h_energy', 'h_cap']));
     // the sim card comes after the first game, never before it, and a new coach never gets the what's-new list
     expect(seen.indexOf('u_sim')).toBe(0);
     expect(seen).not.toContain('whatsnew');

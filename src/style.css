@@ -738,3 +738,10 @@ canvas.logochip { width: 52px; height: 44px; image-rendering: pixelated; display
 .rg-row { display: flex; align-items: center; gap: 10px; }
 .rg-row .stars { min-width: 92px; }
 .rg-list { display: flex; flex-direction: column; gap: 8px; font-size: 17px; }
+.cap-pic { display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--bg); border: 2px solid var(--line); }
+.cap-bar { position: relative; height: 14px; background: var(--edge); border: 1px solid var(--line); }
+.cap-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--good); display: block; }
+.cap-bar i.over { background: var(--gold); }
+.cap-bar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--gold); }
+.cap-bar b.hard { background: var(--bad); }
+.cap-keys { display: flex; justify-content: space-between; font-size: 15px; }

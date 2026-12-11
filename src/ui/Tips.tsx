@@ -10,6 +10,10 @@ import { sfx } from '../audio/sfx';
 import { touch, useSave } from '../state/store';
 import { Btn, Modal } from './kit';
 import { nav } from './router';
+import { EnergyLegend, StarsLegend } from './RatingsHelp';
+import { HARD_LIMIT, SALARY_CAP } from '../core/constants';
+import { payroll } from '../core/org/finance';
+import { getSave } from '../state/store';
 
 /** Set while another pop-up (an event result) is on screen, so explainers wait their turn. */
 let held = false;
@@ -49,6 +53,9 @@ function TipCard({ tip }: { tip: Tip }) {
   return (
     <Modal>
       <h2 class="gold">{tip.title}</h2>
+      {tip.view === 'stars' && <StarsLegend />}
+      {tip.view === 'energy' && <EnergyLegend />}
+      {tip.view === 'cap' && <CapPicture />}
       {paged ? <div class="tippage" key={page}>{pcText(tip.text[page])}</div> : tip.text.map(t => <div>{pcText(t)}</div>)}
       {paged && <div class="tipdots">{tip.text.map((_t, i) => <span class={i === page ? 'on' : ''} />)}</div>}
       <div class="row">
@@ -57,5 +64,18 @@ function TipCard({ tip }: { tip: Tip }) {
         {last && tip.go && <Btn class="grow" kind="primary" onClick={() => { done(); nav(tip.go!); }}>{tip.goLabel}</Btn>}
       </div>
     </Modal>
+  );
+}
+
+/** Your payroll against the cap and the hard limit, as one bar. */
+function CapPicture() {
+  const save = getSave();
+  const pay = save ? payroll(save, save.teams[save.userTeamId]) : 0;
+  const top = HARD_LIMIT * 1.08, at = (v: number) => `${Math.min(100, (v / top) * 100)}%`;
+  return (
+    <div class="cap-pic">
+      <div class="cap-bar"><i style={{ width: at(pay) }} class={pay > SALARY_CAP ? 'over' : ''} /><b style={{ left: at(SALARY_CAP) }} /><b class="hard" style={{ left: at(HARD_LIMIT) }} /></div>
+      <div class="cap-keys"><span>You: ${Math.round(pay)}M</span><span class="gold">Cap ${SALARY_CAP}M</span><span class="bad">Limit ${HARD_LIMIT}M</span></div>
+    </div>
   );
 }
