@@ -12,7 +12,7 @@ import { shortName } from '../gen/league';
 import { fixLineup } from '../lineup';
 import { beginOffseason } from '../offseason/offseason';
 import { CreditLine, checkMilestones, effLevel, gameCredits, headline, pushNews, weeklyFacilities } from '../org/economy';
-import { afterUserGame, bumpFans, bumpOwner, checkFired, healWeek, rollEvent, rollInjuries } from '../org/people';
+import { afterUserGame, bumpFans, bumpOwner, checkFired, healWeek, restLegs, rollEvent, rollInjuries, wearLegs, withLegs } from '../org/people';
 import { checkTrophies, gameProgress, isUnlocked, perk, seasonProgress } from '../org/progress';
 import { Objective, ObjectiveResult, settleObjective } from '../org/objectives';
 import { gameXp } from '../org/xp';
@@ -37,7 +37,7 @@ export function sideInput(save: Save, teamId: number): SideInput {
   const mine = teamId === save.userTeamId;
   return {
     // the user's players run hot and cold, and this week's plan may have bought an edge
-    team, players: team.roster.map(id => withBadge(mine ? withForm(save.players[id]) : save.players[id])),
+    team, players: team.roster.map(id => withLegs(withBadge(mine ? withForm(save.players[id]) : save.players[id]))),
     ocStars: (team.staff.oc?.stars ?? 0) + (mine && hasEdge(save, 'shoot') ? 1 : 0),
     dcStars: (team.staff.dc?.stars ?? 0) + (mine ? 0.5 * perk(save, 'film') + (hasEdge(save, 'film') ? 1.5 : 0) : 0),
     arenaLevel: effLevel(team.facilities.arena),
@@ -86,6 +86,8 @@ export function applyGame(save: Save, g: ScheduledGame, result: GameResult, rng:
   }
   rollInjuries(save, home, result.box.home, rng);
   rollInjuries(save, away, result.box.away, rng);
+  wearLegs(save, home, result.box.home);
+  wearLegs(save, away, result.box.away);
   const hw = result.homeScore > result.awayScore;
   const W = hw ? home : away, L = hw ? away : home;
   const score = `${Math.max(result.homeScore, result.awayScore)}-${Math.min(result.homeScore, result.awayScore)}`;
@@ -140,7 +142,7 @@ export function finishUserGame(save: Save, g: ScheduledGame, result: GameResult,
   // a playoff game in a series counts for less than a one-off: a little less in a best of three, a lot less in a best of seven
   const need = g.playoff ? seriesNeed(save, g.week - cal(save).regWeeks) : 1;
   const scale = g.playoff ? (need >= 3 ? 0.3 : need === 2 ? 0.6 : 1) : perGame(save);
-  afterUserGame(save, won, Math.abs(my - their), !!g.playoff, scale);
+  afterUserGame(save, won, Math.abs(my - their), !!g.playoff, scale, new Map((home ? result.box.home : result.box.away).map(l => [l.playerId, l.min])));
   // franchise single-game records
   const gameRecords: string[] = [];
   const lines = home ? result.box.home : result.box.away;
@@ -337,6 +339,7 @@ function closeWeek(save: Save, rng: Rng): void {
   // an All-Star weekend he never got round to is settled without him
   if (allStarPending(save)) finishAllStar(save);
   healWeek(save, rng);
+  restLegs(save);
   weeklyFacilities(save, rng);
   if (save.phase === 'regular') {
     if (save.week <= c.deadlineWeek) aiTradesWeek(save, rng);

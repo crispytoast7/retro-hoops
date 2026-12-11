@@ -165,6 +165,8 @@ function updateSeasonRecords(save: Save): void {
 
 /** Called once the champion is decided. */
 export function beginOffseason(save: Save, rng: Rng): void {
+  // a summer off: everyone comes back fresh
+  for (const p of Object.values(save.players)) { delete p.legs; delete p.legsWarned; }
   const po = save.playoffs!;
   const champId = po.championId!;
   const final = po.series.find(s => s.round === 3)!;

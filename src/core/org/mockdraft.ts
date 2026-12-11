@@ -15,7 +15,9 @@ export function publicValue(save: Save, p: Player): number {
   const mid = {} as Ratings;
   for (const k of RATING_KEYS) { const r = scoutedRating(save, p, k); mid[k] = (r.lo + r.hi) / 2; }
   const c = prospectCeiling(save, p);
-  return overallOf(mid, p.pos) * 0.42 + ((c.lo + c.hi) / 2) * 0.58 - Math.max(0, p.age - 19) * 0.8;
+  // a sleeper you have found is still a secret to everyone else: he is expected to go where they think he will
+  const hidden = c.known ? p.sleeper ?? 0 : 0;
+  return overallOf(mid, p.pos) * 0.42 + ((c.lo + c.hi) / 2 - hidden) * 0.58 - Math.max(0, p.age - 19) * 0.8;
 }
 
 /** Prospect id -> where he is expected to go (1 = first pick). */

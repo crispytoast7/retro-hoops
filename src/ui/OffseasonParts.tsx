@@ -11,7 +11,8 @@ import { releaseDeadCap, releasePlayer } from '../core/org/roster';
 import { overallOf, ovr, round1, stars } from '../core/ratings';
 import type { DraftPick, Player, Pos, RatingKey, Ratings, Save } from '../core/types';
 import { POSITIONS, RATING_KEYS } from '../core/types';
-import { act } from '../state/store';
+import { act, getSave } from '../state/store';
+import { foundSleeper } from '../core/gm/draft';
 import { Btn, Modal, Stars, Tabs, confirmDialog, money, toast } from './kit';
 import { nav } from './router';
 
@@ -97,7 +98,9 @@ export function StarRange(p: { lo: number; hi: number }) {
 
 export function scout(id: number): void {
   const err = act(s => scoutProspect(s, id));
-  if (err) toast(err); else toast('Scouting report is in.', true);
+  if (err) { toast(err); return; }
+  const p = getSave()?.players[id];
+  toast(p && foundSleeper(p) ? 'A sleeper! Your scouts see far more in him than anyone else does.' : 'Scouting report is in.', true);
 }
 
 export function ProspectRow(p: { save: Save; player: Player; onClick?: () => void; sel?: boolean; right?: ComponentChildren; noScout?: boolean; mock?: { rank: number; near: boolean } }) {
@@ -112,7 +115,7 @@ export function ProspectRow(p: { save: Save; player: Player; onClick?: () => voi
           {p.mock && <span class={`tag ${p.mock.near ? 'gold' : ''}`} title="Where he is expected to go">#{p.mock.rank}</span>}
           {p.right}
           {v.known
-            ? <span class="tag good">SCOUTED</span>
+            ? foundSleeper(pl) ? <span class="tag gold" title="Your scouts see far more in him than anyone else does">SLEEPER</span> : <span class="tag good">SCOUTED</span>
             : !p.noScout && <Stop><Btn onClick={() => scout(pl.id)}>{p.save.scoutPoints > 0 ? 'Scout' : 'Scout ◉1'}</Btn></Stop>}
         </div>
         <div class="row dim ox-sub">

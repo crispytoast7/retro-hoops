@@ -260,8 +260,10 @@ describe('value', () => {
     expect(r1s).toBeGreaterThanOrEqual(12);
     expect(r1w).toBeLessThanOrEqual(40);
     expect(r1w).toBeGreaterThan(r1s);
-    expect(r2w).toBeLessThanOrEqual(8);
-    expect(r2w).toBeGreaterThanOrEqual(3);
+    expect(r2w).toBeLessThanOrEqual(12);
+    expect(r2w).toBeGreaterThanOrEqual(5);
+    // two seconds come near a late first
+    expect(2 * r2w).toBeGreaterThanOrEqual(r1s * 0.8);
     expect(pickValue(save, { year: 2, round: 1, origTeamId: weak.id })).toBeLessThan(r1w);
   });
 
@@ -966,7 +968,7 @@ describe('draft', () => {
     expect(rookieContract(1, 8).salary).toBeLessThan(10);
     expect(rookieContract(1, 8).salary).toBeGreaterThan(3);
     for (let pick = 2; pick <= 16; pick++) expect(rookieContract(1, pick).salary).toBeLessThan(rookieContract(1, pick - 1).salary);
-    expect(rookieContract(2, 5)).toEqual({ salary: MIN_SALARY, years: 2 });
+    expect(rookieContract(2, 5)).toEqual({ salary: MIN_SALARY, years: 3 });
   });
 });
 

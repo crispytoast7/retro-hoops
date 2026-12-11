@@ -52,6 +52,12 @@ export interface Player {
   fate?: number;
   /** Half the surprise has shown already. */
   fateHalf?: boolean;
+  /** Fresh legs, 0-100 (100 when missing): heavy minutes wear them down over the weeks, rest brings them back. */
+  legs?: number;
+  /** Warned already that he is running on empty (cleared once he has rested). */
+  legsWarned?: boolean;
+  /** A sleeper's hidden upside: how much higher his real ceiling is than the scouts' public read. */
+  sleeper?: number;
   trait: Trait;
   /** 0-100 */
   morale: number;

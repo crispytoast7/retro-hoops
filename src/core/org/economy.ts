@@ -195,7 +195,8 @@ export function prospectCeiling(save: Save, p: Player): { known: boolean; lo: nu
   if (p.scouted !== false) return { known: true, lo: p.potential, hi: p.potential };
   const spread = 26 - effLevel(save.teams[save.userTeamId].facilities.scouting) * 3.5;
   let h = (p.id * 2246822519 + 3266489917) >>> 0; h = (h ^ (h >>> 13)) * 1274126177 >>> 0;
-  const mid = p.potential + ((h % 1000) / 1000 - 0.5) * spread * 0.8;
+  // an unscouted sleeper looks like everyone else: the range is built around the public read
+  const mid = p.potential - (p.sleeper ?? 0) + ((h % 1000) / 1000 - 0.5) * spread * 0.8;
   return { known: false, lo: Math.round(clamp(Math.max(o, mid - spread / 2), 1, 99)), hi: Math.round(clamp(mid + spread / 2, o + 1, 99)) };
 }
 /** Spend a scouting report (or a credit) to learn exactly how good a young player could become. */

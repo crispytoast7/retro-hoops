@@ -216,7 +216,7 @@ export function expectedOrder(save: Save): number[] {
     .map(x => x.id);
 }
 
-/** Value of a draft pick on the same scale as playerValue (round 1 worth about 12-40 depending on the original team's expected record, round 2 about 3-8; later years discounted). */
+/** Value of a draft pick on the same scale as playerValue (round 1 worth about 12-40 depending on the original team's expected record, round 2 about 5-12, so two seconds come near a late first; later years discounted). */
 export function pickValue(save: Save, pick: DraftPick): number {
   const yearsOut = pick.year - save.year;
   if (yearsOut < 0) return 0;
@@ -226,7 +226,7 @@ export function pickValue(save: Save, pick: DraftPick): number {
   // The further out, the less today's roster says about the slot.
   const certainty = yearsOut === 0 ? 1 : yearsOut === 1 ? 0.6 : 0.35;
   frac = 0.5 + (frac - 0.5) * certainty;
-  const base = pick.round === 1 ? 12 + 28 * frac : 3 + 5 * frac;
+  const base = pick.round === 1 ? 12 + 28 * frac : 5 + 7 * frac;
   return round1(base * Math.pow(0.88, yearsOut));
 }
 

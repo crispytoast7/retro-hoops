@@ -16,7 +16,8 @@ export function aiDraftChoice(save: Save, teamId: number, rng: Rng): number {
   for (const id of board) {
     const p = save.players[id];
     if (!p) continue;
-    const s = ovr(p) * wNow + p.potential * (1 - wNow)
+    // the AI's scouts see the public ceiling: a sleeper's hidden upside is only found by the user's scouting
+    const s = ovr(p) * wNow + publicCeiling(p) * (1 - wNow)
       - Math.max(0, p.age - 19) * 0.8
       + needs[p.pos] * 4
       + rng.gauss() * 1.8;
@@ -25,9 +26,9 @@ export function aiDraftChoice(save: Save, teamId: number, rng: Rng): number {
   return best;
 }
 
-/** Rookie contract for a draft slot: round 1 pick 1 about $10M x 3 yrs sliding to $3M at pick 16; round 2 the minimum x 2 yrs. A drafted player can always be signed, whatever the payroll. */
+/** Rookie contract for a draft slot: round 1 pick 1 about $10M x 3 yrs sliding to $3M at pick 16; round 2 the minimum x 3 yrs (cheap, so a hit is a bargain). A drafted player can always be signed, whatever the payroll. */
 export function rookieContract(round: 1 | 2, pick: number): Contract {
-  if (round === 2) return { salary: MIN_SALARY, years: 2 };
+  if (round === 2) return { salary: MIN_SALARY, years: 3 };
   const slot = clamp(pick, 1, NUM_TEAMS);
   return { salary: round1(10 - ((slot - 1) * 7) / (NUM_TEAMS - 1)), years: 3 };
 }
@@ -37,3 +38,8 @@ export function onRookieDeal(save: Save, p: Player): boolean {
   if (!p.draft || p.contract.years <= 0 || save.year - p.draft.year > 3) return false;
   return p.contract.salary === rookieContract(p.draft.round === 2 ? 2 : 1, p.draft.pick).salary;
 }
+
+/** A prospect's ceiling as the league sees it from outside: without a sleeper's hidden upside. */
+export const publicCeiling = (p: Player): number => p.potential - (p.sleeper ?? 0);
+/** A sleeper the user's scouts have found. */
+export const foundSleeper = (p: Player): boolean => !!p.sleeper && p.scouted !== false;

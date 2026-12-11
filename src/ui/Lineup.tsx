@@ -6,15 +6,16 @@ import { teamRatings } from '../core/sim/engine';
 import { availablePlayers, resolveLineup, rotationPlan } from '../core/sim/team';
 import type { Depth } from '../core/sim/team';
 import { POSITIONS } from '../core/types';
+import { TIRED, legsOf } from '../core/org/people';
 import { sfx } from '../audio/sfx';
 import { touch, useSave } from '../state/store';
 import { Btn, Modal, Panel, PlayerRow, Screen, Stars, Tabs, short, teamStarCount, toast } from './kit';
 
 const DEPTHS: Depth[] = ['tight', 'normal', 'deep'];
 const DEPTH_TEXT: Record<Depth, string> = {
-  tight: 'Your starters play nearly the whole game and only two reserves come in. Strongest five on the floor, more injuries, and the bench earns little XP.',
-  normal: 'Every starter gets a rest. Better reserves play more.',
-  deep: 'The bench plays long stretches. Starters stay fresh and healthy, and your reserves earn more XP.',
+  tight: 'Your starters play nearly the whole game. Strongest five tonight, but their legs wear down week by week: tired players play worse and get hurt more. Young reserves stop growing.',
+  normal: 'Every starter gets a rest, so legs hold up over the season. Better reserves play more.',
+  deep: 'The bench plays long stretches. Starters stay fresh, and young reserves grow faster from the minutes.',
 };
 
 export function LineupScreen(_p: { params: Record<string, any> }) {
@@ -76,7 +77,7 @@ export function LineupScreen(_p: { params: Record<string, any> }) {
             return (
               <>
                 <PlayerRow save={save} player={p} sel={sel === p.id} onClick={() => tap(p.id)}
-                  note={<span>{row ? `${row.starterMin} min` : ''}{fit ? '' : <span class="gold"> · playing {slot}</span>}</span>}
+                  note={<span>{row ? `${row.starterMin} min` : ''}<Legs v={legsOf(p)} />{fit ? '' : <span class="gold"> · playing {slot}</span>}</span>}
                   right={<div class="col" style={{ alignItems: 'flex-end', gap: '2px' }}><span class="head dim">{slot}</span><Stars v={overallOf(p.ratings, slot) - (fit ? 0 : 4)} /></div>} />
                 <div class="item tap lu-sub" onClick={() => setPickFor(i)}>
                   <span class="dim grow">↳ {sub ? <>{short(sub.name)} comes in for <b class={row.backupMin >= 14 ? 'good' : ''}>{row.backupMin} min</b></> : 'Nobody comes in for him'}</span>
@@ -118,4 +119,10 @@ export function LineupScreen(_p: { params: Record<string, any> }) {
       )}
     </Screen>
   );
+}
+
+/** How fresh his legs are, shown only once they are wearing down. */
+function Legs({ v }: { v: number }) {
+  if (v >= 90) return null;
+  return <span class={v < 50 ? 'bad' : v < TIRED ? 'gold' : 'dim'}> · {v < 50 ? 'exhausted' : v < TIRED ? 'tired legs' : 'a little tired'}</span>;
 }

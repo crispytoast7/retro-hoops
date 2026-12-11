@@ -20,7 +20,7 @@ export const bumpRep = (save: Save, v: number): void => { save.coach.rep = clamp
 const bumpMorale = (p: Player, v: number) => { p.morale = clamp(p.morale + v, 0, 100); };
 
 // ---- after a user game ---------------------------------------------------------------
-export function afterUserGame(save: Save, won: boolean, margin: number, playoff: boolean, scale = 1): void {
+export function afterUserGame(save: Save, won: boolean, margin: number, playoff: boolean, scale = 1, mins?: Map<number, number>): void {
   const team = save.teams[save.userTeamId];
   const streak = team.record.streak;
   const arena = effLevel(team.facilities.arena);
@@ -45,6 +45,9 @@ export function afterUserGame(save: Save, won: boolean, margin: number, playoff:
       if (p.trait === 'Diva') d -= 1;
       if (p.trait === 'Quiet Pro' || p.trait === 'Loyal') d += 1;
     }
+    // players who sit game after game want to play: young ones most of all
+    const m = mins?.get(id);
+    if (m !== undefined && m < 6 && !p.injury) d -= p.age <= 24 ? 1.2 : 0.6;
     if (p.trait === 'Hothead' && !won) d -= 1;
     if (p.contract.years <= 1 && ovr(p) >= 75) d -= 0.5; // wants an extension
     // drift toward 60
@@ -243,13 +246,55 @@ export function resolveEvent(save: Save, choiceIdx: number, rng?: Rng): EventOut
 }
 
 // ---- injuries ------------------------------------------------------------------------
+// ---- tired legs ----------------------------------------------------------------------
+/** Minutes a game his legs can take without wearing down. */
+export const LEGS_EASY_MIN = 34;
+/** How much a week off the court brings back. */
+export const LEGS_WEEKLY_REST = 8;
+export const legsOf = (p: Player): number => p.legs ?? 100;
+/** A starter running low: worth a word to the coach. */
+export const TIRED = 70;
+/** Heavy minutes wear him down; a long season spreads the same wear over more games. */
+export function wearLegs(save: Save, team: Team, lines: BoxLine[]): void {
+  const perWeek = save.calendar?.perWeek ?? 1;
+  for (const l of lines) {
+    const p = save.players[l.playerId];
+    if (!p || l.min <= LEGS_EASY_MIN) continue;
+    p.legs = clamp(legsOf(p) - ((l.min - LEGS_EASY_MIN) * 1.0) / perWeek, 25, 100);
+    if (team.id === save.userTeamId && p.legs < 50 && !p.legsWarned) {
+      p.legsWarned = true;
+      pushNews(save, 'team', `${p.name} is running on empty after so many minutes. Tired legs miss shots and get hurt: rest him or play a deeper bench.`, true);
+    }
+  }
+}
+/** A week goes by: everyone gets some spring back. */
+export function restLegs(save: Save): void {
+  for (const team of save.teams) for (const id of team.roster) {
+    const p = save.players[id];
+    if (!p || p.legs === undefined) continue;
+    p.legs = Math.min(100, p.legs + LEGS_WEEKLY_REST + (p.injury ? 10 : 0));
+    if (p.legs >= 80) delete p.legsWarned;
+    if (p.legs >= 100) delete p.legs;
+  }
+}
+/** What tired legs cost in a game: every rating down a little, more the emptier he is. */
+export function withLegs(p: Player): Player {
+  const legs = legsOf(p);
+  if (legs >= 90) return p;
+  const cut = Math.round((90 - legs) * 0.15);
+  if (!cut) return p;
+  const ratings = { ...p.ratings };
+  for (const k of RATING_KEYS) ratings[k] = clamp(ratings[k] - cut, 15, 99);
+  return { ...p, ratings };
+}
+
 export function rollInjuries(save: Save, team: Team, lines: BoxLine[], rng: Rng): void {
   const med = effLevel(team.facilities.medical);
   for (const l of lines) {
     if (l.min <= 0) continue;
     const p = save.players[l.playerId];
     if (!p || p.injury) continue;
-    const ageK = p.age >= 32 ? 1.4 : 1;
+    const ageK = (p.age >= 32 ? 1.4 : 1) * (1 + (100 - legsOf(p)) / 60);
     if (!rng.chance((save.calendar && save.calendar.games > 20 ? 0.005 : 0.011) * (l.min / 40) * (1.25 - 0.17 * med) * ageK)) continue;
     const inj = rng.pick(INJURIES);
     const weeks = Math.max(1, Math.round(rng.int(inj.min, inj.max) * (1.1 - 0.1 * med)));
@@ -286,7 +331,8 @@ export function progressPlayer(p: Player, rng: Rng, training: number, minShare: 
   const room = p.potential - before;
   if (mean > 0) mean *= clamp(room / 9, 0.1, 1.4);
   mean += (training - 3) * (a <= 26 ? 0.35 : 0.2);
-  mean += (minShare - 0.55) * (a <= 25 ? 1.4 : 0.4);
+  // young players grow by playing: a kid who sits all year falls behind one who plays
+  mean += (minShare - 0.55) * (a <= 23 ? 2.4 : a <= 25 ? 1.6 : 0.4);
   if (p.trait === 'Hard Worker') mean += 0.8;
   if (p.trait === 'Lazy') mean -= 0.8;
   const delta = mean + rng.gauss() * 1.4;

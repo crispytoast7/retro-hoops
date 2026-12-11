@@ -127,8 +127,10 @@ export function genProspects(save: Save, rng: Rng): number[] {
     let room = i < 6 ? 10 + g * 6 : i < 16 ? 5 + g * 5 : 2 + g * 4;
     // (keyed on this league's own seed: player numbers repeat from league to league)
     let h = Math.imul((p.id ^ salt) >>> 0, 2654435761) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = (h ^ (h >>> 13)) >>> 0;
-    if (i >= 16 && h % 100 < 9) room += 12 + (h >>> 8) % 9;
-    p.potential = clamp(Math.round(o + room), o, 99);
+    // sleepers: deep in the class, a real ceiling the other clubs' scouts do not see (scouting finds it)
+    const sleeper = i >= 16 && h % 100 < 15 ? 12 + (h >>> 8) % 9 : 0;
+    p.potential = clamp(Math.round(o + room + sleeper), o, 99);
+    if (sleeper) p.sleeper = Math.max(0, p.potential - clamp(Math.round(o + room), o, 99));
     // the scouts' ceiling is a read, not a promise: about one in fourteen busts well short of it, about as
     // many blow past it, the rest land close (drawn from the same hash, so the draft class itself is unchanged)
     const f = (h >>> 3) % 1000, k = (h >>> 13) % 10;
