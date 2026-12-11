@@ -732,3 +732,9 @@ canvas.logochip { width: 52px; height: 44px; image-rendering: pixelated; display
 .legs.ok i.on { background: var(--good, #5fd35f); }
 .legs.mid i.on { background: var(--gold); }
 .legs.low i.on { background: var(--bad, #ff5a5a); }
+
+/* ---- reading the stars ---- */
+.rg-levels { display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--bg); border: 2px solid var(--line); }
+.rg-row { display: flex; align-items: center; gap: 10px; }
+.rg-row .stars { min-width: 92px; }
+.rg-list { display: flex; flex-direction: column; gap: 8px; font-size: 17px; }

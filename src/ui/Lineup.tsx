@@ -1,4 +1,5 @@
 import { TAP } from '../state/device';
+import { RatingsHelp } from './RatingsHelp';
 import { useState } from 'preact/hooks';
 import { autoLineup } from '../core/lineup';
 import { ovr, overallOf } from '../core/ratings';
@@ -60,7 +61,7 @@ export function LineupScreen(_p: { params: Record<string, any> }) {
     sfx.select(); setPickFor(null);
   };
   return (
-    <Screen title="Lineup" right={<Btn kind="small" onClick={() => { touch(s => { const t = s.teams[s.userTeamId]; t.lineup = autoLineup(t.roster.map(id => s.players[id])); t.backups = undefined; }); setSel(null); toast('Best healthy five set.', true); }}>Auto</Btn>}>
+    <Screen title="Lineup" right={<div class="row" style={{ gap: '6px' }}><RatingsHelp /><Btn kind="small" onClick={() => { touch(s => { const t = s.teams[s.userTeamId]; t.lineup = autoLineup(t.roster.map(id => s.players[id])); t.backups = undefined; }); setSel(null); toast('Best healthy five set.', true); }}>Auto</Btn></div>}>
       <div class="panel row between">
         <div><div class="head dim">OFFENSE</div><Stars n={teamStarCount(r.off)} /></div>
         <div><div class="head dim">DEFENSE</div><Stars n={teamStarCount(r.def)} /></div>

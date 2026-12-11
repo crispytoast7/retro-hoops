@@ -21,9 +21,9 @@ export const short = (name: string): string => { const i = name.indexOf(' '); re
 export const recordStr = (t: Team): string => `${t.record.w}-${t.record.l}`;
 export const fullName = (t: Team): string => `${t.city} ${t.name}`;
 
-export function Btn(p: { onClick?: () => void; kind?: string; disabled?: boolean; children: ComponentChildren; class?: string; silent?: boolean }) {
+export function Btn(p: { onClick?: () => void; kind?: string; disabled?: boolean; children: ComponentChildren; class?: string; silent?: boolean; label?: string }) {
   return (
-    <button class={`btn ${p.kind ?? ''} ${p.class ?? ''}`} disabled={p.disabled}
+    <button class={`btn ${p.kind ?? ''} ${p.class ?? ''}`} disabled={p.disabled} aria-label={p.label} title={p.label}
       onClick={() => { if (!p.silent) sfx.click(); p.onClick?.(); }}>{p.children}</button>
   );
 }

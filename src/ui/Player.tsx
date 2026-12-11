@@ -1,3 +1,4 @@
+import { RatingsHelp } from './RatingsHelp';
 import { useState } from 'preact/hooks';
 import { groupAwards } from '../core/awards';
 import { BADGES, announceBadges, badgeOf, badgeProgress } from '../core/badges';
@@ -70,7 +71,7 @@ export function PlayerScreen({ params }: { params: Record<string, any> }) {
     back();
   };
   return (
-    <Screen title={p.name} team={team ?? undefined}>
+    <Screen title={p.name} team={team ?? undefined} right={<RatingsHelp />}>
       <Panel team>
         <div class="row" style={{ alignItems: 'flex-start', gap: '12px' }}>
           <Sprite player={p} team={team} scale={3} />

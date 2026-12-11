@@ -1,3 +1,4 @@
+import { RatingsHelp } from './RatingsHelp';
 import { TAP } from '../state/device';
 import { useState } from 'preact/hooks';
 import { ROSTER_MAX, SALARY_CAP } from '../core/constants';
@@ -21,7 +22,7 @@ export function RosterScreen(_p: { params: Record<string, any> }) {
         : sort === 'Age' ? a.age - b.age
           : POSITIONS.indexOf(a.pos) - POSITIONS.indexOf(b.pos) || ovr(b) - ovr(a));
   return (
-    <Screen title="Roster" right={<Btn kind="small" onClick={() => nav('lineup')}>Lineup</Btn>}>
+    <Screen title="Roster" right={<div class="row" style={{ gap: '6px' }}><RatingsHelp /><Btn kind="small" onClick={() => nav('lineup')}>Lineup</Btn></div>}>
       <div class="row between dim" style={{ fontSize: '18px' }}>
         <span>{me.roster.length}/{ROSTER_MAX} players</span>
         <span class={`row ${isUnlocked(save, 'finances') ? 'tap' : ''}`} style={{ gap: '6px' }} onClick={() => { if (isUnlocked(save, 'finances')) nav('finances'); }}>Payroll {money(payroll(save, me))} / cap {money(SALARY_CAP)} <CapTag status={capStatus(save, me)} />{isUnlocked(save, 'finances') && <span class="gold">›</span>}</span>
