@@ -725,3 +725,10 @@ canvas.room { width: 100%; display: block; image-rendering: pixelated; border: 3
 canvas.logochip { width: 52px; height: 44px; image-rendering: pixelated; display: block; margin: 0 auto; }
 .kitnote { font-size: 13px; color: var(--gold); text-align: center; }
 .woodchip.locked { opacity: .45; border-style: dashed; }
+
+/* ---- energy (tired legs) ---- */
+.legs { display: inline-flex; gap: 1px; align-items: center; vertical-align: middle; padding: 1px; border: 1px solid var(--line); }
+.legs i { width: 4px; height: 8px; background: var(--edge); display: block; }
+.legs.ok i.on { background: var(--good, #5fd35f); }
+.legs.mid i.on { background: var(--gold); }
+.legs.low i.on { background: var(--bad, #ff5a5a); }

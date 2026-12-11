@@ -103,7 +103,7 @@ const SIM_TIP: Tip = { id: 'u_sim', title: 'Short on time?', text: ['You can Sim
  * Add a line here whenever a new feature or explainer ships.
  */
 export const WHATS_NEW: { id: string; text: string }[] = [
-  { id: 'n_legs', text: 'Tired legs: heavy minutes wear starters down week by week. Tired players miss more and get hurt more.' },
+  { id: 'n_legs', text: 'Energy: heavy minutes drain your starters week by week. Low energy means more misses and more injuries.' },
   { id: 'n_sleeper', text: 'Sleepers hide in the second round. Scout prospects to find them: other clubs cannot see them.' },
   { id: 'n_rooms', text: 'Facilities: open a building to walk inside. Each room changes as you upgrade, and you can paint it.' },
   { id: 'n_floor2', text: 'Club > Look: build your floor from any wood and pattern you have earned, and pick a center logo.' },

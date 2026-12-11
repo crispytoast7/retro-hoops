@@ -66,7 +66,7 @@ export function LineupScreen(_p: { params: Record<string, any> }) {
         <div><div class="head dim">DEFENSE</div><Stars n={teamStarCount(r.def)} /></div>
         <div><div class="head dim">OVERALL</div><Stars n={teamStarCount(r.ovr)} /></div>
       </div>
-      <div class="dim" style={{ fontSize: '17px' }}>{TAP} two players to swap them. Players out of position play a little worse.</div>
+      <div class="dim" style={{ fontSize: '17px' }}>{TAP} two players to swap them. Players out of position play a little worse. The bar is energy: heavy minutes drain it, rest fills it.</div>
       <Panel title="STARTERS AND THEIR BACKUPS" team>
         <div class="list">
           {POSITIONS.map((slot, i) => {
@@ -77,7 +77,7 @@ export function LineupScreen(_p: { params: Record<string, any> }) {
             return (
               <>
                 <PlayerRow save={save} player={p} sel={sel === p.id} onClick={() => tap(p.id)}
-                  note={<span>{row ? `${row.starterMin} min` : ''}<Legs v={legsOf(p)} />{fit ? '' : <span class="gold"> · playing {slot}</span>}</span>}
+                  note={<span class="row" style={{ gap: '6px', display: 'inline-flex' }}>{row ? `${row.starterMin} min` : ''}<Legs v={legsOf(p)} />{fit ? '' : <span class="gold">playing {slot}</span>}</span>}
                   right={<div class="col" style={{ alignItems: 'flex-end', gap: '2px' }}><span class="head dim">{slot}</span><Stars v={overallOf(p.ratings, slot) - (fit ? 0 : 4)} /></div>} />
                 <div class="item tap lu-sub" onClick={() => setPickFor(i)}>
                   <span class="dim grow">↳ {sub ? <>{short(sub.name)} comes in for <b class={row.backupMin >= 14 ? 'good' : ''}>{row.backupMin} min</b></> : 'Nobody comes in for him'}</span>
@@ -121,8 +121,9 @@ export function LineupScreen(_p: { params: Record<string, any> }) {
   );
 }
 
-/** How fresh his legs are, shown only once they are wearing down. */
+/** How fresh his legs are: a little energy bar, full when rested, draining with heavy minutes. */
 function Legs({ v }: { v: number }) {
-  if (v >= 90) return null;
-  return <span class={v < 50 ? 'bad' : v < TIRED ? 'gold' : 'dim'}> · {v < 50 ? 'exhausted' : v < TIRED ? 'tired legs' : 'a little tired'}</span>;
+  const on = Math.max(1, Math.ceil(v / 20));
+  const tone = v < 50 ? 'low' : v < TIRED ? 'mid' : 'ok';
+  return <span class={`legs ${tone}`} title={`Energy ${Math.round(v)}%`} aria-label={`Energy ${Math.round(v)} percent`}>{[1, 2, 3, 4, 5].map(i => <i class={i <= on ? 'on' : ''} />)}</span>;
 }
