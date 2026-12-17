@@ -11,7 +11,7 @@ import { MomentStats, adaptChallenge, careerGames, challenge, coachTips, courtFo
 import { edgeFor, intel, pressure, withForm, withPressure } from '../core/org/week';
 import { Rng } from '../core/rng';
 import { CONTROLLED_POSSESSIONS, finishUserGame, startLiveGame, PostGame } from '../core/season/flow';
-import { HEAT_CLASS, Fight, h2hText, heatLevel as rivalHeat, peekRivalry, rollFight, settleFight } from '../core/org/rivalry';
+import { FIGHT_NAMES, HEAT_CLASS, Fight, FightEnd, fightBan, fightFine, h2hText, heatLevel as rivalHeat, peekRivalry, rollFight, settleFight } from '../core/org/rivalry';
 import { FightScene } from '../game/fight';
 import { provokedFight } from '../core/org/rivalry';
 import { boxStat, recordTargets } from '../core/org/records';
@@ -85,7 +85,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
   const [heatHelp, setHeatHelp] = useState(false);
   const [swing, setSwing] = useState<{ text: string; color: string } | null>(null);
   const [caption, setCaption] = useState<string | null>(null);
-  const ctl = useRef({ fast: false, skip: false, started: null as null | (() => void), cancel: false, go: null as null | (() => void), objective: null as Objective | null, timeouts: 2, callTimeout: null as null | (() => void), adjust: null as null | ((a: Adjust) => void), fight: null as null | ((stand: boolean) => void), crunch: null as null | (() => void), defend: null as null | ((how: 'play' | 'foul' | 'stop') => void) });
+  const ctl = useRef({ fast: false, skip: false, started: null as null | (() => void), cancel: false, go: null as null | (() => void), objective: null as Objective | null, timeouts: 2, callTimeout: null as null | (() => void), adjust: null as null | ((a: Adjust) => void), fight: null as null | ((end: FightEnd) => void), crunch: null as null | (() => void), defend: null as null | ((how: 'play' | 'foul' | 'stop') => void) });
   const [crunchOn, setCrunchOn] = useState(false);
   const [timeouts, setTimeouts] = useState(2);
   const offers = useRef<Objective[]>(offerObjectives(save, g.id)).current;
@@ -166,7 +166,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
     const stats: MomentStats = { moments: 0, scored: 0, turnovers: 0, wayOff: 0, shotClock: 0, fakes: 0, passes: 0 };
     // once in a long while, a hot rivalry game boils over
     const forceAt = import.meta.env.DEV ? (window as unknown as { __fightAt?: number }).__fightAt : undefined;
-    const fight: Fight | null = forceAt ? { mine: me.lineup[0], theirs: (iAmHome ? away : home).lineup[0], at: forceAt } : rollFight(save, g, new Rng(((save.rng ^ (g.id * 40503)) + 7) >>> 0), CONTROLLED_POSSESSIONS);
+    const fight: Fight | null = forceAt ? { mine: me.lineup[0], theirs: (iAmHome ? away : home).lineup[0], at: forceAt, level: (window as unknown as { __fightLevel?: 1 | 2 | 3 }).__fightLevel ?? 2 } : rollFight(save, g, new Rng(((save.rng ^ (g.id * 40503)) + 7) >>> 0), CONTROLLED_POSSESSIONS);
     let fought = false;
     const run = async () => {
       await new Promise<void>(res => { c.started = res; });
@@ -259,12 +259,12 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
             fought = true;
             sfx.whistle();
             setOverlay({ kind: 'fight', fight: brawl });
-            const stand = await new Promise<boolean>(res => { c.fight = res; });
+            const end = await new Promise<FightEnd>(res => { c.fight = res; });
             c.fight = null;
             if (c.cancel) break;
-            const text = act(s2 => settleFight(s2, brawl, stand));
-            if (stand) live.eject([brawl.mine, brawl.theirs]);
-            setLines(ls => [...ls.slice(-5), { text, cls: stand ? 'theirs' : '' }]);
+            const text = act((s2, rng) => settleFight(s2, brawl, end, rng));
+            if (end !== 'calm') live.eject([brawl.mine, brawl.theirs]);
+            setLines(ls => [...ls.slice(-5), { text, cls: end !== 'calm' ? 'theirs' : '' }]);
             setOverlay(null);
           }
         } else if (step.kind === 'defense') {
@@ -333,8 +333,6 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
         if (k === '1' || go) { e.preventDefault(); ctl.current.defend?.('play'); }
         else if (k === '2' && o.behind) ctl.current.defend?.('foul');
         else if ((k === 't' || k === '3') && ctl.current.timeouts > 0) ctl.current.defend?.('stop');
-      } else if (o.kind === 'fight') {
-        if (k === '1') ctl.current.fight?.(false); else if (k === '2') ctl.current.fight?.(true);
       } else if (o.kind === 'final' && go) { e.preventDefault(); replace('postgame', { post: o.post, tips: tipsRef.current }); }
     };
     window.addEventListener('keydown', onKey);
@@ -409,7 +407,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
           </div>
         )}
         {overlay?.kind === 'fight' && (
-          <FightOverlay fight={overlay.fight} home={home} away={away} iAmHome={iAmHome} onPick={stand => ctl.current.fight?.(stand)} />
+          <FightOverlay fight={overlay.fight} home={home} away={away} iAmHome={iAmHome} onDone={end => ctl.current.fight?.(end)} />
         )}
         {overlay?.kind === 'crunch' && (
           <div class="overlay dimmed" onClick={() => ctl.current.crunch?.()}>
@@ -501,30 +499,64 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
 }
 
 /** It boils over: the scene on the court, and the coach's call. */
-function FightOverlay({ fight, home, away, iAmHome, onPick }: { fight: Fight; home: Team; away: Team; iAmHome: boolean; onPick: (stand: boolean) => void }) {
+function FightOverlay({ fight, home, away, iAmHome, onDone }: { fight: Fight; home: Team; away: Team; iAmHome: boolean; onDone: (end: FightEnd) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const scene = useRef<FightScene | null>(null);
   const save = getSave();
   const me = iAmHome ? home : away, opp = iAmHome ? away : home;
   const p = save.players[fight.mine], q = save.players[fight.theirs];
+  const level = fight.level ?? 1, ban = fightBan(level), fine = fightFine(level);
+  const games = `${ban} GAME${ban > 1 ? 'S' : ''}`;
+  // choose, then (if you went to hold him back) the timing game, then it plays out
+  const [phase, setPhase] = useState<'choose' | 'hold' | 'out'>('choose');
   useEffect(() => {
     const side = (t: Team, first: number) => [first, ...t.lineup.filter(id => id !== first)].map(id => save.players[id]).filter(Boolean);
-    const scene = new FightScene(ref.current!, {
+    const bench = (t: Team) => t.roster.filter(id => !t.lineup.includes(id) && !save.players[id]?.injury).map(id => save.players[id]).filter(Boolean);
+    scene.current = new FightScene(ref.current!, {
       court: { paint: home.colors.primary, accent: home.colors.secondary, banners: home.titles.length, ...courtFor(save, home.id), rafters: { years: home.titles, retired: (home.retired ?? []).map(r => r.num) } },
       crowd: { a: home.colors.primary, b: home.colors.secondary },
-      mine: side(me, fight.mine), theirs: side(opp, fight.theirs),
-      myColors: myKit(save, iAmHome, true), theirColors: opp.colors,
-      title: 'IT BOILS OVER!', sub: `${p.name.split(' ').pop()} AND ${q.name.split(' ').pop()} GO AT IT`.toUpperCase(),
+      mine: side(me, fight.mine), theirs: side(opp, fight.theirs), mineBench: bench(me), theirsBench: bench(opp),
+      myColors: myKit(save, iAmHome, true), theirColors: opp.colors, level,
+      title: `${FIGHT_NAMES[level]}!`, sub: `${p.name.split(' ').pop()} AND ${q.name.split(' ').pop()} GO AT IT`.toUpperCase(),
     });
-    return () => scene.destroy();
+    if (import.meta.env.DEV) (window as unknown as { __fightScene?: FightScene }).__fightScene = scene.current;
+    return () => scene.current?.destroy();
+  }, []);
+  const out = (end: FightEnd) => {
+    setPhase('out');
+    const sc = scene.current!;
+    if (end === 'calm') sc.calm(() => onDone('calm'));
+    else sc.eject(`BANNED ${games} EACH`, end === 'broke', () => onDone(end));
+  };
+  const holdHim = () => {
+    setPhase('hold');
+    scene.current!.hold(p.trait === 'Hothead', ok => out(ok ? 'calm' : 'broke'));
+  };
+  const phaseNow = useRef(phase);
+  phaseNow.current = phase;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      const k = e.key.toLowerCase();
+      if (phaseNow.current === 'choose') { if (k === '1') holdHim(); else if (k === '2') out('stand'); }
+      else if (phaseNow.current === 'hold' && (k === ' ' || k === 'enter')) { e.preventDefault(); scene.current?.tap(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
   return (
-    <div class="overlay fight">
+    <div class="overlay fight" onPointerDown={() => { if (phase === 'hold') scene.current?.tap(); }}>
       <canvas ref={ref} class="fightcanvas" />
-      <div class="panel col fightcall">
-        <div class="head gold">YOUR CALL, COACH</div>
-        <Btn class="opt" onClick={() => onPick(false)}><span>{DESKTOP ? '1. ' : ''}Pull him back</span><span class="fx">Nobody is thrown out. Fans -2</span></Btn>
-        <Btn class="opt" onClick={() => onPick(true)}><span>{DESKTOP ? '2. ' : ''}Stand by him</span><span class="fx">Both thrown out, his next game too, fined 3 credits. Team fired up: morale +3, fans +3</span></Btn>
-      </div>
+      {phase === 'choose' && (
+        <div class="panel col fightcall">
+          <div class="head gold">YOUR CALL, COACH</div>
+          <Btn class="opt" onClick={holdHim}><span>{DESKTOP ? '1. ' : ''}Pull him back</span><span class="fx">Hold him and nobody goes. Lose him and he is thrown out anyway</span></Btn>
+          <Btn class="opt" onClick={() => out('stand')}><span>{DESKTOP ? '2. ' : ''}Stand by him</span><span class="fx">Both thrown out, banned {ban} game{ban > 1 ? 's' : ''}, fined {fine} credits. Owner -{1 + level}. Team fired up: morale +3, fans +{2 + level}</span></Btn>
+        </div>
+      )}
+      {phase === 'hold' && (
+        <div class="panel fightcall center" style={{ fontSize: '19px' }}>{DESKTOP ? 'Press Space when the marker is in the green.' : 'Tap when the marker is in the green.'}</div>
+      )}
     </div>
   );
 }

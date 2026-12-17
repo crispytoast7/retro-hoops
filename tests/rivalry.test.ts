@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { newLeague } from '../src/core/gen/league';
 import { chooseTeam } from '../src/core/offseason/offseason';
-import { heatLevel, noteMeeting, noteSeries, peekRivalry, rivalTradeTax, rivalry, rivalrySeasonTurn, rollFight, settleFight } from '../src/core/org/rivalry';
+import { fightBan, fightFine, heatLevel, noteMeeting, noteSeries, peekRivalry, rivalTradeTax, rivalry, rivalrySeasonTurn, rollFight, settleFight } from '../src/core/org/rivalry';
 import { isRivalGame, rivalOf } from '../src/core/org/week';
 import { Rng } from '../src/core/rng';
 import { startLiveGame } from '../src/core/season/flow';
@@ -93,10 +93,40 @@ describe('rivalry', () => {
     settleFight(save, f, true);
     expect(save.players[f.mine].injury?.desc).toContain('Suspended');
     expect(save.players[f.theirs].injury?.desc).toContain('Suspended');
-    expect(save.credits).toBe(credits - 3);
+    expect(f.level).toBeGreaterThanOrEqual(1);
+    expect(save.credits).toBe(credits - fightFine(f.level!));
+    expect(save.players[f.mine].injury!.weeks).toBeGreaterThanOrEqual(fightBan(f.level!));
     expect(rivalry(save).heat).toBeGreaterThanOrEqual(80);
     // and not twice in a season
     expect(Array.from({ length: 2000 }, () => rollFight(save, g, rng, 11)).some(Boolean)).toBe(false);
+  });
+
+  test('how a fight ends: pulled apart, stood by, or he broke free', () => {
+    const save = mk();
+    const me = save.teams[save.userTeamId];
+    const opp = save.teams.find(t => t.id !== me.id)!;
+    rivalry(save).teamId = opp.id;
+    const f = { mine: me.lineup[0], theirs: opp.lineup[0], at: 3, level: 3 as const };
+    const base = () => ({ credits: save.credits, owner: save.owner.approval, fans: save.fans });
+    // pulled apart: nobody banned, nothing fined, the fans wanted more
+    save.credits = 50; let b = base();
+    settleFight(save, f, 'calm');
+    expect(save.players[f.mine].injury).toBeFalsy();
+    expect(save.credits).toBe(b.credits);
+    expect(save.fans).toBeLessThan(b.fans);
+    // he broke free: thrown out like standing by him, but nobody rallies
+    b = base(); const morale = save.players[me.lineup[1]].morale;
+    settleFight(save, f, 'broke', new Rng(5));
+    expect(save.players[f.mine].injury!.desc).toContain('Suspended 3 games');
+    expect(save.players[f.theirs].injury!.weeks).toBeGreaterThanOrEqual(3);
+    expect(save.credits).toBe(b.credits - fightFine(3));
+    expect(save.owner.approval).toBeLessThan(b.owner);
+    expect(save.players[me.lineup[1]].morale).toBe(morale);
+    expect(save.news.some(n => n.text.startsWith('League review'))).toBe(true);
+    // stood by him: the room is fired up
+    save.players[f.mine].injury = null; save.players[f.theirs].injury = null;
+    settleFight(save, f, 'stand', new Rng(6));
+    expect(save.players[me.lineup[1]].morale).toBe(Math.min(100, morale + 3));
   });
 
   test('a player thrown out plays no more minutes, and the game still finishes', () => {
