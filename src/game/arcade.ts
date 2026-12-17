@@ -674,6 +674,8 @@ export class Arcade {
   // ---- actions ----------------------------------------------------------------------
   private startDash(dx: number, dy: number): void {
     if (this.dash.cd > 0 || this.phase !== 'live' || this.contest) return;
+    // out of bounds he cannot dribble in: the ball has to be passed
+    if (this.inbound > 0) { if (!this.popups.some(p => p.text === 'PASS IT IN')) this.popup('PASS IT IN', PAL.yellow, 1); return; }
     const h = this.off[this.handler];
     const hnd = h.p.ratings.hnd / 100;
     this.dash = { t: 0.2, cd: 0.85, x: dx, y: dy };
@@ -1235,7 +1237,7 @@ export class Arcade {
     if (this.inbound > 0 && this.phase === 'live') {
       this.inbound -= this.realDt;
       const n = Math.ceil(this.inbound);
-      if (n !== this.inboundCount && n > 0) { this.inboundCount = n; const h = this.off[this.handler]; this.popup(String(n), n <= 2 ? PAL.red : PAL.white, 2, h.y - 30); sfx.tick(n <= 2); }
+      if (n !== this.inboundCount && n > 0) { this.inboundCount = n; sfx.tick(n <= 2); }
       if (this.inbound <= 0) { this.inbound = 0; this.turnover('oob', null, 'FIVE SECONDS!'); return; }
     }
     // a contest keeps moving: wait too long on a ball and it is gone
@@ -1291,9 +1293,9 @@ export class Arcade {
       if (rk && Math.hypot(h.x - rk.x, h.y - rk.y) < 9) { h.x = rk.x; h.y = rk.y; h.vx = 0; h.vy = 0; this.atRack = true; this.ptr.mode = 'none'; sfx.select(); this.popup('SHOOT!', PAL.green, 1); }
       const tg = this.guide?.target;
       if (tg && !this.reached && Math.hypot(h.x - tg.x, h.y - tg.y) < 12) { this.reached = true; this.popup('THAT IS IT!', PAL.green, 2); sfx.good(); this.end(0.9); return; }
-      // bodies
+      // bodies (nobody touches the man taking it out of bounds)
       for (const d of this.def) {
-        if (d.stun > 0) continue;
+        if (d.stun > 0 || this.inbound > 0) continue;
         const dx = h.x - d.x, dy = h.y - d.y, dd = Math.hypot(dx, dy);
         if (dd < BODY && dd > 0.01) {
           const push = BODY - dd;
@@ -1890,6 +1892,12 @@ export class Arcade {
         g.fillStyle = PAL.yellow; g.fillRect(sx - 2, sy, 5, 1); g.fillRect(sx, sy - 2, 1, 5); g.fillRect(sx - 1, sy - 1, 3, 3);
       }
       this.drawHandlerArrow();
+      // taking it out: his five seconds over his head, and what to do, in words
+      if (this.inbound > 0 && this.phase === 'live') {
+        const ib = this.off[this.handler], n = Math.ceil(this.inbound);
+        drawText(g, String(n), ib.x - 4, ib.y - spriteHeight(ib.p) - 26, n <= 2 ? PAL.red : PAL.white, { scale: 3, align: 'center', outline: PAL.ink });
+        if (Math.floor(this.time * 2.5) % 4 !== 3) drawText(g, this.usedKeys ? 'PRESS 1-4 TO PASS IT IN' : 'TAP A TEAMMATE TO PASS IT IN', W / 2, 172, PAL.yellow, { align: 'center', outline: PAL.ink });
+      }
       // badges: the man with the ball shows his, and a Lockdown defender is worth knowing about
       if (live && !this.ftMode) {
         const hb = this.off[this.handler], b = badgeOf(hb.p);
