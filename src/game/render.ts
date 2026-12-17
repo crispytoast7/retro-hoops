@@ -116,7 +116,7 @@ function neonOf(accent: string, paint: string): string {
   return sat(accent) >= 90 ? accent : sat(paint) >= 90 ? shade(paint, 1.4) : '#3cf0ff';
 }
 /** How light a colour looks, 0..1. */
-function lum(hex: string): number { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; }
+export function lum(hex: string): number { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; }
 /** A steady 0..1 from two numbers (for speckles that do not move). */
 const speck = (x: number, y: number): number => { let h = Math.imul(x * 374761393 + y * 668265263, 1274126177); h ^= h >>> 13; h = Math.imul(h, 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 

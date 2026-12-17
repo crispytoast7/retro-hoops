@@ -10,6 +10,7 @@ import { sfx } from '../audio/sfx';
 import { drawText, textWidth } from './font';
 import {
   BASE_Y, H, HOOP, PAL, RIM_Z, SIDE_L, SIDE_R, TOP, VIEW_H, W, drawBall, drawCrowd, drawFence, drawHoop, drawPlayer, isThree, makeCourt, raftersSpan, spriteHeight,
+  lum, shade,
 } from './render';
 import type { CourtDesign, Pose, Rafters } from './render';
 
@@ -283,6 +284,8 @@ export class Arcade {
   private resolve: ((r: ArcadeResult) => void) | null = null;
   private overT = 0;
   private grace = 0;
+  /** When this play started, and when the man with the ball got it: the markers that say who is who. */
+  private startAt = 0; private markAt = 0; private markFor = -1;
   private dribbleT = 0;
   private assist: { id: number; t: number } | null = null;
   private dash = { t: 0, cd: 0, x: 0, y: 0 };
@@ -433,6 +436,7 @@ export class Arcade {
     this.ptr.down = false; this.ptr.mode = 'none';
     this.mv = { x: 0, y: 0 };
     this.phase = 'live';
+    this.startAt = this.time; this.markFor = -1;
     this.setupScenario(this.practice && setup.scenario !== 'freethrows' ? 'halfcourt' : setup.scenario ?? 'halfcourt');
     // a milestone chase: he takes the place of whoever had the ball, so the play is the same, only it is his
     const fi = setup.feature !== undefined && !this.practice && !setup.contest && this.scenario !== 'freethrows' ? this.off.findIndex(e => e.p.id === setup.feature) : -1;
@@ -1838,9 +1842,7 @@ export class Arcade {
     if (this.shake > 0) g.translate(Math.round((Math.random() - 0.5) * this.shake * 10), Math.round((Math.random() - 0.5) * this.shake * 10));
     if (this.off.length) {
       const s = this.s;
-      const clash = colorDist(s.offColors.primary, s.defColors.primary) < 110;
-      const dj = clash ? s.defColors.secondary : s.defColors.primary;
-      const dt = clash ? s.defColors.primary : s.defColors.secondary;
+      const { primary: dj, secondary: dt } = defenseKit(s.offColors, s.defColors);
       const live = this.phase === 'live' || this.phase === 'charge';
       const ents = [...this.off, ...this.def].sort((a, b) => a.y - b.y);
       // pass aim line
@@ -1854,6 +1856,10 @@ export class Arcade {
     this.drawRack();
     this.drawReboundCue();
       if (this.style && (this.phase === 'finish' || this.hang > 0)) this.drawDunkFx(s.offColors);
+      // the first moments of a play: your five flash rings at their feet, so you know which side is yours
+      const since = this.time - this.startAt;
+      const teamFlash = this.phase !== 'idle' && !this.contest && since < 1.6 && Math.floor(since * 5) % 2 === 0;
+      const base = lum(s.offColors.primary) > 0.75 ? s.offColors.secondary : s.offColors.primary, teamRing = lum(base) < 0.55 ? shade(base, 1.7) : base;
       let hoopDrawn = false;
       for (const e of ents) {
         if (!hoopDrawn && e.y >= HOOP.y - 3) { drawHoop(g, this.netKick, this.rimShake, this.time, this.rimGlow); hoopDrawn = true; }
@@ -1861,7 +1867,7 @@ export class Arcade {
         drawPlayer(g, {
           x: e.x, y: e.y, player: e.p, jersey: e.off ? s.offColors.primary : dj, trim: e.off ? s.offColors.secondary : dt,
           run: e.run, face: e.face, lift: e.lift, pose: this.poseOf(e, isH), up: e.off ? e.vy < 14 : e.vy < -14,
-          ring: isH && this.phase !== 'pass' && this.phase !== 'idle' ? PAL.yellow : this.ptr.mode === 'mate' && e.off && this.off[this.ptr.mate] === e ? PAL.white : undefined,
+          ring: isH && this.phase !== 'pass' && this.phase !== 'idle' ? PAL.yellow : this.ptr.mode === 'mate' && e.off && this.off[this.ptr.mate] === e ? PAL.white : e.off && teamFlash ? teamRing : undefined,
           dizzy: e.stun > 0 ? this.time : 0,
           ...(isH && this.style && this.dunkPose && (this.phase === 'finish' || this.hang > 0) ? this.posed() : {}),
         });
@@ -1883,10 +1889,11 @@ export class Arcade {
         g.fillStyle = PAL.ink; g.fillRect(sx - 3, sy - 1, 7, 3); g.fillRect(sx - 1, sy - 3, 3, 7);
         g.fillStyle = PAL.yellow; g.fillRect(sx - 2, sy, 5, 1); g.fillRect(sx, sy - 2, 1, 5); g.fillRect(sx - 1, sy - 1, 3, 3);
       }
+      this.drawHandlerArrow();
       // badges: the man with the ball shows his, and a Lockdown defender is worth knowing about
       if (live && !this.ftMode) {
         const hb = this.off[this.handler], b = badgeOf(hb.p);
-        if (b && this.phase === 'live') drawText(g, BADGES[b].court, hb.x, hb.y + 7, PAL.yellow, { align: 'center', outline: PAL.ink });
+        if (b && this.phase === 'live' && !this.arrowOn()) drawText(g, BADGES[b].court, hb.x, hb.y + 7, PAL.yellow, { align: 'center', outline: PAL.ink });
         for (const d of this.def) if (hasBadge(d.p, 'lockdown')) drawText(g, 'LOCKDOWN', d.x, d.y + 5, PAL.red, { align: 'center', outline: PAL.ink });
       }
       // labels
@@ -1960,6 +1967,28 @@ export class Arcade {
   }
 
   /** Ghosts of the dunker's flight and speed lines around him. */
+  /** A yellow arrow under the man with the ball, pointing up at him: bouncing when a play starts or he catches it.
+   *  Under him, because his defender stands between him and the basket and would hide anything over his head. */
+  private arrowOn(): boolean {
+    if (this.ftMode || this.contest || this.style || (this.phase !== 'live' && this.phase !== 'charge')) return false;
+    if (this.handler !== this.markFor) { this.markFor = this.handler; this.markAt = this.time; }
+    return this.time - this.markAt < 2.2;
+  }
+  private drawHandlerArrow(): void {
+    if (!this.arrowOn()) return;
+    const h = this.off[this.handler];
+    if (!h) return;
+    const since = this.time - this.markAt, g = this.g, w = 5;
+    const bob = Math.round(Math.abs(Math.sin(since * 7)) * 4);
+    const cx = Math.round(h.x), tip = Math.round(h.y) + 5 + bob;
+    // the head, pointing up, then a short stem
+    g.fillStyle = PAL.ink;
+    for (let r = 0; r <= w; r++) g.fillRect(cx - r - 1, tip + r - 1, r * 2 + 3, 3);
+    g.fillRect(cx - 2, tip + w + 1, 5, 5);
+    g.fillStyle = PAL.yellow;
+    for (let r = 0; r <= w; r++) g.fillRect(cx - r, tip + r, r * 2 + 1, 1);
+    g.fillRect(cx - 1, tip + w + 1, 3, 4);
+  }
   private drawDunkFx(colors: { primary: string; secondary: string }): void {
     const g = this.g, h = this.off[this.handler];
     if (!h) return;
@@ -2257,6 +2286,11 @@ export class Arcade {
   }
 }
 
+/** What the other team wears against you: their colors, turned around if they clash with yours. */
+export function defenseKit(off: { primary: string; secondary: string }, def: { primary: string; secondary: string }): { primary: string; secondary: string } {
+  const clash = colorDist(off.primary, def.primary) < 110;
+  return clash ? { primary: def.secondary, secondary: def.primary } : def;
+}
 function colorDist(a: string, b: string): number {
   const p = (h: string) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
   const x = p(a), y = p(b);

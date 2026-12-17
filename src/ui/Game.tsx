@@ -18,7 +18,7 @@ import { boxStat, recordTargets } from '../core/org/records';
 import type { PossessionResult } from '../core/sim/api';
 import type { Team } from '../core/types';
 import { VIEW_H } from '../game/render';
-import { Arcade, SCENARIOS, Scenario } from '../game/arcade';
+import { Arcade, SCENARIOS, Scenario, defenseKit } from '../game/arcade';
 import type { UserPossessionSetup } from '../core/sim/api';
 import { setCrowd, sfx, stopCrowd } from '../audio/sfx';
 import { act, getSave, touchQuiet, flush } from '../state/store';
@@ -71,6 +71,8 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
   const iAmHome = g.homeId === me.id;
   // the kit for tonight: home, road, or the one saved for the rival
   const kitColors = myKit(save, iAmHome, peekRivalry(save).teamId === (iAmHome ? g.awayId : g.homeId));
+  // and what they wear against it (turned around if the colors clash), as it looks on the floor
+  const theirKit = defenseKit(kitColors, (iAmHome ? away : home).colors);
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const clockEl = useRef<HTMLElement>(null);
@@ -347,9 +349,9 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
   return (
     <div class="game">
       <div class="scorebar">
-        <div class="side"><span class="swatch" style={{ background: away.colors.primary }} /><span>{away.abbr}</span><span class="pts">{score.away}</span></div>
+        <div class="side"><span class="swatch" style={{ background: iAmHome ? theirKit.primary : kitColors.primary }} /><span class="abbr">{away.abbr}{!iAmHome && <i class="you">YOU</i>}</span><span class="pts">{score.away}</span></div>
         <div class="mid">{g.playoff ? 'PLAYOFFS' : `WEEK ${g.week}`} · {q}<b ref={clockEl as any}>{fmtClock(QUARTER_SECONDS)}</b>{crunchOn && <span class="tag bad livetag">LIVE</span>}</div>
-        <div class="side r"><span class="swatch" style={{ background: home.colors.primary }} /><span>{home.abbr}</span><span class="pts">{score.home}</span></div>
+        <div class="side r"><span class="swatch" style={{ background: iAmHome ? kitColors.primary : theirKit.primary }} /><span class="abbr">{home.abbr}{iAmHome && <i class="you">YOU</i>}</span><span class="pts">{score.home}</span></div>
       </div>
       <div class="courtwrap" ref={wrap}>
         <canvas ref={canvas} />
@@ -398,6 +400,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
             <div class="head dim">KEY MOMENT</div>
             <div class="bigcall">{overlay.text}</div>
             <div class="head">{overlay.sub}</div>
+            <Sides mine={kitColors} theirs={theirKit} />
             <div class="panel" style={{ maxWidth: '300px', fontSize: '20px' }}>{overlay.hint}</div>
             {overlay.run && <div class={overlay.run.startsWith('They') ? 'bad' : overlay.run.startsWith('Your') || overlay.run.startsWith('Timeout') ? 'good' : 'dim'}>{overlay.run}</div>}
             {overlay.heat && <div style={{ color: HEAT_COLOR[heatLevel(heatNow)] }}>{overlay.heat}</div>}
@@ -526,3 +529,12 @@ function FightOverlay({ fight, home, away, iAmHome, onPick }: { fight: Fight; ho
   );
 }
 
+/** Which side is yours: your jersey and theirs, as they look on the floor tonight. */
+function Sides({ mine, theirs }: { mine: { primary: string; secondary: string }; theirs: { primary: string; secondary: string } }) {
+  const shirt = (c: { primary: string; secondary: string }) => <div class="jersey" style={{ width: '30px', height: '34px', background: c.primary, color: c.secondary, fontSize: '12px', paddingTop: '6px' }}><span>1</span></div>;
+  return (
+    <div class="sides">
+      {shirt(mine)}<span class="gold">YOU</span><span class="dim">vs</span><span>THEM</span>{shirt(theirs)}
+    </div>
+  );
+}

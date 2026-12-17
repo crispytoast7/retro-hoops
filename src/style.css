@@ -745,3 +745,6 @@ canvas.logochip { width: 52px; height: 44px; image-rendering: pixelated; display
 .cap-bar b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--gold); }
 .cap-bar b.hard { background: var(--bad); }
 .cap-keys { display: flex; justify-content: space-between; font-size: 15px; }
+.sides { display: flex; align-items: center; gap: 8px; font-family: var(--head); font-size: 15px; letter-spacing: 1px; }
+.scorebar .abbr { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.scorebar .you { font-style: normal; font-size: 8px; color: var(--gold); margin-top: 3px; letter-spacing: 1px; }
