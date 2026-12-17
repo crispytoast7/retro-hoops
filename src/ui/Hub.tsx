@@ -10,7 +10,7 @@ import { SALARY_CAP } from '../core/constants';
 import { capStatus, payroll } from '../core/org/finance';
 import { EventOutcome, currentEvent, effectLine, eventText, resolveEvent, teamMorale } from '../core/org/people';
 import { Feature, careerGames, checklist, isUnlocked, unlockHint, unlockShort, perkPoints, rankName, tutorialNeeded, xpBar, prog } from '../core/org/progress';
-import { cal, ROUND_NAMES, seriesNeed } from '../core/season/calendar';
+import { cal, isFinals, ROUND_NAMES, seriesNeed } from '../core/season/calendar';
 import { advance, playoffsUnsettled, settlePlayoffs } from '../core/season/flow';
 import { gamesInWeek, userGame, userGamesInWeek } from '../core/season/schedule';
 import { playoffMoment } from '../core/season/bracket';
@@ -186,6 +186,8 @@ export function HubScreen(_p: { params: Record<string, any> }) {
   const series = save.phase === 'playoffs' && g ? save.playoffs?.series.find(s => s.winnerId === undefined && (s.highId === me.id || s.lowId === me.id)) : undefined;
   const myW = series ? (series.highId === me.id ? series.highW : series.lowW) : 0, oppW = series ? (series.highId === me.id ? series.lowW : series.highW) : 0;
   const need = series ? seriesNeed(save, series.round) : c.seriesWins;
+  // the Championship is played, every game of it
+  const finals = !!g && isFinals(save, g);
   const seriesText = !series || need === 1 ? '' : myW === oppW ? `Series tied ${myW}-${oppW}` : myW > oppW ? `You lead ${myW}-${oppW}` : `You trail ${myW}-${oppW}`;
   const info = g ? intel(save, g) : null;
   const edge = edgeFor(save);
@@ -203,6 +205,7 @@ export function HubScreen(_p: { params: Record<string, any> }) {
     if (posts.length) { toast('You left your last game: it was finished without you.'); nav('postgame', { post: posts[posts.length - 1], simmed: true }); }
   }, []);
   const go = async (what: 'play' | 'sim' | 'week') => {
+    if (what !== 'play' && finals) return;
     // a milestone in reach tonight is worth playing: say so before simming it away
     const ch = what !== 'play' ? chasesTonight(save)[0] : null;
     if (ch && !(await confirmDialog(`${ch.text} tonight. Sim, and it happens without you?`, 'Sim anyway'))) return;
@@ -301,11 +304,12 @@ export function HubScreen(_p: { params: Record<string, any> }) {
             <div style={{ height: '10px' }} />
             <div class="row">
               <Btn kind="primary big" class="grow pulse" disabled={me.lineup.length < 5} onClick={() => go('play')}>Play</Btn>
-              {careerGames(save) > 0 && <Btn class="simb" onClick={() => go('sim')}>Sim<small>HALF PAY</small></Btn>}
+              {careerGames(save) > 0 && !finals && <Btn class="simb" onClick={() => go('sim')}>Sim<small>HALF PAY</small></Btn>}
             </div>
             {seriesText && <div class="gold center" style={{ marginTop: '8px' }}>{seriesText} · best of {need * 2 - 1}</div>}
             {save.phase === 'playoffs' && <><div style={{ height: '8px' }} /><Btn kind="small block" onClick={() => nav('bracket')}>View the bracket</Btn></>}
-            {(weekGames.length > 1 || need > 1) && <><div style={{ height: '8px' }} /><Btn kind="small block" onClick={() => go('week')}>{save.phase === 'playoffs' ? (need > 1 ? 'Sim the rest of the series' : 'Sim the rest of the round') : 'Sim the rest of the week'} · half pay</Btn></>}
+            {finals && <div class="dim center" style={{ marginTop: '8px' }}>No simming the Championship: you play it.</div>}
+            {(weekGames.length > 1 || need > 1) && !finals && <><div style={{ height: '8px' }} /><Btn kind="small block" onClick={() => go('week')}>{save.phase === 'playoffs' ? (need > 1 ? 'Sim the rest of the series' : 'Sim the rest of the round') : 'Sim the rest of the week'} · half pay</Btn></>}
           </Panel>
         ) : (
           <Panel team title={save.phase === 'playoffs' ? 'PLAYOFFS' : gamesInWeek(save, save.week).some(x => x.played && (x.homeId === me.id || x.awayId === me.id)) ? `WEEK ${save.week}` : 'BYE'}>

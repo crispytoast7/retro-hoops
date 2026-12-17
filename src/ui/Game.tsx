@@ -5,7 +5,7 @@ import { ringNightDue, ringWinners } from '../core/org/rings';
 import { BADGES, badgeOf } from '../core/badges';
 import { DESKTOP } from '../state/device';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { cal, ROUND_NAMES } from '../core/season/calendar';
+import { cal, isFinals, ROUND_NAMES } from '../core/season/calendar';
 import { Objective, offerObjectives } from '../core/org/objectives';
 import { MomentStats, adaptChallenge, careerGames, challenge, coachTips, courtFor, myKit, perk, tutorialNeeded } from '../core/org/progress';
 import { edgeFor, intel, pressure, withForm, withPressure } from '../core/org/week';
@@ -488,7 +488,7 @@ export function GameScreen({ params }: { params: Record<string, any> }) {
           {!playing && overlay?.kind !== 'final' && overlay?.kind !== 'intro' && (
             <>
               <Btn kind="small" class={fast ? 'on' : ''} onClick={() => { ctl.current.fast = !fast; setFast(!fast); }}>{fast ? 'Fast ✓' : 'Fast'}</Btn>
-              <Btn kind="small" onClick={() => { ctl.current.skip = true; }}>Sim rest</Btn>
+              {!isFinals(save, g) && <Btn kind="small" onClick={() => { ctl.current.skip = true; }}>Sim rest</Btn>}
             </>
           )}
         </div>

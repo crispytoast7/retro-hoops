@@ -130,6 +130,7 @@ const SIM_TIP: Tip = { id: 'u_sim', title: 'Short on time?', text: ['You can Sim
  * Add a line here whenever a new feature or explainer ships.
  */
 export const WHATS_NEW: { id: string; text: string }[] = [
+  { id: 'n_finals', text: 'The Championship cannot be simmed: every game of it is yours to play.' },
   { id: 'n_marks', text: 'A yellow arrow shows who has the ball, and YOU marks your team on the score bar and before each play.' },
   { id: 'n_sleeper', text: 'Sleepers hide in the second round. Scout prospects to find them: other clubs cannot see them.' },
   { id: 'n_rooms', text: 'Facilities: open a building to walk inside. Each room changes as you upgrade, and you can paint it.' },
