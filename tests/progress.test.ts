@@ -12,7 +12,7 @@ import { advance } from '../src/core/season/flow';
 import type { Save } from '../src/core/types';
 
 function mk(): { save: Save; rng: Rng } {
-  const save = newLeague({ seed: 4, coachName: 'T', coachLook: { skin: 0, hair: 0, hairColor: 0 }, settings: { sound: false, difficulty: 'normal', haptics: false }, calendar: CALENDARS.full });
+  const save = newLeague({ seed: 4, coachName: 'T', coachLook: { skin: 0, hair: 0, hairColor: 0 }, settings: { sound: false, difficulty: 'normal', haptics: false }, calendar: CALENDARS.classic });
   const rng = new Rng(save.rng);
   chooseTeam(save, 2, rng);
   return { save, rng };
@@ -75,7 +75,7 @@ describe('coach progression', () => {
     markTip(save, 'h_ratings');
     expect(nextTip(save)).toBeNull();
     const seen: string[] = [];
-    const deadline = CALENDARS.full.deadlineWeek;
+    const deadline = CALENDARS.classic.deadlineWeek;
     let scoutWeek = 0;
     for (let i = 0; i < 9; i++) {
       save.pendingEvent = null;

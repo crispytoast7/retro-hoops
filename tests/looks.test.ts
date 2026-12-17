@@ -10,7 +10,7 @@ import { CALENDARS } from '../src/core/season/calendar';
 import type { Save } from '../src/core/types';
 
 function mk(): Save {
-  const save = newLeague({ seed: 7, coachName: 'T', coachLook: { skin: 0, hair: 0, hairColor: 0 }, settings: { sound: false, difficulty: 'normal', haptics: false }, calendar: CALENDARS.full });
+  const save = newLeague({ seed: 7, coachName: 'T', coachLook: { skin: 0, hair: 0, hairColor: 0 }, settings: { sound: false, difficulty: 'normal', haptics: false }, calendar: CALENDARS.classic });
   chooseTeam(save, 1, new Rng(save.rng));
   return save;
 }

@@ -14,7 +14,7 @@ import { capSpace, matchLimit, payroll, signingPath } from '../src/core/org/fina
 import { releasePlayer } from '../src/core/org/roster';
 import { emptyStats, ovr, round1 } from '../src/core/ratings';
 import { Rng } from '../src/core/rng';
-import { CALENDARS, cal } from '../src/core/season/calendar';
+import { cal } from '../src/core/season/calendar';
 import type { Facility, Player, Pos, Save, Team, Trait } from '../src/core/types';
 import { POSITIONS } from '../src/core/types';
 
@@ -322,12 +322,6 @@ describe('validateTrade', () => {
     expect(validateTrade(save, swap)).toBeNull();
     save.week = cal(save).deadlineWeek + 1;
     expect(validateTrade(save, swap)).toMatch(/deadline/i);
-    // an 82-game season has a later deadline
-    save.calendar = CALENDARS.full;
-    expect(validateTrade(save, swap)).toBeNull();
-    save.week = CALENDARS.full.deadlineWeek + 1;
-    expect(validateTrade(save, swap)).toMatch(/deadline/i);
-    delete save.calendar;
     save.phase = 'playoffs';
     expect(validateTrade(save, swap)).not.toBeNull();
     save.phase = 'offseason';
